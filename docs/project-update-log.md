@@ -44,6 +44,61 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
 
 ## Estado inicial — 2026-08-05
 
+### Bloco 27 — Fase 0 da integração: validação final dos ADRs e do planejamento
+
+- **Período:** 2026-12-01 a 2026-12-01
+- **Status:** concluído, aprovado pelo proprietário em 2026-12-01
+- **Objetivo:** validar os ADR-0005 a 0014 e o planejamento antes da execução, fechar
+  contradições e lacunas de arquitetura e definir os critérios de aceite das Fases 1 a 6.
+- **Modificado:**
+  - ADR-0005, 0007, 0008, 0009, 0012 e 0013 revisados (K1 a K5), com aprovação explícita
+    do proprietário, conforme o `AGENTS.md`;
+  - novos ADR-0015 (e-commerce em `apps/storefront`), ADR-0016 (ambientes, migrations e
+    observabilidade) e ADR-0017 (conta do consumidor e LGPD);
+  - `docs/architecture/ecommerce-integration.md` com o ciclo de desenvolvimento, as fases e
+    os critérios de aceite.
+
+  A pasta não rastreada `mafa-prototipo/`, copiada para a raiz pelo app da sessão, foi
+  movida para fora do repositório. Nenhum código, schema, migration, configuração ou
+  dependência foi alterado.
+- **Motivo:** fase 0 do plano de execução aprovado pelo proprietário (ciclo fixo de seis
+  etapas, sem iniciar uma fase antes dos critérios da anterior).
+- **Validação:**
+  - conferência de consistência entre ADRs, planejamento e código (`52972b6`);
+  - deploy da API conferido pelos deploys registrados no GitHub (projetos Vercel
+    `erp-mafa-api` e `erp-mafa-web`, prévia por branch, Deployment Protection ativo);
+  - domínio de produção da API (`erp-mafa-api.vercel.app`) respondendo 401 em JSON sem
+    login do Vercel, com a borda em `gru1` e a função executando em `iad1`.
+
+  Nenhum teste executado, porque não houve alteração funcional.
+- **Pendências / retomada:**
+  - o proprietário confirmou a conta Vercel Pro e o domínio da API, e cria a branch de
+    homologação no Neon pelo passo a passo;
+  - próximo passo: a análise da Fase 1, incluindo a região da função da API (`iad1`) em
+    relação ao banco.
+
+### Bloco 26 — ADRs e planejamento da integração com o e-commerce
+
+- **Período:** 2026-12-01 a 2026-12-01
+- **Status:** concluído (somente documentação)
+- **Objetivo:** registrar as dez decisões da integração ERP × e-commerce, conferir a
+  compatibilidade com o código atual e preparar o plano de execução, sem implementar.
+- **Modificado:** `docs/architecture/decisions/0005` a `0014` (novos ADRs);
+  `docs/architecture/ecommerce-integration.md` (novo planejamento). Nenhum código, schema,
+  migration, configuração ou dependência foi alterado.
+- **Motivo:** auditoria do ERP para a integração com o e-commerce e decisões consolidadas
+  pelo proprietário (encomendas, decants, gateway, API de canal, catálogo olfativo, nota
+  fiscal, entrega, pedidos online, eventos, reembolsos).
+- **Validação:** conferência manual do código na base `52972b6`; nenhum teste executado,
+  porque não houve alteração funcional.
+- **Pendências / retomada:**
+  - nenhuma implementação começa sem aprovação do proprietário;
+  - próxima etapa recomendada: S1 (credencial e rotas de canal) e N1 + N2 (trava de
+    estoque, data de confirmação da venda, validação de preço), conforme a seção 9 do
+    planejamento;
+  - informações externas pendentes na seção 8 (contador, provedores de pagamento,
+    curadoria, jurídico).
+
 ### Bloco 25 — Operações avançadas essenciais do MVP
 
 - **Período:** 2026-08-06
