@@ -117,3 +117,87 @@ Depois da troca:
 - O app instalado no celular fica preso ao endereço em que foi instalado. Para ter o ícone e
   o nome novos: remover o ícone antigo, abrir `app.argosdev.com.br` e instalar de novo
   (Android: menu → Instalar app; iPhone: Compartilhar → Adicionar à Tela de Início).
+
+# Homologação (ADR-0016)
+
+Ambiente igual à produção, com dados reais **anonimizados**, onde toda migration e toda fase
+da integração com o e-commerce são validadas antes de chegar à loja.
+
+## 1. Banco de homologação (Neon)
+
+1. No Neon, crie a branch `homologacao` a partir de `main` (produção), com os dados atuais.
+2. Na branch `homologacao`, em **Roles**, faça *Reset password* do papel `erp_mafa_app`.
+   Homologação nunca usa senha de produção.
+3. Guarde no gerenciador de senhas as duas URLs da branch:
+   - **`DATABASE_URL` de homologação:** papel `erp_mafa_app`, conexão *pooled*.
+   - **`DIRECT_URL` de homologação:** papel dono do banco, conexão *direct*.
+4. **Marque o banco como homologação.** No SQL Editor do Neon, com a branch `homologacao`
+   selecionada, rode o comando abaixo, trocando `<nome_do_banco>` pelo nome que aparece na
+   URL. **Nunca rode isso na branch `main`.**
+   ```sql
+   ALTER DATABASE <nome_do_banco> SET app.environment = 'homologacao';
+   ```
+
+**Atenção:** até o passo 2, a branch tem dados pessoais reais. Não conecte nenhum deploy a ela
+antes de concluir a anonimização.
+
+## 2. Anonimização
+
+Rode a partir do ambiente local (`docker compose up -d`):
+
+1. **Gere o hash da senha de homologação**, que passa a valer para todos os usuários da
+   equipe (decisão D6 da Fase 1). Use uma senha nova, nunca a de produção. Copie a linha que
+   começa com `$argon2id$`.
+   ```bash
+   docker compose exec app node scripts/homolog/hash-password.mjs
+   ```
+2. **Anonimize**, com a `DIRECT_URL` da branch `homologacao` e o hash entre aspas simples:
+   ```bash
+   docker compose exec -T postgres psql "<DIRECT_URL de homologação>" -v ON_ERROR_STOP=1 -v homolog_password_hash='<hash>' -f - < scripts/homolog/anonymize.sql
+   ```
+   Se o banco não tiver a marca do passo 1.4, o script recusa e não altera nada. A saída
+   termina com `Anonimização concluída`.
+3. **Confira.** Todas as linhas da coluna `pendentes` precisam ser `0`.
+   ```bash
+   docker compose exec -T postgres psql "<DIRECT_URL de homologação>" -f - < scripts/homolog/verify.sql
+   ```
+
+O que o script anonimiza, sem apagar vendas, compras nem lançamentos:
+- clientes e contatos de fornecedores;
+- senhas da equipe;
+- sessões e convites;
+- links públicos de recibo;
+- chaves Pix;
+- cópias brutas de importações;
+- dados de antes e depois da auditoria ligados a pessoas.
+
+## 3. Deploys apontando para a homologação (Vercel)
+
+A homologação usa um branch Git de longa duração chamado `homologacao`. No Vercel, as
+variáveis de ambiente de **Preview** podem ser limitadas a esse branch.
+
+1. Projeto `erp-mafa-api` → **Settings → Environment Variables**. Para o ambiente
+   **Preview**, limitado ao branch `homologacao`:
+   - `DATABASE_URL` e `DIRECT_URL` de homologação;
+   - `JWT_SECRET` novo, diferente do de produção;
+   - demais variáveis com os mesmos valores de produção, exceto segredos.
+2. Projeto `erp-mafa-web`: `API_BASE_URL` de Preview, limitado ao branch `homologacao`,
+   apontando para o domínio do deploy da API desse branch.
+3. Os deploys de prévia exigem login do Vercel (Deployment Protection). Para pessoas, basta
+   estar logado. Para chamadas entre servidores (web → API, site → API), use o *Protection
+   Bypass for Automation* do projeto da API. O suporte a esse cabeçalho entra no PR-C da
+   Fase 1.
+
+## 4. Migrations em homologação
+
+Toda migration nova é aplicada **primeiro** na homologação, com a `DIRECT_URL` da branch e o
+mesmo comando de "Aplicar migrations em produção":
+
+```bash
+docker compose exec app sh -c 'cd apps/api && DATABASE_URL="<DIRECT_URL de homologação>" DIRECT_URL="<DIRECT_URL de homologação>" npx prisma migrate deploy'
+```
+
+- **Seed:** depois de uma migration que adiciona permissão, rode o seed de papéis
+  (`npx prisma db seed`) com a mesma URL, primeiro em homologação e depois em produção.
+- **Para recomeçar:** use *Reset from parent* na branch `homologacao` do Neon e repita as
+  seções 1.2, 1.4 e 2.
