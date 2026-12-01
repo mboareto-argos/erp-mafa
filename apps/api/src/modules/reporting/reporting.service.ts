@@ -315,9 +315,14 @@ export class ReportingService {
     channel?: SalesChannel,
     status?: SaleStatus,
   ) {
+    // Vendas que compõem faturamento são datadas pela confirmação (Fase 1,
+    // N2). Rascunhos e canceladas sem confirmação não têm essa data, então
+    // um filtro explícito por esses status continua pela data de criação.
+    const byConfirmation = !status || COUNTED_SALE_STATUSES.includes(status);
+    const period = { gte: from, lte: to };
     const where: Prisma.SaleWhereInput = {
       companyId,
-      createdAt: { gte: from, lte: to },
+      ...(byConfirmation ? { confirmedAt: period } : { createdAt: period }),
       ...(channel ? { channel } : {}),
       ...(status ? { status } : { status: { in: COUNTED_SALE_STATUSES } }),
     };
@@ -326,7 +331,9 @@ export class ReportingService {
       this.prisma.sale.findMany({
         where,
         include: { customer: true, items: true },
-        orderBy: { createdAt: 'desc' },
+        orderBy: byConfirmation
+          ? { confirmedAt: 'desc' }
+          : { createdAt: 'desc' },
       }),
       this.prisma.sale.aggregate({
         where,
@@ -370,7 +377,7 @@ export class ReportingService {
         companyId,
         sale: {
           status: { in: COUNTED_SALE_STATUSES },
-          createdAt: { gte: from, lte: to },
+          confirmedAt: { gte: from, lte: to },
         },
       },
       include: { productVariant: { include: { product: true } } },
@@ -477,7 +484,7 @@ export class ReportingService {
         deletedAt: null,
         sale: {
           status: { in: COUNTED_SALE_STATUSES },
-          createdAt: { gte: from, lte: to },
+          confirmedAt: { gte: from, lte: to },
         },
       },
       select: { quantity: true, quantityReturned: true, unitCostAtSale: true },
@@ -502,7 +509,7 @@ export class ReportingService {
         where: {
           companyId,
           status: { in: COUNTED_SALE_STATUSES },
-          createdAt: { gte: from, lte: to },
+          confirmedAt: { gte: from, lte: to },
         },
         _sum: {
           subtotal: true,
@@ -541,17 +548,19 @@ export class ReportingService {
       where: {
         companyId,
         status: { in: COUNTED_SALE_STATUSES },
-        createdAt: { gte: from, lte: to },
+        confirmedAt: { gte: from, lte: to },
       },
-      select: { createdAt: true, total: true },
-      orderBy: { createdAt: 'asc' },
+      select: { confirmedAt: true, createdAt: true, total: true },
+      orderBy: { confirmedAt: 'asc' },
     });
     const byDay = new Map<
       string,
       { revenue: Prisma.Decimal; salesCount: number }
     >();
     for (const sale of sales) {
-      const day = sale.createdAt.toISOString().slice(0, 10);
+      const day = (sale.confirmedAt ?? sale.createdAt)
+        .toISOString()
+        .slice(0, 10);
       const current = byDay.get(day) ?? {
         revenue: new Prisma.Decimal(0),
         salesCount: 0,

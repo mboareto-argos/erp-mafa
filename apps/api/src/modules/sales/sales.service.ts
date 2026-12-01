@@ -24,6 +24,9 @@ import {
   type KitComponentSnapshot,
 } from '../inventory/kits/kits.service';
 
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 // Brinde (BR §10.10, regra 19): preço e desconto sempre zero, venha o que
 // vier do cliente.
 function normalizeItems(items: CreateSaleDto['items']) {
@@ -292,6 +295,7 @@ export class SalesService {
   // pra quantityReserved (InventoryService.reserveStock). Sem seleção
   // parcial de item: reserva sempre todos os itens do rascunho.
   async reserve(tenant: CurrentTenantContext, id: string) {
+    await this.lockSale(tenant.companyId, id);
     const sale = await this.findByStatus(tenant.companyId, id, ['draft']);
     if (!sale.customerId) {
       throw new AppError(
@@ -363,6 +367,7 @@ export class SalesService {
   // saida", nunca reavalia quantityAvailable de novo) — registra os
   // pagamentos e calcula CMV/lucro.
   async confirm(tenant: CurrentTenantContext, id: string, dto: ConfirmSaleDto) {
+    await this.lockSale(tenant.companyId, id);
     const sale = await this.findByStatus(tenant.companyId, id, [
       'draft',
       'reserved',
@@ -607,6 +612,7 @@ export class SalesService {
         where: { id: saleId },
         data: {
           status: 'confirmed',
+          confirmedAt: new Date(),
           cmvCalculated: cmv,
           grossProfitCalculated: grossProfit,
         },
@@ -637,6 +643,7 @@ export class SalesService {
   // um novo estado. Confirmada, estorna o estoque ainda nao devolvido
   // (RN 10.10.15).
   async cancel(tenant: CurrentTenantContext, id: string) {
+    await this.lockSale(tenant.companyId, id);
     const sale = await this.findByStatus(tenant.companyId, id, [
       'draft',
       'reserved',
@@ -743,6 +750,7 @@ export class SalesService {
     id: string,
     dto: ReturnSaleDto,
   ) {
+    await this.lockSale(tenant.companyId, id);
     const sale = await this.findByStatus(tenant.companyId, id, [
       'confirmed',
       'partially_returned',
@@ -1013,6 +1021,20 @@ export class SalesService {
       description,
       createdBy: tenant.userId,
     });
+  }
+
+  // Trava a linha da venda até o fim da transação da requisição (Fase 1,
+  // N1). A requisição inteira roda numa transação (TenantTransactionInterceptor),
+  // então uma segunda confirmação, reserva, cancelamento ou devolução da
+  // MESMA venda espera esta terminar e relê o status já atualizado — um duplo
+  // toque sem Idempotency-Key não baixa o estoque duas vezes.
+  private async lockSale(companyId: string, id: string) {
+    if (!UUID_PATTERN.test(id)) return;
+    await this.prisma.$queryRaw`
+      SELECT id FROM sales
+      WHERE id = ${id}::uuid AND company_id = ${companyId}::uuid
+      FOR UPDATE
+    `;
   }
 
   private async findByStatus(

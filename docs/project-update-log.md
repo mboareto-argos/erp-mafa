@@ -53,6 +53,18 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
 - **Modificado:**
   - **PR-A:** `scripts/homolog/anonymize.sql`, `verify.sql`, `hash-password.mjs` e a seção
     "Homologação" do runbook. Nenhum código da aplicação mudou.
+  - **PR-B (N1 e N2):**
+    - `InventoryService.decrementAvailable`: baixa condicional e atômica do disponível
+      (`UPDATE ... WHERE quantity_available >= quantidade`) em venda, reserva, ajuste e
+      estorno de compra;
+    - `SalesService.lockSale`: `SELECT ... FOR UPDATE` da venda em reservar, confirmar,
+      cancelar e devolver;
+    - `sales.confirmed_at`, gravada na confirmação, com backfill pela auditoria (D1);
+    - relatórios, DRE, resumo e tendência por data de confirmação;
+    - migration `20261201120100_stock_balance_guard`: CHECKs `NOT VALID` em reservado e
+      em trânsito, e trigger que recusa saldo disponível negativo quando a empresa não
+      permite (D2);
+    - `docs/data/data-dictionary.md` atualizado.
 - **Motivo:** ADR-0016 (homologação sem dados pessoais reais) e critérios 1 a 10 da Fase 1.
 - **Validação:**
   - **PR-A:** testado numa cópia descartável do banco local:
@@ -62,8 +74,16 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
     - a segunda execução é idempotente;
     - funciona com papel dono sem superusuário e sem `BYPASSRLS` (cenário do Neon), com o
       `FORCE ROW LEVEL SECURITY` restaurado no fim.
+  - **PR-B:**
+    - `tsc` sem erros e lint sem erros (avisos inalterados);
+    - 53 testes unitários e 147 de integração passando;
+    - nova suíte `stock-concurrency-confirmation`, com seis cenários: última unidade
+      disputada na venda e na reserva, a mesma venda confirmada duas vezes, empresa com
+      estoque negativo permitido, `UPDATE` direto recusado pelo banco e venda criada
+      ontem e confirmada hoje;
+    - migrations aplicadas no banco local, com as 8 vendas confirmadas preenchidas.
 - **Pendências / retomada:**
-  - PR-B a PR-E;
+  - PR-C a PR-E;
   - o proprietário roda a anonimização na branch `homologacao` do Neon e configura as
     variáveis de Preview.
 
