@@ -44,6 +44,28 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
 
 ## Estado inicial — 2026-08-05
 
+### Bloco 26 — ADRs e planejamento da integração com o e-commerce
+
+- **Período:** 2026-12-01 a 2026-12-01
+- **Status:** concluído (somente documentação)
+- **Objetivo:** registrar as dez decisões da integração ERP × e-commerce, conferir a
+  compatibilidade com o código atual e preparar o plano de execução, sem implementar.
+- **Modificado:** `docs/architecture/decisions/0005` a `0014` (novos ADRs);
+  `docs/architecture/ecommerce-integration.md` (novo planejamento). Nenhum código, schema,
+  migration, configuração ou dependência foi alterado.
+- **Motivo:** auditoria do ERP para a integração com o e-commerce e decisões consolidadas
+  pelo proprietário (encomendas, decants, gateway, API de canal, catálogo olfativo, nota
+  fiscal, entrega, pedidos online, eventos, reembolsos).
+- **Validação:** conferência manual do código na base `52972b6`; nenhum teste executado,
+  porque não houve alteração funcional.
+- **Pendências / retomada:**
+  - nenhuma implementação começa sem aprovação do proprietário;
+  - próxima etapa recomendada: S1 (credencial e rotas de canal) e N1 + N2 (trava de
+    estoque, data de confirmação da venda, validação de preço), conforme a seção 9 do
+    planejamento;
+  - informações externas pendentes na seção 8 (contador, provedores de pagamento,
+    curadoria, jurídico).
+
 ### Bloco 25 — Operações avançadas essenciais do MVP
 
 - **Período:** 2026-08-06
