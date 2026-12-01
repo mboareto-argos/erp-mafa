@@ -1,4 +1,6 @@
-import { Module } from '@nestjs/common';
+import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
+import { RequestContextMiddleware } from './common/observability/request-context.middleware';
+import { RateLimitModule } from './common/rate-limit/rate-limit.module';
 import { ConfigModule } from '@nestjs/config';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
@@ -26,6 +28,7 @@ import { IdempotencyModule } from './modules/idempotency/idempotency.module';
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     PrismaModule,
+    RateLimitModule,
     AuditModule,
     IdempotencyModule,
     IdentityModule,
@@ -48,4 +51,8 @@ import { IdempotencyModule } from './modules/idempotency/idempotency.module';
   controllers: [AppController],
   providers: [AppService],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer.apply(RequestContextMiddleware).forRoutes('{*splat}');
+  }
+}
