@@ -3,6 +3,14 @@
 ## Status
 Aceito (01/12/2026). Nada foi implementado.
 
+Revisado em 01/12/2026, na Fase 0, para incorporar:
+- K2: disponibilidade sem estoque exato;
+- K4: limite de requisições entre instâncias;
+- o contexto da transação no guard;
+- o acesso pela URL de domínio.
+
+Aprovado pelo proprietário.
+
 Corresponde ao ADR-004 da consolidação de decisões da integração com o e-commerce.
 
 ## Contexto
@@ -42,7 +50,19 @@ dados internos e sem que uma falha de segurança no site abra o ERP inteiro.
    financeira nem saldo exato de estoque. A disponibilidade é informada por estado.
 6. **Idempotência obrigatória** nas rotas de canal que criam efeito (pedido, pagamento,
    cancelamento, reembolso), reaproveitando `IdempotencyService` e `idempotency_records`.
-7. Limite de requisições por credencial nas rotas de canal e no login.
+7. Limite de requisições por credencial nas rotas de canal e no login. A API roda como
+   função no Vercel, com várias instâncias, então o contador **não** pode ficar em memória:
+   ele usa o Postgres (contagem por credencial e janela) ou a regra de firewall do Vercel. A
+   escolha é feita na análise da Fase 1 (Fase 0, K4).
+8. **Disponibilidade sem estoque exato** (Fase 0, K2): a resposta traz só o estado
+   (`available`, `on_order`, `unavailable`) e um limite fixo de quantidade por pedido,
+   configurável pela empresa. Nunca traz o saldo.
+9. **Contexto da transação:** o guard de canal preenche `request.user.companyId` para o
+   `TenantTransactionInterceptor` abrir a transação com RLS. É isso que mantém atômicas a
+   idempotência e a outbox (ADR-0013).
+10. O e-commerce chama a API pelo domínio de produção ou de homologação, nunca pelas URLs
+    de deploy do Vercel, que exigem login (Deployment Protection). A homologação usa
+    domínio próprio ou token de bypass (ADR-0016).
 
 ## Alternativas consideradas
 - **Usuário técnico com papel restrito.** Reaproveita o login, mas mistura pessoa e sistema,
@@ -80,3 +100,6 @@ dados internos e sem que uma falha de segurança no site abra o ERP inteiro.
 - Teste automatizado falha se `costPrice`, `margin`, `unitCostAtSale`,
   `cmvCalculated`, `supplier` ou `quantityAvailable` aparecerem em qualquer resposta de canal.
 - Credencial revogada é recusada na requisição seguinte.
+- Duas requisições simultâneas com a mesma `Idempotency-Key` produzem um único efeito e a
+  mesma resposta.
+- O limite de requisições vale mesmo com chamadas distribuídas entre instâncias.

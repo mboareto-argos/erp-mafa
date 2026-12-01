@@ -5,6 +5,9 @@ Aceito (01/12/2026) — decisão de negócio aprovada. O momento de reconhecer a
 tratamento contábil do adiantamento dependem de validação com o contador (ver "Pontos
 pendentes"). Nada foi implementado.
 
+Revisado em 01/12/2026, na Fase 0, para incorporar a regra K1 (regra única de adiantamento
+para todo pedido online), aprovada pelo proprietário.
+
 Corresponde ao ADR-001 da consolidação de decisões da integração com o e-commerce.
 Planejamento detalhado: `docs/architecture/ecommerce-integration.md`.
 
@@ -34,16 +37,18 @@ origem e a loja perde o controle do que deve entregar.
 1. Cada variação publicada tem uma **disponibilidade comercial** própria: `disponível`
    (vende com reserva de estoque) ou `por encomenda` (vende sem estoque, com prazo).
    Variação sem saldo e não marcada como encomenda fica indisponível.
-2. **Produto disponível:** o pedido reserva estoque na criação. A confirmação da venda
-   consome a reserva, como já acontece hoje.
-3. **Produto por encomenda:** o pagamento aprovado gera um **adiantamento de cliente**,
-   que é dinheiro recebido e, ao mesmo tempo, uma **obrigação de entrega** da loja. Não gera
-   receita, não baixa estoque e não calcula CMV.
+2. **Regra única para todo pedido online** (revisão da Fase 0, item K1): o pagamento
+   aprovado gera um **adiantamento de cliente**, que é dinheiro recebido e, ao mesmo tempo,
+   uma **obrigação de entrega** da loja. Não gera receita, não baixa estoque e não calcula
+   CMV. Isso vale para produto disponível e para encomenda.
+3. **Produto disponível:** o pedido reserva estoque na criação.
+   **Produto por encomenda:** o pedido não reserva nada até a mercadoria chegar (itens 4 e 5).
 4. A compra da mercadoria usa o fluxo atual de Compras. O recebimento entra no estoque e é
    **reservado para o pedido** que originou a encomenda, para não ser vendido a outra pessoa.
 5. A receita, a baixa de estoque e o CMV acontecem **uma única vez**, na confirmação da
    venda, consumindo a reserva e quitando a venda com o adiantamento (sem nova entrada de
-   caixa).
+   caixa). O gatilho da confirmação é o pedido passar para `shipped` (ADR-0012). Se o
+   contador indicar a entrega como momento da receita, muda só o gatilho, para `delivered`.
 6. Estoque negativo **não** será usado como solução operacional.
 
 ## Alternativas consideradas
@@ -73,16 +78,23 @@ origem e a loja perde o controle do que deve entregar.
 - Correção de concorrência no estoque (trava de saldo), descrita no plano.
 
 ## Pontos pendentes
-- **Aprovado:** separação entre adiantamento, estoque e receita; proibição de estoque
-  negativo; reserva do recebimento para o pedido.
-- **Depende de validação com o contador:** se a receita é reconhecida no envio ou na
-  entrega; como o adiantamento aparece na visão gerencial (o ERP não tem balanço).
+- **Aprovado:**
+  - separação entre adiantamento, estoque e receita;
+  - todo pagamento online como adiantamento, com confirmação em `shipped` (Fase 0, K1,
+    aprovado em 01/12/2026);
+  - proibição de estoque negativo;
+  - reserva do recebimento para o pedido.
+- **Depende de validação com o contador:**
+  - se o gatilho da receita fica em `shipped` (padrão) ou passa para `delivered`;
+  - como o adiantamento aparece na visão gerencial (o ERP não tem balanço).
 - **Depende de decisão técnica:** pedido misto em uma venda com reserva por item, ou um
   pedido com duas vendas.
 - **Depende de decisão comercial:** prazo máximo de encomenda e o que fazer quando o
   fornecedor não entrega.
 
 ## Critérios de validação
+- Pedido de produto disponível pago: o caixa mostra a entrada, o adiantamento aumenta, e o
+  estoque fica reservado, sem receita. Ao passar para `shipped`, a receita e o CMV aparecem.
 - Pedido por encomenda pago: o caixa mostra a entrada, o saldo de adiantamentos aumenta, e
   estoque, receita e CMV não mudam.
 - Recebimento da compra: o estoque entra e fica reservado para o pedido; outra venda não

@@ -9,6 +9,9 @@ Aceito (01/12/2026): o ciclo de vida e a separação da venda presencial estão 
 
 Nada foi implementado.
 
+Revisado em 01/12/2026, na Fase 0, para incorporar K1 (correspondência entre pedido e venda),
+K5 (expiração preguiçosa) e a regra de identificação do cliente, aprovados pelo proprietário.
+
 Corresponde ao ADR-008 da consolidação de decisões da integração com o e-commerce.
 
 ## Contexto
@@ -49,6 +52,23 @@ prazo.
    - preço, desconto e disponibilidade validados no ERP (o canal nunca define preço);
    - endereço e dados de entrega, com CPF opcional.
 5. A venda presencial continua funcionando exatamente como hoje.
+6. **Correspondência entre o pedido e a venda** (Fase 0, K1):
+
+   | Estado do pedido | Quem move | Efeito na venda e no financeiro |
+   | --- | --- | --- |
+   | `awaiting_payment` | Sistema, na criação | Venda em rascunho; reserva dos itens disponíveis com expiração |
+   | `paid` | Sistema, com pagamento aprovado e validado | Adiantamento de cliente; nenhuma receita |
+   | `payment_failed` | Sistema, com pagamento recusado | Nada muda; a reserva segue até expirar |
+   | `preparing` | Equipe, no ERP | Nenhum efeito financeiro; na encomenda, aguarda compra e recebimento |
+   | `shipped` | Equipe, no ERP | Venda confirmada: receita, CMV, baixa da reserva e consumo do adiantamento |
+   | `delivered` | Equipe, no ERP | Só registro de entrega |
+   | `cancelled` | Sistema (expiração, não pago) ou equipe | Reserva liberada; se houver adiantamento, reembolso (ADR-0014); venda confirmada segue o cancelamento atual |
+
+7. **Expiração preguiçosa da reserva** (Fase 0, K5): uma reserva vencida conta como
+   liberada em toda consulta de disponibilidade e em toda nova reserva, mesmo antes de o job
+   limpá-la. A correção do estoque não depende da frequência do job (ADR-0013).
+8. **Identificação do cliente:** a busca segue a ordem referência externa do e-commerce,
+   e-mail, WhatsApp e CPF. Unir cadastros duplicados é uma ação da equipe, com auditoria.
 
 ## Alternativas consideradas
 - **Acrescentar os estados online em `SaleStatus`.** Mistura dois ciclos e obriga a rever
@@ -86,12 +106,15 @@ prazo.
   - formato do número;
   - tempo de expiração da reserva;
   - reserva por item ou divisão do pedido.
-- **Depende de decisão de negócio:** quem move `preparing`, `shipped` e `delivered`
-  (telas do ERP) e se haverá código de rastreio.
+- **Depende de decisão de negócio:** se haverá código de rastreio. Quem move cada estado
+  está definido na tabela do item 6.
 
 ## Critérios de validação
 - O mesmo pedido enviado duas vezes com a mesma chave cria um único pedido.
 - Pedido com preço diferente do vigente é recusado com os preços atuais.
 - Duas compras simultâneas da última unidade: só uma consegue reservar.
 - Reserva expirada é liberada, e o pedido vai para `cancelled`.
+- Reserva vencida e ainda não limpa pelo job não impede outra pessoa de reservar a mesma
+  unidade.
+- Receita e CMV aparecem só quando o pedido passa para `shipped`.
 - Todos os testes atuais de vendas continuam passando sem alteração.

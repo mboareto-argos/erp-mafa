@@ -4,6 +4,9 @@
 Aceito (01/12/2026). O conjunto de campos está aprovado, mas as listas de valores (famílias,
 ocasiões, sensações) e as escalas dependem de validação da curadoria. Nada foi implementado.
 
+Revisado em 01/12/2026, na Fase 0, para marcar a decisão de preço por canal como pré-requisito
+da Fase 2 e separar promoções no futuro ADR-0018.
+
 Corresponde ao ADR-005 da consolidação de decisões da integração com o e-commerce.
 
 ## Contexto
@@ -85,6 +88,10 @@ e o comparador não conseguem filtrar, validar nem evoluir.
 
 ## Pontos pendentes
 - **Aprovado:** campos e estrutura acima; três tipos de referência.
+- **Decisão do proprietário, obrigatória antes da Fase 2:** preço igual ou diferente entre
+  loja física e site. Ela define se `product_prices` passa a ter canal (Fase 0).
+- **Adiado para o ADR-0018, no início da Fase 2:** promoções com período, preço de
+  referência dos últimos 30 dias e Momentos do site.
 - **Depende da curadoria:**
   - listas oficiais de famílias, ocasiões e sensações;
   - escalas (0–10 ou 1–5);

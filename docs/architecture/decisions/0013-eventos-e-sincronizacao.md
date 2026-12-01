@@ -1,8 +1,12 @@
 # ADR-0013 — Eventos e sincronização por outbox, inbox e webhooks assinados
 
 ## Status
-Aceito (01/12/2026). O mecanismo de execução agendada depende de verificação técnica do
-deploy atual da API (ver "Pontos pendentes"). Nada foi implementado.
+Aceito (01/12/2026). O agendamento usa o Vercel Cron, e o limite de tempo por execução é
+verificado na Fase 3. Nada foi implementado.
+
+Revisado em 01/12/2026, na Fase 0, para incorporar K5 (o job não garante correção), aprovado
+pelo proprietário. Verificado: a API roda como projeto próprio no Vercel (`erp-mafa-api`).
+A conta é Vercel Pro, confirmado pelo proprietário em 01/12/2026.
 
 Corresponde ao ADR-009 da consolidação de decisões da integração com o e-commerce.
 
@@ -40,6 +44,12 @@ consultar o ERP o tempo todo e sem perder eventos se um dos dois estiver fora do
 7. **Sem infraestrutura nova** enquanto a escala permitir: tabelas no Postgres atual mais
    um job agendado. A troca por fila mais tarde não muda o contrato dos eventos.
 8. Os eventos têm tipo e versão (`type`, `version`), com contrato estável.
+9. **O job não garante correção** (Fase 0, K5): a expiração de reservas é preguiçosa
+   (ADR-0012). O job só limpa reservas vencidas, cancela pedidos expirados e envia eventos.
+   Se ele atrasar, os eventos atrasam, mas nenhum estoque fica preso nem é vendido duas
+   vezes.
+10. O agendador é o Vercel Cron. A conta é Pro, o que permite execução a cada minuto
+    (ADR-0016).
 
 ## Alternativas consideradas
 - **Webhook enviado direto na requisição, sem outbox.** Perde o evento se o envio falhar
@@ -67,10 +77,10 @@ consultar o ERP o tempo todo e sem perder eventos se um dos dois estiver fora do
 ## Pontos pendentes
 - **Aprovado:** outbox, inbox, assinatura, retry, invalidação de cache, sem infraestrutura
   nova.
-- **Depende de verificação técnica:**
-  - como a API roda no Vercel;
-  - se o plano atual permite job agendado com a frequência necessária;
-  - limite de tempo por execução.
+- **Resolvido na Fase 0:** a API roda como projeto próprio no Vercel, e a conta Pro permite
+  Vercel Cron a cada minuto.
+- **Depende de verificação técnica na Fase 3:** limite de tempo por execução da função e
+  tamanho do lote de eventos por execução.
 - **Depende de decisão técnica:** número de tentativas e janela de retry (proposta inicial:
   24 horas).
 

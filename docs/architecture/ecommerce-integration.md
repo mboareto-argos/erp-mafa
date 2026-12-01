@@ -1,14 +1,34 @@
 # Integração ERP × e-commerce MAFA Store — planejamento
 
-> **Somente planejamento.** Este documento e os ADR-0005 a ADR-0014 registram decisões e
+> **Somente planejamento.** Este documento e os ADR-0005 a ADR-0017 registram decisões e
 > análise. Nenhuma entidade, migration, endpoint, configuração ou regra de negócio foi
 > alterada. Nenhuma implementação começa sem aprovação explícita do proprietário.
 
 - **Base verificada:** branch `main`, commit `52972b6` (01/12/2026).
 - **Auditoria completa anterior:** documento "MAFA Store — Auditoria do ERP e plano de
   integração com o e-commerce" (Claude Docs, fora do repositório).
-- Este arquivo atualiza aquela auditoria nos pontos em que as decisões mudaram: frete
-  gratuito em vez de frete fixo, decants por fracionamento, gateway ainda em aberto.
+- **Fonte de verdade:** este arquivo e os ADRs. A auditoria fica **superada** onde
+  divergir, em especial:
+  - frete fixo de R$ 14,90 e `shippingFee` nos contratos (substituídos por frete grátis,
+    ADR-0011);
+  - confirmação da venda no pagamento (substituída pela regra K1);
+  - `maxQuantity` na disponibilidade (substituído pela regra K2).
+- **Revisão da Fase 0 (01/12/2026):** contradições K1 a K5 resolvidas e ADR-0015 a 0017
+  criados, aprovados pelo proprietário. Ver as seções 2 e 6.
+
+## Ciclo de desenvolvimento por fase
+
+Cada fase segue um ciclo fixo, definido pelo proprietário:
+
+1. **Análise:** inspeção do código e plano de alteração.
+2. **Aprovação:** do proprietário.
+3. **Implementação:** só no escopo aprovado.
+4. **Validação:** testes, migrations e regressões.
+5. **Revisão:** do proprietário.
+6. **Documentação:** ADRs, este roadmap e `docs/project-update-log.md`.
+
+**Nenhuma fase começa enquanto os critérios de aceite da fase anterior não estiverem
+atendidos.**
 
 ## 1. Mapa das decisões
 
@@ -22,11 +42,17 @@
 | ADR-006 | [ADR-0010](decisions/0010-nota-fiscal-fora-do-mvp.md) | Nota fiscal fora do MVP | Adiado; obrigação legal não concluída |
 | ADR-007 | [ADR-0011](decisions/0011-entrega-gratuita-e-preco.md) | Entrega gratuita e custo no preço | Aceito; custo logístico estimado depende do comercial |
 | ADR-008 | [ADR-0012](decisions/0012-pedidos-online.md) | Pedidos online | Aceito; modelagem adiada para a etapa de pedidos |
-| ADR-009 | [ADR-0013](decisions/0013-eventos-e-sincronizacao.md) | Eventos e sincronização | Aceito; job agendado depende do deploy |
+| ADR-009 | [ADR-0013](decisions/0013-eventos-e-sincronizacao.md) | Eventos e sincronização | Aceito; Vercel Cron (conta Pro) |
 | ADR-010 | [ADR-0014](decisions/0014-cancelamentos-e-reembolsos.md) | Cancelamentos e reembolsos | Aceito; prazos legais dependem de validação |
+| Fase 0 | [ADR-0015](decisions/0015-localizacao-do-ecommerce.md) | E-commerce em `apps/storefront`, com deploy, banco e domínio próprios | Aceito |
+| Fase 0 | [ADR-0016](decisions/0016-ambientes-migrations-e-observabilidade.md) | Ambientes, migrations e observabilidade | Aceito; plano Pro e domínio da API confirmados |
+| Fase 0 | [ADR-0017](decisions/0017-conta-do-consumidor-e-lgpd.md) | Conta do consumidor e LGPD | Aceito; textos e retenção dependem do jurídico |
+| Fase 2 | ADR-0018 (a escrever) | Promoções e Momentos do site | A decidir no início da Fase 2 |
 
 A numeração segue a convenção do repositório (`NNNN-titulo.md`, a partir do último ADR
-existente, ADR-0004). Os ADRs antigos não foram editados (`AGENTS.md`).
+existente, ADR-0004). Os ADR-0001 a 0004 não foram editados. Os ADR-0005, 0007, 0008, 0009,
+0012 e 0013 foram revisados na Fase 0, com aprovação explícita do proprietário, como exige
+o `AGENTS.md`.
 
 ## 2. Conflitos entre as decisões e o código atual
 
@@ -47,9 +73,24 @@ Cada ponto foi conferido no código desta base.
 | C11 | Frete grátis (0011) | Sem conflito no ERP. O protótipo do e-commerce (V18) cobra R$ 14,90 e precisa mudar | protótipo | Baixa |
 | C12 | Eventos com job agendado (0013) | Não há job, fila nem forma confirmada de agendar execução no deploy atual | `apps/api`, runbook | Média |
 
-Itens da auditoria anterior reconferidos e **resolvidos**: o estorno de caixa grava
-`type: 'out'` com valor negativo, e o saldo é a soma de `amount`
-(`CashFlowService.getAccountBalance`). O sinal está correto.
+Itens da auditoria anterior reconferidos e **resolvidos**:
+- **Sinal do estorno:** o estorno de caixa grava `type: 'out'` com valor negativo, e o saldo
+  é a soma de `amount` (`CashFlowService.getAccountBalance`). O sinal está correto.
+- **Atomicidade da idempotência:** é atômica. O `TenantTransactionInterceptor` envolve a
+  requisição inteira numa transação, e o `IdempotencyService` usa o mesmo cliente
+  transacional. A chave e a ação fazem commit ou rollback juntas, e uma requisição igual
+  concorrente espera o índice único e recebe a resposta gravada. Condição: as rotas de
+  canal precisam preencher `request.user.companyId` (ADR-0008, item 9).
+
+### Contradições entre documentos resolvidas na Fase 0
+
+| # | Contradição | Resolução aprovada | ADRs revisados |
+| --- | --- | --- | --- |
+| K1 | Momento da receita do produto disponível (no pagamento ou na confirmação) | Todo pagamento online vira adiantamento. A venda é confirmada quando o pedido passa para `shipped` | 0005, 0007, 0012 |
+| K2 | A disponibilidade devolvia `maxQuantity`, revelando o estoque exato | Só o estado, mais um limite fixo por pedido configurável | 0008 |
+| K3 | A auditoria previa frete de R$ 14,90 | A auditoria fica superada; vale o ADR-0011 (frete grátis) | este arquivo |
+| K4 | Limite de requisições em memória é ineficaz em funções com várias instâncias | Contador no Postgres ou firewall do Vercel | 0008 |
+| K5 | A expiração da reserva dependia da frequência do job | Expiração preguiçosa; o job só limpa e envia eventos | 0012, 0013 |
 
 ## 3. Compatibilidade por ADR
 
@@ -289,6 +330,10 @@ Os quatro conceitos ficam separados e nunca se misturam numa mesma operação:
 - **Estoque** é `stock_movements` e `stock_balances`.
 - **Receita e CMV** nascem só na confirmação da venda.
 
+**Produto disponível (regra K1):** segue o mesmo fluxo, sem os eventos 4 e 5. A reserva é
+feita na criação do pedido (evento 1), o pagamento vira adiantamento (evento 2) e a
+confirmação acontece em `shipped` (evento 6).
+
 ### Exemplo
 Um perfume por encomenda vendido por R$ 200,00, tarifa do provedor de R$ 8,40 e custo de
 compra de R$ 120,00.
@@ -300,7 +345,7 @@ compra de R$ 120,00.
 | 3 | Liquidação (D+0 ou D+1) | Transferência de 191,60 para o banco, sem efeito em resultado | — | — | — | — | `transfers` já serve |
 | 4 | Compra da mercadoria | Conta a pagar ou saída, como hoje | — | Em trânsito, se pedida | — | — | Já existe |
 | 5 | Recebimento | — | — | +1 com custo médio 120,00, reservado para o pedido | — | — | Recebimento existe; reserva para o pedido não |
-| 6 | Confirmação (envio ou entrega) | Nenhuma entrada nova | −200,00 (consumido) | −1 (consome a reserva) | +200,00 | +120,00 | `confirm` existe, mas sempre registra entrada de caixa (C1, C7) |
+| 6 | Confirmação (pedido em `shipped`, regra K1) | Nenhuma entrada nova | −200,00 (consumido) | −1 (consome a reserva) | +200,00 | +120,00 | `confirm` existe, mas sempre registra entrada de caixa (C1, C7) |
 | 7a | Cancelamento antes da compra | −200,00 de reembolso | −200,00 | — | — | — | Não há reembolso (ADR-0014) |
 | 7b | Cancelamento após o recebimento | −200,00 de reembolso | −200,00 | Reserva liberada; item fica disponível | — | — | Idem |
 | 7c | Reembolso após a confirmação | −200,00 de reembolso | — | +1 se o item voltar apto | −200,00 (devolução) | −120,00 | Devolução existe; o estorno de caixa depende de C7 |
@@ -332,7 +377,8 @@ salvo se o provedor devolver.
 9. **Reserva do recebimento para o pedido:** o recebimento de compra vinculada a uma
    encomenda reserva a quantidade para aquele pedido, na mesma transação.
 
-**Validação externa obrigatória:** o momento de reconhecer a receita (envio ou entrega) e a
+**Validação externa obrigatória:** o gatilho da receita (`shipped`, padrão aprovado em K1,
+ou `delivered`) e a
 forma de apresentar o adiantamento devem ser confirmados com o contador. A DRE do ERP é
 gerencial (RN 11.7), não contábil.
 
@@ -448,6 +494,131 @@ D1 entrando antes de D1 e G1.
 
 **Pode começar já, sem esperar decisões externas:** S1, N1, N2 e C1.
 
+### Fases de execução
+
+As etapas acima são agrupadas em fases, definidas pelo proprietário e executadas uma por vez
+no ciclo descrito no início deste documento.
+
+| Fase | Nome | Etapas | Situação |
+| --- | --- | --- | --- |
+| 0 | Validação final dos ADRs e do planejamento | Revisão, P1, ADR-0015 a 0017 | Concluída (01/12/2026) |
+| 1 | Fundação do e-commerce e integridade do ERP | S1, S2, trava de estoque (N1), `confirmed_at` (N2), homologação, esqueleto de `apps/storefront` | Não iniciada |
+| 2 | Catálogo e inteligência olfativa | C1, C2, O1, preço por canal, ADR-0018 | Não iniciada |
+| 3 | Preços, disponibilidade e pedidos | C3, N3, D1, D2, E1, validação de preço, reserva por item e expiração | Não iniciada |
+| 4 | Gateway de pagamentos | G1, G2, R1 | Não iniciada |
+| 5 | Integração com o e-commerce | X1 | Não iniciada |
+| 6 | Testes, homologação e piloto | T1, L1 | Não iniciada |
+
+### Critérios de aceite por fase
+
+**Comuns a todas as fases:**
+- CI verde: tipos, lint, build, testes unitários e de integração, incluindo multiempresa e
+  RLS.
+- Toda tabela nova com `company_id`, índice composto, RLS e teste de isolamento entre
+  empresas.
+- Migrations aditivas, aplicadas primeiro na homologação, com o caminho de volta descrito.
+- Nenhuma regressão nas rotas e telas existentes. A suíte atual passa sem mudar
+  expectativas, salvo mudança aprovada.
+- `docs/data/data-dictionary.md`, ADRs, este roadmap e `docs/project-update-log.md`
+  atualizados.
+- Branch e PR próprios da fase, revisados pelo proprietário antes do merge.
+
+**Fase 1 — Fundação do e-commerce e integridade do ERP**
+- ADR-0015, 0016 e 0017 aceitos e K1 a K5 incorporados (feito na Fase 0).
+- Homologação:
+  - base separada da produção, sem dados pessoais reais;
+  - deploy de prévia apontando para ela;
+  - processo descrito no runbook.
+- Credencial de canal: criar, listar e revogar pela área administrativa, com segredo só em
+  hash e auditoria.
+- Rotas de canal:
+  - credencial de outra empresa não enxerga nada;
+  - token de usuário recebe 401 no canal e vice-versa;
+  - escopo ausente recebe 403;
+  - credencial revogada é recusada na requisição seguinte.
+- Idempotência obrigatória nas rotas de canal, com teste de duas requisições simultâneas
+  iguais: um efeito e a mesma resposta.
+- Limite de requisições efetivo entre instâncias, com teste.
+- Cabeçalhos de segurança ativos; log com id de correlação.
+- Trava de estoque:
+  - teste com duas confirmações simultâneas da última unidade, em que só uma passa;
+  - `CHECK` no banco respeitando `allow_negative_stock`.
+- `confirmed_at` na venda:
+  - preenchido nas vendas existentes;
+  - relatórios e DRE usam a nova data;
+  - os totais de um período da base de demonstração são idênticos antes e depois.
+- `apps/storefront`:
+  - compila no CI e tem projeto Vercel e banco próprios;
+  - tem `AGENTS.md` próprio;
+  - chama `GET /storefront/ping` com credencial de homologação.
+- Código-fonte do protótipo trazido para `apps/storefront/prototype/`, sem build, prints,
+  zips nem scripts de teste.
+
+**Fase 2 — Catálogo e inteligência olfativa**
+- Preço por canal decidido e ADR-0018 aceito.
+- Variações: criar, editar e inativar, com atributos estruturados.
+- Custo por variação, com testes de CMV de venda, kit e devolução iguais aos atuais para
+  produtos de variação única.
+- Telas de produto, nova venda, nova compra e kit funcionando com várias variações.
+- Imagens múltiplas, slug único, descrição e publicação por canal; `image_url` mantido como
+  imagem principal.
+- Fracionamento: o exemplo do ADR-0006 bate em estoque, volume e custo; a reversão de decant
+  vendido é recusada.
+- Ficha olfativa completa, com referências de tipo obrigatório; só a ficha aprovada sai no
+  canal.
+- Carga inicial dos 39 produtos do protótipo em homologação.
+- Rotas de catálogo e detalhe do canal, com teste que falha se houver custo, margem,
+  fornecedor ou saldo exato.
+
+**Fase 3 — Preços, disponibilidade e pedidos**
+- Resposta do contador registrada sobre o gatilho da receita e o adiantamento.
+- Área atendida, prazo e custo logístico configuráveis; CEP fora recusado; total sem frete.
+- Promoção com período e preço de referência dos últimos 30 dias.
+- Pedido online:
+  - número legível, referência externa única, endereço e canal `site`;
+  - preço recalculado no ERP;
+  - preço divergente recusado com os valores atuais.
+- Reserva por item com expiração preguiçosa (K5); disponibilidade só por estado (K2).
+- Adiantamento: o exemplo da seção 4 passa de ponta a ponta, para produto disponível e por
+  encomenda.
+- Estados do pedido batendo com `SaleStatus`, conforme a tabela do ADR-0012.
+- Outbox:
+  - gravada na mesma transação;
+  - rollback não cria evento;
+  - retry até o sucesso;
+  - evento falho visível;
+  - webhook assinado.
+
+**Fase 4 — Gateway de pagamentos**
+- Provedor escolhido com proposta comercial por escrito.
+- Porta de pagamento com adaptador falso e testes de contrato; o módulo de pedidos não
+  importa nada do provedor.
+- Notificação repetida gera um único efeito; valor divergente nunca confirma; toda
+  notificação é conferida pela consulta ao provedor.
+- Conta "a liquidar" e liquidação por transferência sem efeito em resultado.
+- Bruto, tarifa real e líquido registrados; a DRE usa a tarifa real.
+- Reembolso total e parcial, sem ultrapassar o pago e sem duplicar.
+- Pix e cartão validados no ambiente de teste do provedor ou com valores baixos reais.
+
+**Fase 5 — Integração com o e-commerce**
+- O site lê catálogo, ficha, disponibilidade e preço só pela API de canal, com cache
+  revalidado por evento.
+- Checkout cria pedido e cobrança reais em homologação, sem linha de frete.
+- Inbox idempotente.
+- Conta do consumidor e link de acompanhamento conforme o ADR-0017.
+- As 6 jornadas do protótipo passam contra a homologação, em 320, 390, 768 e 1440 px.
+- Credencial de canal e chaves do provedor só no servidor do site, verificado no bundle do
+  navegador.
+
+**Fase 6 — Testes, homologação e piloto**
+- E2E do pedido completo, para produto disponível e por encomenda, no CI.
+- Revisão de segurança das rotas de canal.
+- Checklist de LGPD e políticas publicadas (privacidade, trocas, arrependimento).
+- Orientação fiscal do contador registrada (ADR-0010).
+- Plano de volta testado: revogar a credencial desliga o canal sem afetar o ERP.
+- Piloto com pedidos reais limitados e conciliação diária entre provedor, ERP e site, sem
+  divergência no período combinado.
+
 ## 7. Riscos arquiteturais ainda não resolvidos
 1. **Pedido misto:** a reserva atual é da venda inteira. Ainda falta decidir entre reserva
    por item e divisão do pedido.
@@ -472,21 +643,28 @@ D1 entrando antes de D1 e G1.
 
 | Decisão | Quem informa | Bloqueia |
 | --- | --- | --- |
-| Momento da receita da encomenda e tratamento do adiantamento | Contador | N3 |
+| Gatilho da receita (`shipped`, padrão aprovado, ou `delivered`) e tratamento do adiantamento | Contador | N3 |
+| Criação da branch de homologação no Neon (proprietário, com passo a passo) e do projeto do site no Vercel (na Fase 1) | Proprietário | Fase 1 |
 | Obrigação de emitir nota fiscal no MVP | Contador | L1 |
 | Taxas, liquidação, estorno e aceite de cada gateway | Comercial dos provedores | G2 |
 | Assinatura de webhook, sandbox e estorno por API | Suporte técnico dos provedores | G2 |
 | Listas de famílias, ocasiões, sensações e escalas | Curadoria MAFA | O1 |
-| Preço igual ou diferente entre loja e site; custo logístico estimado | Proprietário | C3 |
+| Preço igual ou diferente entre loja e site | Proprietário | C1 (antes da Fase 2) |
+| Custo logístico estimado por pedido | Proprietário | C3 |
 | Política de arrependimento e trocas | Jurídico e proprietário | R1, L1 |
 | Uso de marcas de terceiros nas referências | Jurídico | O1 (publicação) |
-| Execução da API no Vercel e job agendado | Configuração do Vercel | E1 |
 
 ## 9. Próxima etapa recomendada
-Aprovar o início de **S1 (porta de integração)** e **N1 + N2 (blindagem do núcleo)**. Elas
-não dependem de nenhuma informação externa, reduzem riscos que já existem hoje no ERP e
-são pré-requisito de tudo o que vem depois. Em paralelo, colher as informações da seção 8
-com contador, provedores e curadoria.
+A Fase 0 foi concluída e aprovada pelo proprietário em 01/12/2026. A próxima etapa é a
+**análise da Fase 1** (fundação do e-commerce e integridade do ERP), conforme os critérios da
+seção 6.
+
+Informações confirmadas para a Fase 1:
+- conta Vercel Pro (Vercel Cron a cada minuto);
+- domínio de produção da API: `https://erp-mafa-api.vercel.app`;
+- a branch de homologação no Neon é criada pelo proprietário, seguindo o passo a passo.
+
+Em paralelo, colher as demais informações da seção 8 com contador, provedores e curadoria.
 
 ## Fontes consultadas (gateways)
 - InfinitePay: [documentação do Checkout](https://www.infinitepay.io/checkout-documentacao),

@@ -8,6 +8,9 @@ Proposto (01/12/2026).
 
 Nenhum gateway foi integrado.
 
+Revisado em 01/12/2026, na Fase 0, para incorporar K1 (pagamento aprovado gera adiantamento,
+não confirma a venda), aprovado pelo proprietário.
+
 Corresponde ao ADR-003 da consolidação de decisões da integração com o e-commerce.
 Comparação técnica dos candidatos: `docs/architecture/ecommerce-integration.md`, seção 5.
 
@@ -54,6 +57,9 @@ ou somar provedores obriga a refazer o pedido.
 6. A chamada ao provedor fica no servidor do e-commerce ou num módulo de integração (ver
    pendências). O domínio de pedidos do ERP recebe apenas o pagamento já validado.
 7. Pix e cartão de crédito são obrigatórios no MVP. Outros meios ficam fora.
+8. **Pagamento aprovado não confirma a venda** (Fase 0, K1): ele gera adiantamento de
+   cliente (ADR-0005). A venda é confirmada quando o pedido passa para `shipped`
+   (ADR-0012).
 
 ## Alternativas consideradas
 - **Integrar o provedor direto no `SalesService`.** Mais rápido, mas acopla a venda a um
