@@ -44,6 +44,29 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
 
 ## Estado inicial — 2026-08-05
 
+### Bloco 28 — Fase 1 da integração: fundação do e-commerce e integridade do ERP
+
+- **Período:** 2026-12-01 a (em andamento)
+- **Status:** em andamento (etapa 3 do ciclo: implementação)
+- **Objetivo:** cumprir os critérios da Fase 1 em `docs/architecture/ecommerce-integration.md`,
+  em cinco PRs (A a E), conforme o plano aprovado pelo proprietário (decisões D1 a D9).
+- **Modificado:**
+  - **PR-A:** `scripts/homolog/anonymize.sql`, `verify.sql`, `hash-password.mjs` e a seção
+    "Homologação" do runbook. Nenhum código da aplicação mudou.
+- **Motivo:** ADR-0016 (homologação sem dados pessoais reais) e critérios 1 a 10 da Fase 1.
+- **Validação:**
+  - **PR-A:** testado numa cópia descartável do banco local:
+    - recusa sem a marca de homologação;
+    - anonimiza com a marca;
+    - o verificador zera todas as pendências;
+    - a segunda execução é idempotente;
+    - funciona com papel dono sem superusuário e sem `BYPASSRLS` (cenário do Neon), com o
+      `FORCE ROW LEVEL SECURITY` restaurado no fim.
+- **Pendências / retomada:**
+  - PR-B a PR-E;
+  - o proprietário roda a anonimização na branch `homologacao` do Neon e configura as
+    variáveis de Preview.
+
 ### Bloco 27 — Fase 0 da integração: validação final dos ADRs e do planejamento
 
 - **Período:** 2026-12-01 a 2026-12-01
