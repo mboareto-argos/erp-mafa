@@ -80,6 +80,7 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
     - **Ajuste de D4:** o limite de 10/min do login é por conta (e-mail com hash), e não
       por IP. O web chama a API de servidor para servidor, então um limite por IP
       bloquearia a loja inteira. O limite por IP fica em 100/min. Valores configuráveis.
+      **Aprovado pelo proprietário em 2026-12-04.**
   - **PR-D (porta de canal, ADR-0008):**
     - `integration_clients` (migration `20261201140000_integration_clients`), sem RLS pela
       decisão D3;
