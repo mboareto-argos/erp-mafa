@@ -219,6 +219,20 @@ variáveis de ambiente de **Preview** podem ser limitadas a esse branch.
   DELETE FROM rate_limit_buckets WHERE window_start >= now() - interval '2 minutes';
   ```
 
+## 3.2 Credencial do site (ADR-0008)
+
+1. Rode o seed de papéis depois da migration `20261201140000_integration_clients` (seção 4),
+   para o proprietário receber `manage_integrations`.
+2. No ERP, em **Configurações → Integrações**, crie a credencial "Site MAFA Store" com o
+   escopo `catalog:read` (os demais escopos entram nas fases seguintes).
+3. A credencial (`mfs_…`) aparece **uma única vez**. Guarde-a direto na variável de ambiente
+   do projeto do site no Vercel, nunca em chat, e-mail ou repositório.
+4. Crie uma credencial em homologação e outra em produção. Nunca reaproveite.
+5. Se vazar, revogue na mesma tela: o site perde o acesso na requisição seguinte. Depois,
+   crie outra e troque a variável.
+
+O limite por credencial é `RATE_LIMIT_CHANNEL_PER_CREDENTIAL` (padrão 600 por minuto).
+
 ## 4. Migrations em homologação
 
 Toda migration nova é aplicada **primeiro** na homologação, com a `DIRECT_URL` da branch e o

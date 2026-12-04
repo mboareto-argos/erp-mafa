@@ -23,6 +23,8 @@ import { ReportingModule } from './modules/reporting/reporting.module';
 import { ImportsModule } from './modules/imports/imports.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { IdempotencyModule } from './modules/idempotency/idempotency.module';
+import { IntegrationsModule } from './modules/integrations/integrations.module';
+import { StorefrontModule } from './modules/storefront/storefront.module';
 
 @Module({
   imports: [
@@ -47,6 +49,8 @@ import { IdempotencyModule } from './modules/idempotency/idempotency.module';
     ExpensesModule,
     ReportingModule,
     ImportsModule,
+    IntegrationsModule,
+    StorefrontModule,
   ],
   controllers: [AppController],
   providers: [AppService],
