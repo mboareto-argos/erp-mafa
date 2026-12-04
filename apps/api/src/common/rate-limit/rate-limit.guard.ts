@@ -14,7 +14,7 @@ const RATE_LIMIT_POLICY = 'rateLimitPolicy';
 export const RateLimit = (policy: RateLimitPolicy) =>
   SetMetadata(RATE_LIMIT_POLICY, policy);
 
-const envLimit = (name: string, fallback: number) => {
+export const envLimit = (name: string, fallback: number) => {
   const value = Number(process.env[name]);
   return Number.isInteger(value) && value > 0 ? value : fallback;
 };

@@ -1,0 +1,239 @@
+'use client';
+
+import { useState } from 'react';
+import { AppIcon } from '@/components/layout/app-icon';
+import {
+  INTEGRATION_SCOPES,
+  scopeLabel,
+  type IntegrationClient,
+} from '@/lib/integrations';
+
+const dateTime = (value: string) =>
+  new Intl.DateTimeFormat('pt-BR', {
+    dateStyle: 'short',
+    timeStyle: 'short',
+  }).format(new Date(value));
+
+// Aba "Integrações" (ADR-0008; Fase 1, PR-D). Só aparece para quem tem
+// manage_integrations. O segredo é mostrado uma única vez, logo após criar.
+export function IntegrationSettings({
+  initialClients,
+}: {
+  initialClients: IntegrationClient[];
+}) {
+  const [clients, setClients] = useState(initialClients);
+  const [name, setName] = useState('Site MAFA Store');
+  const [scopes, setScopes] = useState<string[]>(['catalog:read']);
+  const [secret, setSecret] = useState<string>();
+  const [copied, setCopied] = useState(false);
+  const [confirming, setConfirming] = useState<string>();
+  const [error, setError] = useState<string>();
+  const [pending, setPending] = useState(false);
+
+  async function call<T>(
+    path: string,
+    method: 'POST' | 'PATCH',
+    body?: object,
+  ) {
+    setPending(true);
+    setError(undefined);
+    try {
+      const response = await fetch(
+        `/api/settings/integrations/clients${path}`,
+        {
+          method,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body ?? {}),
+        },
+      );
+      const payload = (await response.json()) as T & { message?: string };
+      if (!response.ok)
+        throw new Error(payload.message ?? 'Não foi possível salvar.');
+      return payload;
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : 'Não foi possível salvar.',
+      );
+      return undefined;
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function create(event: React.FormEvent) {
+    event.preventDefault();
+    const created = await call<IntegrationClient & { credential: string }>(
+      '',
+      'POST',
+      { name, channel: 'site', scopes },
+    );
+    if (!created) return;
+    const { credential, ...client } = created;
+    setClients((current) => [client, ...current]);
+    setSecret(credential);
+    setCopied(false);
+  }
+
+  async function revoke(id: string) {
+    const revoked = await call<IntegrationClient>(`/${id}/revoke`, 'PATCH');
+    setConfirming(undefined);
+    if (revoked)
+      setClients((current) =>
+        current.map((item) => (item.id === id ? revoked : item)),
+      );
+  }
+
+  async function copy() {
+    if (!secret) return;
+    await navigator.clipboard.writeText(secret);
+    setCopied(true);
+  }
+
+  return (
+    <div className="settings-company-stack">
+      <section className="data-card settings-catalog-card">
+        <div className="data-card-heading">
+          <div>
+            <h2>Nova credencial de canal</h2>
+            <p>
+              Permite que o site da loja converse com o ERP. Ela vê só o que os
+              escopos liberam, nunca custo, margem ou fornecedor.
+            </p>
+          </div>
+        </div>
+        <form className="settings-integration-form" onSubmit={create}>
+          <div className="field">
+            <label htmlFor="integration-name">Nome</label>
+            <input
+              id="integration-name"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              required
+              minLength={2}
+              maxLength={80}
+            />
+          </div>
+          <fieldset className="field">
+            <legend>Escopos</legend>
+            {INTEGRATION_SCOPES.map((scope) => (
+              <label key={scope.id} className="checkbox-field">
+                <input
+                  type="checkbox"
+                  checked={scopes.includes(scope.id)}
+                  onChange={(event) =>
+                    setScopes((current) =>
+                      event.target.checked
+                        ? [...current, scope.id]
+                        : current.filter((item) => item !== scope.id),
+                    )
+                  }
+                />
+                {scope.label} <code>{scope.id}</code>
+              </label>
+            ))}
+          </fieldset>
+          <button
+            className="button button-primary compact-button"
+            disabled={pending || scopes.length === 0}
+          >
+            <AppIcon name="plus" /> Criar credencial
+          </button>
+        </form>
+        {secret && (
+          <div className="integration-secret" role="status">
+            <p>
+              <strong>Copie agora.</strong> Esta credencial não será mostrada de
+              novo. Guarde-a nas variáveis de ambiente do site.
+            </p>
+            <code>{secret}</code>
+            <div className="settings-row-actions">
+              <button
+                className="button button-secondary compact-button"
+                type="button"
+                onClick={copy}
+              >
+                {copied ? 'Copiada' : 'Copiar'}
+              </button>
+              <button
+                className="button button-ghost compact-button"
+                type="button"
+                onClick={() => setSecret(undefined)}
+              >
+                Já guardei
+              </button>
+            </div>
+          </div>
+        )}
+        {error && (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        )}
+      </section>
+      <section className="data-card settings-catalog-card">
+        <div className="data-card-heading">
+          <div>
+            <h2>Credenciais</h2>
+            <p>Revogar corta o acesso do canal na hora, sem afetar a equipe.</p>
+          </div>
+          <span className="settings-count">{clients.length}</span>
+        </div>
+        <div className="settings-entity-list">
+          {clients.length === 0 ? (
+            <p className="inline-empty">Nenhuma credencial criada.</p>
+          ) : (
+            clients.map((client) => (
+              <div key={client.id} className="settings-entity-row">
+                <div>
+                  <strong>{client.name}</strong>
+                  <small>
+                    <code>mfs_{client.prefix}_…</code> ·{' '}
+                    {client.scopes.map(scopeLabel).join(', ')}
+                  </small>
+                  <small>
+                    {client.revokedAt
+                      ? `Revogada em ${dateTime(client.revokedAt)}`
+                      : client.lastUsedAt
+                        ? `Último uso em ${dateTime(client.lastUsedAt)}`
+                        : 'Ainda não usada'}
+                  </small>
+                </div>
+                {!client.revokedAt && (
+                  <div className="settings-row-actions">
+                    {confirming === client.id ? (
+                      <>
+                        <button
+                          className="button button-primary compact-button"
+                          type="button"
+                          onClick={() => revoke(client.id)}
+                          disabled={pending}
+                        >
+                          Confirmar revogação
+                        </button>
+                        <button
+                          className="button button-ghost compact-button"
+                          type="button"
+                          onClick={() => setConfirming(undefined)}
+                        >
+                          Cancelar
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        className="button button-secondary compact-button"
+                        type="button"
+                        onClick={() => setConfirming(client.id)}
+                      >
+                        Revogar
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            ))
+          )}
+        </div>
+      </section>
+    </div>
+  );
+}

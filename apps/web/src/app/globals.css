@@ -759,6 +759,16 @@ td .status-badge { margin-top: 6px; }
 .settings-count { display: grid; width: 34px; height: 34px; place-items: center; border-radius: 999px; background: var(--accent-subtle); color: var(--accent-hover); font-weight: 700; }
 .settings-inline-create { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: end; margin: 18px 0; }
 .settings-inline-create .button { margin-bottom: 0; }
+.settings-integration-form { display: grid; gap: 14px; margin: 18px 0; justify-items: start; }
+.settings-integration-form .field { width: 100%; margin: 0; }
+.settings-integration-form fieldset { border: 0; padding: 0; display: grid; gap: 8px; }
+.settings-integration-form legend { margin-bottom: 6px; font-weight: 600; }
+.settings-integration-form .checkbox-field { display: flex; justify-content: flex-start; align-items: center; gap: 10px; margin: 0; font-weight: 500; text-align: left; }
+.settings-integration-form .checkbox-field input { width: 18px; height: 18px; min-height: 0; flex: none; margin: 0; padding: 0; accent-color: var(--accent, currentColor); }
+.settings-integration-form code, .settings-entity-row code { font-size: 0.82em; color: var(--text-muted, inherit); }
+.integration-secret { display: grid; gap: 10px; margin-bottom: 16px; padding: 14px; border: 1px solid var(--accent, var(--border)); border-radius: 8px; background: var(--accent-subtle); }
+.integration-secret p { margin: 0; }
+.integration-secret code { overflow-wrap: anywhere; font-size: 0.9em; }
 .settings-entity-list, .settings-member-list { display: grid; gap: 8px; }
 .settings-entity-row { display: flex; min-height: 58px; align-items: center; justify-content: space-between; gap: 12px; border-top: 1px solid var(--border); padding: 10px 0; }
 .settings-entity-row > div:first-child { display: grid; gap: 2px; }.settings-entity-row small { color: var(--muted); }

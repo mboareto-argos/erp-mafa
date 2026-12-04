@@ -765,6 +765,34 @@ contexto. Guarda só o vínculo; os dados do recibo são lidos depois com RLS.
 `{ rotate: true }` revoga e cria outro. `GET /public/receipts/:token` (sem login) devolve só os
 campos do recibo.
 
+### `integration_clients`
+Credencial de canal (ADR-0008; Fase 1, PR-D), migration `20261201140000_integration_clients`.
+**Sem RLS** (exceção documentada, decisão D3, como `sale_receipt_links` e `invitations`): a
+credencial chega sem empresa no contexto e é localizada pelo prefixo. Toda consulta da gestão
+filtra pela empresa do token; a rota de canal usa a empresa da credencial e abre a transação
+com RLS. O papel `erp_mafa_app` não tem `DELETE`: credencial é revogada, nunca apagada.
+
+| Coluna | Tipo | Notas |
+|---|---|---|
+| id | uuid PK | |
+| company_id | uuid FK → companies | |
+| channel | enum `IntegrationChannel` | hoje só `site` |
+| name | text | nome dado pela equipe |
+| prefix | text UNIQUE | 12 caracteres públicos; a credencial é `mfs_<prefix>_<segredo>` |
+| secret_hash | text | argon2id do segredo (256 bits); o segredo só aparece na criação |
+| scopes | text[] | `catalog:read`, `orders:read`, `orders:write`, `payments:write` (ADR-0008) |
+| last_used_at | timestamp? | atualizado no máximo uma vez por minuto |
+| created_at / created_by | — | `created_by` FK → users |
+| revoked_at / revoked_by | timestamp? / uuid? | revogada é recusada (401) já na requisição seguinte |
+
+Índice: `(company_id)`. Auditoria: `integration_client.created` e `integration_client.revoked`,
+sem o segredo.
+
+**API:** gestão em `/integrations/clients` (`GET`, `POST`, `PATCH /:id/revoke`) com
+`manage_integrations` (só o proprietário, D9). Rotas de canal em `/storefront/*` com
+`IntegrationAuthGuard`: escopo por rota (403 sem ele), `Idempotency-Key` obrigatório nas rotas
+com efeito e limite por credencial (`RATE_LIMIT_CHANNEL_PER_CREDENTIAL`, padrão 600/min).
+
 ### `sale_payments`
 Criado só na confirmação — imutável dali em diante (sem `updated_at`, mesma lógica de
 `purchase_receipts`). Sem `financial_transaction`/livro-caixa ainda (CashFlow é Fase 4).
