@@ -1,0 +1,28 @@
+// Banco PRÓPRIO do site (ADR-0015, decisão 3): nunca o banco do ERP.
+// Na Fase 1 ainda não há tabela de negócio; a conta do consumidor (ADR-0017)
+// e o carrinho chegam nas fases seguintes.
+// Gerador "prisma-client" com saída própria:
+// - com pnpm, o @prisma/client é o mesmo pacote da API, e o gerador padrão
+//   sobrescreveria o cliente gerado do ERP;
+// - ele é feito para bundlers: sem busca de arquivos em tempo de execução,
+//   o build do Next não arrasta o projeto inteiro para a função.
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("STOREFRONT_DATABASE_URL")
+  directUrl = env("STOREFRONT_DIRECT_URL")
+}
+
+// Tabela técnica: versão do esquema do site, conferida pelo diagnóstico.
+model SchemaInfo {
+  key       String   @id
+  value     String
+  updatedAt DateTime @default(now()) @map("updated_at")
+
+  @@map("schema_info")
+}

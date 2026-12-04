@@ -246,3 +246,56 @@ docker compose exec app sh -c 'cd apps/api && DATABASE_URL="<DIRECT_URL de homol
   (`npx prisma db seed`) com a mesma URL, primeiro em homologação e depois em produção.
 - **Para recomeçar:** use *Reset from parent* na branch `homologacao` do Neon e repita as
   seções 1.2, 1.4 e 2.
+
+# Site (apps/storefront) — ADR-0015
+
+O e-commerce é um app separado, com projeto Vercel e banco próprios. Ele **nunca** recebe
+variável do banco do ERP.
+
+## 1. Banco do site (Neon)
+
+1. No Neon, crie um banco `mafa_storefront`: um projeto novo (recomendado) ou outro banco
+   no mesmo projeto, com papel próprio. Nunca reaproveite o papel nem a URL do ERP.
+2. Crie também a branch `homologacao` desse banco, para a prévia.
+3. Guarde as duas URLs (pooled e direct) no gerenciador de senhas.
+4. Aplique as migrations do site com a URL *direct*:
+
+   ```bash
+   docker compose exec app sh -c 'cd apps/storefront && STOREFRONT_DATABASE_URL="<URL direct>" STOREFRONT_DIRECT_URL="<URL direct>" npx prisma migrate deploy'
+   ```
+
+## 2. Projeto no Vercel
+
+1. **Add New → Project**, importe este repositório e dê o nome `mafa-storefront`.
+2. **Root Directory:** `apps/storefront`. Deixe ligada a opção de incluir arquivos fora da
+   raiz, porque o app usa `packages/storefront-contracts`.
+3. **Framework:** Next.js. Os comandos ficam no padrão.
+4. **Settings → Git → Ignored Build Step:** `npx turbo-ignore @erp-mafa/storefront`. O site
+   só faz deploy quando ele ou os contratos mudam.
+5. **Environment Variables:**
+
+   | Variável | Production | Preview (branch `homologacao`) |
+   |---|---|---|
+   | `STOREFRONT_DATABASE_URL` / `STOREFRONT_DIRECT_URL` | banco do site | branch `homologacao` do banco do site |
+   | `ERP_API_BASE_URL` | `https://erp-mafa-api.vercel.app/api/v1` | domínio da API de homologação |
+   | `STOREFRONT_API_CREDENTIAL` | credencial criada no ERP de produção | credencial criada no ERP de homologação |
+   | `ERP_API_PROTECTION_BYPASS_SECRET` | vazio | segredo de bypass do projeto da API (seção 3, item 3) |
+
+   A credencial vem de **Configurações → Integrações** do ERP (seção 3.2). Nunca use
+   `NEXT_PUBLIC_` em nenhuma delas.
+6. Confira que **nenhuma** variável `DATABASE_URL`/`DIRECT_URL` do ERP foi copiada para este
+   projeto.
+
+## 3. Conferir
+
+Abra `https://<domínio do site>/api/diagnostico`. A resposta esperada é
+`{"erp":"ok","banco":"ok",...}` com status 200.
+
+- `erp: "erro"`: credencial errada ou revogada, URL da API errada ou, na prévia, falta o
+  bypass;
+- `banco: "erro"`: URL do banco do site;
+- `nao_configurado`: falta a variável.
+
+A resposta nunca mostra a credencial nem a mensagem técnica. O domínio `mafastore.com.br`
+entra quando o site for lançado (ADR-0015); até lá, o site responde com
+`X-Robots-Tag: noindex`.

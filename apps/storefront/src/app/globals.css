@@ -1,0 +1,49 @@
+:root {
+  --gold: #c49a28;
+  --ink: #1a1a1a;
+  --cream: #f5f0e8;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--cream);
+  color: var(--ink);
+  font-family: Georgia, 'Times New Roman', serif;
+}
+
+.soon {
+  display: grid;
+  min-height: 100vh;
+  place-content: center;
+  gap: 8px;
+  padding: 24px 16px;
+  text-align: center;
+}
+
+.soon-brand {
+  margin: 0;
+  font-size: clamp(2.2rem, 8vw, 3.6rem);
+  letter-spacing: 0.04em;
+}
+
+.soon-brand span {
+  color: var(--gold);
+}
+
+.soon h1 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 400;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+}
+
+.soon p:last-child {
+  margin: 12px 0 0;
+  opacity: 0.75;
+}
