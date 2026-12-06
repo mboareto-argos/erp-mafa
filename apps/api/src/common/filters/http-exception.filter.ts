@@ -4,22 +4,23 @@ import {
   ExceptionFilter,
   HttpException,
   HttpStatus,
-  Logger,
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { AppError } from '../errors/app-error';
+import { describeError, writeLog } from '../observability/log';
 
 // Formato de erro padrao TA-API-001 (docs/architecture/overview.md, secao
 // 10.2): { error: { code, message, field?, details? } } — nunca stack trace
 // ou erro tecnico cru exposto ao usuario final.
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
-  private readonly logger = new Logger(HttpExceptionFilter.name);
-
   catch(exception: unknown, host: ArgumentsHost) {
     const response = host.switchToHttp().getResponse<Response>();
 
     if (exception instanceof AppError) {
+      const retryAfter = exception.details?.retryAfterSeconds;
+      if (typeof retryAfter === 'number')
+        response.setHeader('Retry-After', String(retryAfter));
       response.status(exception.getStatus()).json({
         error: {
           code: exception.code,
@@ -43,7 +44,8 @@ export class HttpExceptionFilter implements ExceptionFilter {
       return;
     }
 
-    this.logger.error(exception);
+    // Detalhe técnico só no log, com o id de correlação da requisição.
+    writeLog('error', 'unhandled_exception', describeError(exception));
     response.status(HttpStatus.INTERNAL_SERVER_ERROR).json({
       error: {
         code: 'INTERNAL_ERROR',

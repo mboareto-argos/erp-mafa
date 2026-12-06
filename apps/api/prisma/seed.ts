@@ -45,6 +45,9 @@ const ROLE_PERMISSIONS: Record<RoleName, string[]> = {
     'view_company_settings',
     'manage_company_settings',
     'manage_users',
+    // ADR-0008 / decisão D9 da Fase 1: credenciais de canal abrem a API para
+    // um sistema externo (e-commerce); só o proprietário as gerencia.
+    'manage_integrations',
   ],
   admin: [
     'view_dashboard',

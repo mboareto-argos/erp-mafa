@@ -415,7 +415,17 @@ quantity_reserved`.
 | quantity_in_transit | numeric(14,3) | soma de itens de compras `ordered` ainda não recebidos (RN-STK-018) — puramente informativo, não compõe `quantity_available` |
 | updated_at | timestamptz | |
 
-Constraints: `UNIQUE(company_id, product_variant_id)`.
+Constraints:
+- `UNIQUE(company_id, product_variant_id)`.
+- `CHECK (quantity_reserved >= 0)` e `CHECK (quantity_in_transit >= 0)`, como `NOT VALID`:
+  valem para toda escrita nova (migration `20261201120100_stock_balance_guard`).
+- *Trigger* `stock_balances_guard`: recusa que `quantity_available` **diminua** para negativo
+  quando a empresa não tem `allow_negative_stock`. Uma entrada que melhora um saldo já negativo
+  continua permitida.
+
+As baixas do disponível na aplicação são condicionais e atômicas
+(`InventoryService.decrementAvailable`): o `UPDATE` só acontece se ainda houver saldo no
+momento da escrita.
 
 ### `stock_movements`
 Registro **imutável** (RN 10.7.1/10.7.2/10.7.3) — toda alteração de estoque gera uma
@@ -699,9 +709,14 @@ precisar de um módulo de Reporting.
 | total | numeric(14,2) | receita líquida |
 | cmv_calculated | numeric(14,2)? | |
 | gross_profit_calculated | numeric(14,2)? | |
+| confirmed_at | timestamp? | data da confirmação: é a data de receita, CMV e lucro nos relatórios e na DRE. Nula enquanto não confirmada. Vendas antigas preenchidas pela auditoria `sale.confirmed` (ou `created_at`) na migration `20261201120000_sales_confirmed_at` |
 | created_at / updated_at / created_by / deleted_at | — | TA-DATA-001 |
 
-Índice: `(company_id, status)`.
+Índices: `(company_id, status)`, `(company_id, confirmed_at)`.
+
+Concorrência: reservar, confirmar, cancelar e devolver travam a linha da venda
+(`SELECT ... FOR UPDATE`) até o fim da transação da requisição. Duas ações simultâneas sobre a
+mesma venda nunca passam juntas.
 
 ### `sale_items`
 `quantity_returned` é materializado (somatório de `sale_return_items` deste item), mesmo
@@ -749,6 +764,34 @@ contexto. Guarda só o vínculo; os dados do recibo são lidos depois com RLS.
 **API:** `POST /sales/:id/receipt-link` (`manage_sales`) devolve o link ativo (cria se faltar);
 `{ rotate: true }` revoga e cria outro. `GET /public/receipts/:token` (sem login) devolve só os
 campos do recibo.
+
+### `integration_clients`
+Credencial de canal (ADR-0008; Fase 1, PR-D), migration `20261201140000_integration_clients`.
+**Sem RLS** (exceção documentada, decisão D3, como `sale_receipt_links` e `invitations`): a
+credencial chega sem empresa no contexto e é localizada pelo prefixo. Toda consulta da gestão
+filtra pela empresa do token; a rota de canal usa a empresa da credencial e abre a transação
+com RLS. O papel `erp_mafa_app` não tem `DELETE`: credencial é revogada, nunca apagada.
+
+| Coluna | Tipo | Notas |
+|---|---|---|
+| id | uuid PK | |
+| company_id | uuid FK → companies | |
+| channel | enum `IntegrationChannel` | hoje só `site` |
+| name | text | nome dado pela equipe |
+| prefix | text UNIQUE | 12 caracteres públicos; a credencial é `mfs_<prefix>_<segredo>` |
+| secret_hash | text | argon2id do segredo (256 bits); o segredo só aparece na criação |
+| scopes | text[] | `catalog:read`, `orders:read`, `orders:write`, `payments:write` (ADR-0008) |
+| last_used_at | timestamp? | atualizado no máximo uma vez por minuto |
+| created_at / created_by | — | `created_by` FK → users |
+| revoked_at / revoked_by | timestamp? / uuid? | revogada é recusada (401) já na requisição seguinte |
+
+Índice: `(company_id)`. Auditoria: `integration_client.created` e `integration_client.revoked`,
+sem o segredo.
+
+**API:** gestão em `/integrations/clients` (`GET`, `POST`, `PATCH /:id/revoke`) com
+`manage_integrations` (só o proprietário, D9). Rotas de canal em `/storefront/*` com
+`IntegrationAuthGuard`: escopo por rota (403 sem ele), `Idempotency-Key` obrigatório nas rotas
+com efeito e limite por credencial (`RATE_LIMIT_CHANNEL_PER_CREDENTIAL`, padrão 600/min).
 
 ### `sale_payments`
 Criado só na confirmação — imutável dali em diante (sem `updated_at`, mesma lógica de
@@ -981,3 +1024,19 @@ lucro operacional; quando o resultado é negativo, a base distribuível é zero.
 
 As tabelas novas de inventário/distribuição têm RLS forçada para `erp_mafa_app`, usando
 `app.current_company_id`, como as demais tabelas operacionais.
+
+## Infraestrutura
+
+### `rate_limit_buckets`
+Contadores do limite de requisições (ADR-0016, decisão D4 da Fase 1). É infraestrutura, não
+registro operacional: **sem `company_id` e sem RLS**, e sem dado pessoal, porque a chave
+guarda só um hash. Criada pela migration `20261201130000_rate_limit_buckets`.
+
+| Coluna | Tipo | Notas |
+|---|---|---|
+| key | text | `<regra>:<sha256 truncado do valor>`, como `login:account:…`, `login:ip:…` e `refresh:ip:…` |
+| window_start | timestamp | início da janela fixa de 60 s |
+| count | integer | incrementado por `INSERT ... ON CONFLICT DO UPDATE`, atômico entre instâncias |
+
+PK `(key, window_start)`; índice em `window_start`. Janelas com mais de 1 hora são apagadas
+de vez em quando pela própria API.

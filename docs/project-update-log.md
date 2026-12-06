@@ -44,6 +44,133 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
 
 ## Estado inicial — 2026-08-05
 
+### Bloco 28 — Fase 1 da integração: fundação do e-commerce e integridade do ERP
+
+- **Período:** 2026-12-01 a (em andamento)
+- **Status:** em andamento (etapa 3 do ciclo: implementação)
+- **Objetivo:** cumprir os critérios da Fase 1 em `docs/architecture/ecommerce-integration.md`,
+  em cinco PRs (A a E), conforme o plano aprovado pelo proprietário (decisões D1 a D9).
+- **Modificado:**
+  - **PR-A:** `scripts/homolog/anonymize.sql`, `verify.sql`, `hash-password.mjs` e a seção
+    "Homologação" do runbook. Nenhum código da aplicação mudou.
+  - **PR-B (N1 e N2):**
+    - `InventoryService.decrementAvailable`: baixa condicional e atômica do disponível
+      (`UPDATE ... WHERE quantity_available >= quantidade`) em venda, reserva, ajuste e
+      estorno de compra;
+    - `SalesService.lockSale`: `SELECT ... FOR UPDATE` da venda em reservar, confirmar,
+      cancelar e devolver;
+    - `sales.confirmed_at`, gravada na confirmação, com backfill pela auditoria (D1);
+    - relatórios, DRE, resumo e tendência por data de confirmação;
+    - migration `20261201120100_stock_balance_guard`: CHECKs `NOT VALID` em reservado e
+      em trânsito, e trigger que recusa saldo disponível negativo quando a empresa não
+      permite (D2);
+    - `docs/data/data-dictionary.md` atualizado.
+  - **PR-C (segurança e observabilidade):**
+    - `RequestContextMiddleware`:
+      - id de correlação (`X-Request-Id` recebido ou gerado);
+      - cabeçalhos de segurança, sem `helmet` e sem `X-Powered-By`;
+      - uma linha de log JSON por requisição, sem corpo, token nem dado pessoal;
+    - `JsonLogger` no Vercel, e o filtro de erros registra o id;
+    - limite de requisições no Postgres (`rate_limit_buckets`, migration
+      `20261201130000_rate_limit_buckets`), aplicado ao login e ao refresh, com 429 e
+      `Retry-After`;
+    - o web do ERP repassa o id e, quando configurado, o cabeçalho de bypass do Vercel
+      (`API_PROTECTION_BYPASS_SECRET`);
+    - runbook (seção 3.1) e dicionário de dados atualizados.
+    - **Ajuste de D4:** o limite de 10/min do login é por conta (e-mail com hash), e não
+      por IP. O web chama a API de servidor para servidor, então um limite por IP
+      bloquearia a loja inteira. O limite por IP fica em 100/min. Valores configuráveis.
+      **Aprovado pelo proprietário em 2026-12-04.**
+  - **PR-D (porta de canal, ADR-0008):**
+    - `integration_clients` (migration `20261201140000_integration_clients`), sem RLS pela
+      decisão D3;
+    - credencial `mfs_<prefixo>_<segredo>`, com o segredo em argon2id e mostrado só uma vez;
+    - gestão em `/integrations/clients` com `manage_integrations` (só o proprietário, D9) e
+      auditoria;
+    - `IntegrationAuthGuard`:
+      - lê a credencial do banco a cada requisição;
+      - roda o argon2 uma vez por instância;
+      - aplica o limite por credencial;
+      - exige o escopo da rota (`@RequireScope`);
+      - exige `Idempotency-Key` onde há `@RequireIdempotency`;
+      - preenche `request.user` para a transação com RLS;
+    - `JwtAuthGuard` recusa credencial de canal;
+    - `GET /storefront/ping`;
+    - pacote `packages/storefront-contracts`;
+    - aba "Integrações" em Configurações, oculta sem a permissão;
+    - runbook (seção 3.2) e dicionário de dados atualizados.
+  - **PR-E (`apps/storefront`, ADR-0015):**
+    - Next.js 16.3 e React 19.2, com TypeScript, ESLint e Vitest;
+    - página "em construção" com `noindex`;
+    - `GET /api/diagnostico`, só no servidor: ping na API de canal e `SELECT 1` no banco do
+      site, devolvendo só estados;
+    - Prisma com banco próprio, só com a tabela técnica `schema_info`. Usa o gerador
+      `prisma-client` com saída própria: o padrão sobrescreveria o cliente da API, porque
+      o pnpm compartilha o `@prisma/client`, e arrastaria o projeto inteiro para a função
+      no build;
+    - `AGENTS.md` do site;
+    - regra `no-restricted-imports` contra `apps/api`, `apps/web`, `packages/ui` e outros
+      pacotes do ERP;
+    - protótipo V18 (`src/`) em `prototype/`, fora do build;
+    - job "Storefront" no CI, com checagem da credencial no bundle do navegador;
+    - runbook "Site (apps/storefront)" com banco, projeto Vercel e diagnóstico.
+- **Motivo:** ADR-0016 (homologação sem dados pessoais reais) e critérios 1 a 10 da Fase 1.
+- **Validação:**
+  - **PR-A:** testado numa cópia descartável do banco local:
+    - recusa sem a marca de homologação;
+    - anonimiza com a marca;
+    - o verificador zera todas as pendências;
+    - a segunda execução é idempotente;
+    - funciona com papel dono sem superusuário e sem `BYPASSRLS` (cenário do Neon), com o
+      `FORCE ROW LEVEL SECURITY` restaurado no fim.
+  - **PR-B:**
+    - `tsc` sem erros e lint sem erros (avisos inalterados);
+    - 53 testes unitários e 147 de integração passando;
+    - nova suíte `stock-concurrency-confirmation`, com seis cenários: última unidade
+      disputada na venda e na reserva, a mesma venda confirmada duas vezes, empresa com
+      estoque negativo permitido, `UPDATE` direto recusado pelo banco e venda criada
+      ontem e confirmada hoje;
+    - migrations aplicadas no banco local, com as 8 vendas confirmadas preenchidas.
+  - **PR-C:**
+    - `tsc` sem erros e lint sem erros, na API e no web;
+    - 53 testes unitários e 156 de integração da API passando;
+    - 114 testes do web passando;
+    - nova suíte `observability-rate-limit`, com nove cenários: id gerado, repassado e
+      saneado; cabeçalhos; log sem senha, e-mail nem token; 429 somando duas instâncias da
+      API; uma conta não afeta outra; tentativas simultâneas não passam do limite; refresh
+      limitado.
+  - **PR-D:**
+    - `tsc`, lint e build sem erros;
+    - API: 53 testes unitários e 168 de integração;
+    - web: 116 testes;
+    - nova suíte `channel-gateway-tenant`, com 12 cenários:
+      - isolamento entre empresas na gestão e no ping;
+      - só o proprietário gerencia;
+      - 401 cruzado entre token de usuário e credencial;
+      - 403 sem escopo;
+      - revogação na requisição seguinte;
+      - último uso;
+      - 429 por credencial;
+      - segredo fora do log e da auditoria;
+      - 400 sem `Idempotency-Key`;
+      - duas requisições simultâneas com um efeito e a mesma resposta;
+    - tela conferida no navegador (criar, ver o segredo uma vez, listar e revogar) com uma
+      empresa de teste no banco local.
+  - **PR-E:**
+    - `tsc`, lint e build do site sem avisos;
+    - 15 testes do site:
+      - diagnóstico com a API simulada (credencial e bypass enviados, resposta só com
+        estados, contrato violado vira erro);
+      - fronteira servidor/navegador;
+      - regra de importação recusando seis importações proibidas e aceitando os contratos;
+    - `check:bundle` sem a credencial no bundle do navegador;
+    - de ponta a ponta no ambiente local: `/api/diagnostico` com credencial real do ERP local
+      e banco `mafa_storefront` devolveu `erp: ok` e `banco: ok`.
+- **Pendências / retomada:**
+  - validação da Fase 1 e revisão do proprietário;
+  - o proprietário roda a anonimização na branch `homologacao` do Neon e configura as
+    variáveis de Preview.
+
 ### Bloco 27 — Fase 0 da integração: validação final dos ADRs e do planejamento
 
 - **Período:** 2026-12-01 a 2026-12-01

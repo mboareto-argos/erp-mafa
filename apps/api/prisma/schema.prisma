@@ -74,6 +74,7 @@ model Company {
   campaigns                  Campaign[]
   campaignDeliveries         CampaignDelivery[]
   saleReceiptLinks           SaleReceiptLink[]
+  integrationClients         IntegrationClient[]
   inventoryCountItems        InventoryCountItem[]
   suppliers                  Supplier[]
   purchases                  Purchase[]
@@ -141,6 +142,8 @@ model User {
   createdCampaigns                  Campaign[]                 @relation("CampaignCreatedBy")
   sentCampaignDeliveries            CampaignDelivery[]         @relation("CampaignDeliverySentBy")
   createdSaleReceiptLinks           SaleReceiptLink[]          @relation("SaleReceiptLinkCreatedBy")
+  integrationClientsCreated         IntegrationClient[]        @relation("IntegrationClientCreatedBy")
+  integrationClientsRevoked         IntegrationClient[]        @relation("IntegrationClientRevokedBy")
   approvedStockAdjustments          StockAdjustment[]          @relation("StockAdjustmentApprovedBy")
   createdStockReservations          StockReservation[]         @relation("StockReservationCreatedBy")
   createdInventoryCounts            InventoryCount[]           @relation("InventoryCountCreatedBy")
@@ -1170,6 +1173,9 @@ model Sale {
   total                 Decimal      @default(0) @db.Decimal(14, 2)
   cmvCalculated         Decimal?     @map("cmv_calculated") @db.Decimal(14, 2)
   grossProfitCalculated Decimal?     @map("gross_profit_calculated") @db.Decimal(14, 2)
+  // Data da confirmação (Fase 1, N2): é a data da receita, do CMV e do lucro
+  // nos relatórios. Nula enquanto a venda não foi confirmada.
+  confirmedAt           DateTime?    @map("confirmed_at")
   createdAt             DateTime     @default(now()) @map("created_at")
   updatedAt             DateTime     @updatedAt @map("updated_at")
   createdBy             String?      @map("created_by") @db.Uuid
@@ -1187,6 +1193,7 @@ model Sale {
   receiptLinks SaleReceiptLink[]
 
   @@index([companyId, status])
+  @@index([companyId, confirmedAt])
   @@map("sales")
 }
 
@@ -1641,4 +1648,47 @@ model ProfitDistributionPolicy {
   @@unique([companyId, effectiveFrom])
   @@index([companyId, effectiveFrom])
   @@map("profit_distribution_policies")
+}
+
+// Contadores do limite de requisições (ADR-0016, decisão D4 da Fase 1).
+// Infraestrutura, não registro operacional: sem company_id e sem RLS.
+// Janela fixa; o incremento é atômico no Postgres, então vale entre instâncias.
+model RateLimitBucket {
+  key         String
+  windowStart DateTime @map("window_start")
+  count       Int      @default(0)
+
+  @@id([key, windowStart])
+  @@index([windowStart])
+  @@map("rate_limit_buckets")
+}
+
+enum IntegrationChannel {
+  site
+}
+
+// Credencial de canal (ADR-0008; Fase 1, PR-D). Pertence a uma empresa e a
+// um canal; o segredo fica só em hash argon2. Exceção documentada ao RLS
+// (como sale_receipt_links e invitations): a credencial é resolvida pelo
+// prefixo antes de existir empresa no contexto (decisão D3).
+model IntegrationClient {
+  id         String             @id @default(uuid()) @db.Uuid
+  companyId  String             @map("company_id") @db.Uuid
+  channel    IntegrationChannel
+  name       String
+  prefix     String             @unique
+  secretHash String             @map("secret_hash")
+  scopes     String[]
+  lastUsedAt DateTime?          @map("last_used_at")
+  createdAt  DateTime           @default(now()) @map("created_at")
+  createdBy  String?            @map("created_by") @db.Uuid
+  revokedAt  DateTime?          @map("revoked_at")
+  revokedBy  String?            @map("revoked_by") @db.Uuid
+
+  company       Company @relation(fields: [companyId], references: [id])
+  createdByUser User?   @relation("IntegrationClientCreatedBy", fields: [createdBy], references: [id])
+  revokedByUser User?   @relation("IntegrationClientRevokedBy", fields: [revokedBy], references: [id])
+
+  @@index([companyId])
+  @@map("integration_clients")
 }
