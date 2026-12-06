@@ -2,11 +2,13 @@
 -- ADR-0016: nenhum dado pessoal real nem senha de produção em homologação.
 --
 -- NUNCA rodar em produção. O script só executa se o banco tiver sido marcado
--- como homologação antes, com (uma vez, na branch `homologacao`):
+-- como homologação antes, com (uma vez, na branch `homologacao`, como dono do banco):
 --
---   ALTER DATABASE <nome_do_banco> SET app.environment = 'homologacao';
+--   DO $$ BEGIN EXECUTE format('COMMENT ON DATABASE %I IS %L', current_database(), 'homologacao'); END $$;
 --
--- e só depois de abrir uma nova conexão (a configuração vale para sessões novas).
+-- A marca é o comentário do banco, e não um parâmetro (ALTER DATABASE ... SET
+-- app.environment), porque no Neon o dono do banco não é superusuário e o
+-- Postgres 15+ recusa parâmetros personalizados nesse caso.
 -- A produção nunca recebe essa marca, então o script falha nela.
 --
 -- Uso (ver docs/operations/runbook.md, seção "Homologação"):
@@ -22,8 +24,8 @@ BEGIN;
 -- 1. Trava: só roda num banco marcado como homologação.
 DO $$
 BEGIN
-  IF coalesce(current_setting('app.environment', true), '') <> 'homologacao' THEN
-    RAISE EXCEPTION 'Recusado: este banco não está marcado como homologação (app.environment). Nada foi alterado.';
+  IF coalesce(shobj_description((SELECT oid FROM pg_database WHERE datname = current_database()), 'pg_database'), '') <> 'homologacao' THEN
+    RAISE EXCEPTION 'Recusado: este banco não está marcado como homologação (comentário do banco). Nada foi alterado.';
   END IF;
 END $$;
 
@@ -38,10 +40,13 @@ BEGIN
 END $$;
 
 -- 3. O RLS não pode filtrar este script em silêncio.
---    - As tabelas usam FORCE ROW LEVEL SECURITY. Dentro desta transação, o
---      dono das tabelas (o papel da URL administrativa, que aplicou as
---      migrations) desliga o FORCE, e no fim religa. Se algo falhar, o
---      ROLLBACK desfaz também essa mudança.
+--    - As tabelas usam FORCE ROW LEVEL SECURITY, que só vale para o dono da
+--      tabela. Dentro desta transação, o FORCE é desligado nas tabelas cujo
+--      dono é o papel da URL administrativa, e no fim é religado. Se algo
+--      falhar, o ROLLBACK desfaz também essa mudança.
+--    - Nas tabelas de outro dono o FORCE não se aplica a este papel, que então
+--      precisa de BYPASSRLS (no Neon, os papéis criados pelo console têm).
+--      Sem nenhuma das duas condições, o script para antes de alterar dados.
 --    - Com row_security off, o Postgres dá erro em vez de atualizar zero
 --      linhas se o papel ainda assim não puder ignorar as políticas.
 --    Use a URL administrativa (DIRECT_URL) da branch, nunca a de erp_mafa_app.
@@ -50,10 +55,20 @@ CREATE TEMP TABLE _forced_tables ON COMMIT DROP AS
   FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
   WHERE n.nspname = 'public' AND c.relforcerowsecurity
     AND c.relname IN ('customers', 'suppliers', 'users', 'refresh_tokens', 'invitations',
-                      'sale_receipt_links', 'payment_methods', 'import_rows', 'audit_logs');
+                      'sale_receipt_links', 'payment_methods', 'import_rows', 'audit_logs')
+    AND pg_has_role(current_user, c.relowner, 'MEMBER');
 DO $$
 DECLARE t text;
 BEGIN
+  IF NOT (SELECT rolbypassrls FROM pg_roles WHERE rolname = current_user) THEN
+    SELECT string_agg(c.relname || ' (dono: ' || pg_get_userbyid(c.relowner) || ')', ', ') INTO t
+    FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relrowsecurity
+      AND NOT pg_has_role(current_user, c.relowner, 'MEMBER');
+    IF t IS NOT NULL THEN
+      RAISE EXCEPTION 'Recusado: o papel % não é dono destas tabelas com RLS e não tem BYPASSRLS: %. Use a URL do dono das tabelas. Nada foi alterado.', current_user, t;
+    END IF;
+  END IF;
   FOR t IN SELECT name FROM _forced_tables LOOP
     EXECUTE format('ALTER TABLE public.%I NO FORCE ROW LEVEL SECURITY', t);
   END LOOP;

@@ -2,7 +2,8 @@
 --   psql "<URL administrativa da branch>" -f scripts/homolog/verify.sql
 --
 -- Só lê dados. Como as tabelas usam FORCE ROW LEVEL SECURITY, o FORCE é
--- desligado dentro de uma transação que termina em ROLLBACK, então nada muda.
+-- desligado (nas tabelas deste papel) dentro de uma transação que termina em
+-- ROLLBACK, então nada muda. Nas de outro dono, o papel precisa de BYPASSRLS.
 \set ON_ERROR_STOP on
 BEGIN;
 DO $$
@@ -11,14 +12,15 @@ BEGIN
   FOR t IN SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
            WHERE n.nspname = 'public' AND c.relforcerowsecurity
              AND c.relname IN ('customers', 'suppliers', 'users', 'refresh_tokens', 'invitations',
-                               'sale_receipt_links', 'payment_methods', 'import_rows', 'audit_logs') LOOP
+                               'sale_receipt_links', 'payment_methods', 'import_rows', 'audit_logs')
+             AND pg_has_role(current_user, c.relowner, 'MEMBER') LOOP
     EXECUTE format('ALTER TABLE public.%I NO FORCE ROW LEVEL SECURITY', t);
   END LOOP;
 END $$;
 SET LOCAL row_security = off;
 
 SELECT 'marca de homologacao' AS verificacao,
-       CASE WHEN coalesce(current_setting('app.environment', true), '') = 'homologacao' THEN 0 ELSE 1 END AS pendentes
+       CASE WHEN coalesce(shobj_description((SELECT oid FROM pg_database WHERE datname = current_database()), 'pg_database'), '') = 'homologacao' THEN 0 ELSE 1 END AS pendentes
 UNION ALL
 SELECT 'clientes com e-mail real', count(*) FROM customers
  WHERE email IS NOT NULL AND email NOT LIKE '%@homologacao.invalid'
