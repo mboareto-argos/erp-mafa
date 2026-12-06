@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 
 export const ACCESS_TOKEN_COOKIE = 'erp_mafa_access';
 export const REFRESH_TOKEN_COOKIE = 'erp_mafa_refresh';
@@ -24,10 +24,35 @@ export class ApiRequestError extends Error {
   }
 }
 
+// Cabeçalhos de toda chamada à API (ADR-0016):
+// - X-Request-Id: o id da requisição recebida (o Vercel manda x-vercel-id),
+//   para ligar o log do web ao da API. Sem ele, a API gera um.
+// - x-vercel-protection-bypass: só quando a API de prévia (homologação) tem
+//   Deployment Protection; é o segredo "Protection Bypass for Automation" do
+//   projeto da API, nunca enviado ao navegador.
+export async function apiForwardHeaders(): Promise<Record<string, string>> {
+  const forwarded: Record<string, string> = {};
+  try {
+    const incoming = await headers();
+    const requestId =
+      incoming.get('x-request-id') ?? incoming.get('x-vercel-id');
+    if (requestId) forwarded['X-Request-Id'] = requestId;
+  } catch {
+    // Fora de uma requisição (build): segue sem id.
+  }
+  const bypass = process.env.API_PROTECTION_BYPASS_SECRET;
+  if (bypass) forwarded['x-vercel-protection-bypass'] = bypass;
+  return forwarded;
+}
+
 export async function backendRequest(path: string, init?: RequestInit) {
   const response = await fetch(`${apiBaseUrl}${path}`, {
     ...init,
-    headers: { 'Content-Type': 'application/json', ...init?.headers },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(await apiForwardHeaders()),
+      ...init?.headers,
+    },
     cache: 'no-store',
   });
 

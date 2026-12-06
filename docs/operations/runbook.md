@@ -185,8 +185,39 @@ variáveis de ambiente de **Preview** podem ser limitadas a esse branch.
    apontando para o domínio do deploy da API desse branch.
 3. Os deploys de prévia exigem login do Vercel (Deployment Protection). Para pessoas, basta
    estar logado. Para chamadas entre servidores (web → API, site → API), use o *Protection
-   Bypass for Automation* do projeto da API. O suporte a esse cabeçalho entra no PR-C da
-   Fase 1.
+   Bypass for Automation* do projeto da API:
+   - no projeto da API, em **Settings → Deployment Protection**, gere o segredo de
+     *Protection Bypass for Automation*;
+   - no projeto do web, cadastre-o como `API_PROTECTION_BYPASS_SECRET` (Preview, limitado
+     ao branch `homologacao`). O web o envia no cabeçalho `x-vercel-protection-bypass`, só
+     de servidor para servidor.
+
+   Na produção a variável fica vazia, porque o domínio da API não exige login do Vercel.
+
+## 3.1 Logs e limite de requisições (ADR-0016)
+
+- **Logs:** a API grava uma linha JSON por requisição no log da função do Vercel, com
+  `requestId`, método, rota, status, duração e empresa. Para seguir um erro, procure pelo
+  `requestId` (cabeçalho `X-Request-Id` da resposta). O web repassa o `x-vercel-id` da
+  requisição original, então o mesmo id aparece nos dois projetos.
+  `LOG_REQUESTS=false` desliga essa linha.
+- **Limite de requisições:** contado no Postgres (`rate_limit_buckets`), em janelas de 60 s,
+  e vale para todas as instâncias. Acima do limite, a API responde 429 (`RATE_LIMITED`)
+  com `Retry-After`.
+
+  | Variável | Padrão | O que limita |
+  |---|---|---|
+  | `RATE_LIMIT_LOGIN_PER_ACCOUNT` | 10 | tentativas de login por e-mail |
+  | `RATE_LIMIT_LOGIN_PER_IP` | 100 | tentativas de login por IP |
+  | `RATE_LIMIT_REFRESH_PER_IP` | 300 | renovações de sessão por IP |
+
+  O limite por IP é mais folgado porque todo login pelo web do ERP chega com o IP da
+  função do web. Se alguém da equipe for bloqueada sem motivo, aumente a variável no Vercel
+  e faça *Redeploy*. Para liberar na hora, apague as linhas da janela atual:
+
+  ```sql
+  DELETE FROM rate_limit_buckets WHERE window_start >= now() - interval '2 minutes';
+  ```
 
 ## 4. Migrations em homologação
 
