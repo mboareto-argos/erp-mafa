@@ -132,11 +132,15 @@ da integração com o e-commerce são validadas antes de chegar à loja.
    - **`DATABASE_URL` de homologação:** papel `erp_mafa_app`, conexão *pooled*.
    - **`DIRECT_URL` de homologação:** papel dono do banco, conexão *direct*.
 4. **Marque o banco como homologação.** No SQL Editor do Neon, com a branch `homologacao`
-   selecionada, rode o comando abaixo, trocando `<nome_do_banco>` pelo nome que aparece na
-   URL. **Nunca rode isso na branch `main`.**
+   e o banco do ERP selecionados, rode o comando abaixo como dono do banco (o papel padrão
+   do SQL Editor). Ele grava `homologacao` como comentário do banco. **Nunca rode isso na
+   branch `main`.**
    ```sql
-   ALTER DATABASE <nome_do_banco> SET app.environment = 'homologacao';
+   DO $$ BEGIN EXECUTE format('COMMENT ON DATABASE %I IS %L', current_database(), 'homologacao'); END $$;
    ```
+   Para conferir: `SELECT shobj_description(oid, 'pg_database') FROM pg_database WHERE datname = current_database();`
+   deve mostrar `homologacao`. (Não use `ALTER DATABASE ... SET app.environment`: no Neon o
+   dono do banco não é superusuário e o Postgres recusa com `permission denied to set parameter`.)
 
 **Atenção:** até o passo 2, a branch tem dados pessoais reais. Não conecte nenhum deploy a ela
 antes de concluir a anonimização.
@@ -153,13 +157,13 @@ Rode a partir do ambiente local (`docker compose up -d`):
    ```
 2. **Anonimize**, com a `DIRECT_URL` da branch `homologacao` e o hash entre aspas simples:
    ```bash
-   docker compose exec -T postgres psql "<DIRECT_URL de homologação>" -v ON_ERROR_STOP=1 -v homolog_password_hash='<hash>' -f - < scripts/homolog/anonymize.sql
+   docker compose exec -T app psql "<DIRECT_URL de homologação>" -v ON_ERROR_STOP=1 -v homolog_password_hash='<hash>' -f - < scripts/homolog/anonymize.sql
    ```
    Se o banco não tiver a marca do passo 1.4, o script recusa e não altera nada. A saída
    termina com `Anonimização concluída`.
 3. **Confira.** Todas as linhas da coluna `pendentes` precisam ser `0`.
    ```bash
-   docker compose exec -T postgres psql "<DIRECT_URL de homologação>" -f - < scripts/homolog/verify.sql
+   docker compose exec -T app psql "<DIRECT_URL de homologação>" -f - < scripts/homolog/verify.sql
    ```
 
 O que o script anonimiza, sem apagar vendas, compras nem lançamentos:
