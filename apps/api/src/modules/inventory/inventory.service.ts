@@ -177,18 +177,79 @@ export class InventoryService {
           createdBy: params.createdBy,
         },
       }),
-      tx.stockBalance.update({
+      company?.allowNegativeStock
+        ? tx.stockBalance.update({
+            where: {
+              companyId_productVariantId: {
+                companyId: params.companyId,
+                productVariantId: params.productVariantId,
+              },
+            },
+            data: { quantityAvailable: { decrement: quantity } },
+          })
+        : this.decrementAvailable(tx, {
+            companyId: params.companyId,
+            productVariantId: params.productVariantId,
+            quantity,
+          }),
+    ]);
+
+    return { movement };
+  }
+
+  // Baixa condicional e atômica do disponível (Fase 1, N1): o UPDATE só
+  // acontece se ainda houver saldo no momento da escrita. A checagem feita
+  // antes (leitura) dá a mensagem amigável; esta é a que vale sob
+  // concorrência — duas vendas da última unidade nunca passam juntas.
+  private async decrementAvailable(
+    tx: Prisma.TransactionClient,
+    params: {
+      companyId: string;
+      productVariantId: string;
+      quantity: Prisma.Decimal;
+      reserve?: boolean;
+      errorCode?: string;
+      errorMessage?: string;
+      errorStatus?: HttpStatus;
+    },
+  ) {
+    const result = await tx.stockBalance.updateMany({
+      where: {
+        companyId: params.companyId,
+        productVariantId: params.productVariantId,
+        quantityAvailable: { gte: params.quantity },
+      },
+      data: params.reserve
+        ? {
+            quantityAvailable: { decrement: params.quantity },
+            quantityReserved: { increment: params.quantity },
+          }
+        : { quantityAvailable: { decrement: params.quantity } },
+    });
+    if (result.count === 0) {
+      const balance = await tx.stockBalance.findUnique({
         where: {
           companyId_productVariantId: {
             companyId: params.companyId,
             productVariantId: params.productVariantId,
           },
         },
-        data: { quantityAvailable: { decrement: quantity } },
-      }),
-    ]);
-
-    return { movement };
+      });
+      throw new AppError(
+        params.errorCode ?? 'STOCK_INSUFFICIENT',
+        params.errorMessage ??
+          'Quantidade solicitada maior que o estoque disponível.',
+        params.errorStatus ?? HttpStatus.BAD_REQUEST,
+        'quantity',
+        {
+          available: new Prisma.Decimal(
+            balance?.quantityAvailable ?? 0,
+          ).toString(),
+          requested: params.quantity.toString(),
+        },
+      );
+    }
+    return result;
   }
 
   // Chamado pelo Sales dentro da MESMA transacao (TA-ARCH-003) quando uma
@@ -253,17 +314,11 @@ export class InventoryService {
           createdBy: params.createdBy,
         },
       }),
-      tx.stockBalance.update({
-        where: {
-          companyId_productVariantId: {
-            companyId: params.companyId,
-            productVariantId: params.productVariantId,
-          },
-        },
-        data: {
-          quantityAvailable: { decrement: quantity },
-          quantityReserved: { increment: quantity },
-        },
+      this.decrementAvailable(tx, {
+        companyId: params.companyId,
+        productVariantId: params.productVariantId,
+        quantity,
+        reserve: true,
       }),
     ]);
 
@@ -488,14 +543,14 @@ export class InventoryService {
         createdBy: params.createdBy,
       },
     });
-    await tx.stockBalance.update({
-      where: {
-        companyId_productVariantId: {
-          companyId: params.companyId,
-          productVariantId: params.productVariantId,
-        },
-      },
-      data: { quantityAvailable: { decrement: quantity } },
+    await this.decrementAvailable(tx, {
+      companyId: params.companyId,
+      productVariantId: params.productVariantId,
+      quantity,
+      errorCode: 'PURCHASE_REVERSAL_STOCK_UNAVAILABLE',
+      errorMessage:
+        'Não há estoque disponível suficiente para estornar este recebimento.',
+      errorStatus: HttpStatus.CONFLICT,
     });
     await this.products.appendCostHistory(tx, {
       companyId: params.companyId,
@@ -637,22 +692,31 @@ export class InventoryService {
         },
       });
 
-      await tx.stockBalance.upsert({
-        where: {
-          companyId_productVariantId: {
-            companyId: tenant.companyId,
-            productVariantId: dto.productVariantId,
-          },
-        },
-        create: {
+      if (delta.isNegative() && !company?.allowNegativeStock) {
+        await this.decrementAvailable(tx, {
           companyId: tenant.companyId,
           productVariantId: dto.productVariantId,
-          quantityAvailable: delta,
-        },
-        update: {
-          quantityAvailable: { increment: delta },
-        },
-      });
+          quantity: delta.negated(),
+          errorMessage: 'O ajuste deixaria o estoque disponível negativo.',
+        });
+      } else {
+        await tx.stockBalance.upsert({
+          where: {
+            companyId_productVariantId: {
+              companyId: tenant.companyId,
+              productVariantId: dto.productVariantId,
+            },
+          },
+          create: {
+            companyId: tenant.companyId,
+            productVariantId: dto.productVariantId,
+            quantityAvailable: delta,
+          },
+          update: {
+            quantityAvailable: { increment: delta },
+          },
+        });
+      }
 
       await this.audit.record(tx, {
         companyId: tenant.companyId,
