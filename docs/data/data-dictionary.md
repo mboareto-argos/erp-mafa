@@ -996,3 +996,19 @@ lucro operacional; quando o resultado é negativo, a base distribuível é zero.
 
 As tabelas novas de inventário/distribuição têm RLS forçada para `erp_mafa_app`, usando
 `app.current_company_id`, como as demais tabelas operacionais.
+
+## Infraestrutura
+
+### `rate_limit_buckets`
+Contadores do limite de requisições (ADR-0016, decisão D4 da Fase 1). É infraestrutura, não
+registro operacional: **sem `company_id` e sem RLS**, e sem dado pessoal, porque a chave
+guarda só um hash. Criada pela migration `20261201130000_rate_limit_buckets`.
+
+| Coluna | Tipo | Notas |
+|---|---|---|
+| key | text | `<regra>:<sha256 truncado do valor>`, como `login:account:…`, `login:ip:…` e `refresh:ip:…` |
+| window_start | timestamp | início da janela fixa de 60 s |
+| count | integer | incrementado por `INSERT ... ON CONFLICT DO UPDATE`, atômico entre instâncias |
+
+PK `(key, window_start)`; índice em `window_start`. Janelas com mais de 1 hora são apagadas
+de vez em quando pela própria API.

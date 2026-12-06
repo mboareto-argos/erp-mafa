@@ -1646,3 +1646,16 @@ model ProfitDistributionPolicy {
   @@index([companyId, effectiveFrom])
   @@map("profit_distribution_policies")
 }
+
+// Contadores do limite de requisições (ADR-0016, decisão D4 da Fase 1).
+// Infraestrutura, não registro operacional: sem company_id e sem RLS.
+// Janela fixa; o incremento é atômico no Postgres, então vale entre instâncias.
+model RateLimitBucket {
+  key         String
+  windowStart DateTime @map("window_start")
+  count       Int      @default(0)
+
+  @@id([key, windowStart])
+  @@index([windowStart])
+  @@map("rate_limit_buckets")
+}

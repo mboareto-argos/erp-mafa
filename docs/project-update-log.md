@@ -65,6 +65,21 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
       em trânsito, e trigger que recusa saldo disponível negativo quando a empresa não
       permite (D2);
     - `docs/data/data-dictionary.md` atualizado.
+  - **PR-C (segurança e observabilidade):**
+    - `RequestContextMiddleware`:
+      - id de correlação (`X-Request-Id` recebido ou gerado);
+      - cabeçalhos de segurança, sem `helmet` e sem `X-Powered-By`;
+      - uma linha de log JSON por requisição, sem corpo, token nem dado pessoal;
+    - `JsonLogger` no Vercel, e o filtro de erros registra o id;
+    - limite de requisições no Postgres (`rate_limit_buckets`, migration
+      `20261201130000_rate_limit_buckets`), aplicado ao login e ao refresh, com 429 e
+      `Retry-After`;
+    - o web do ERP repassa o id e, quando configurado, o cabeçalho de bypass do Vercel
+      (`API_PROTECTION_BYPASS_SECRET`);
+    - runbook (seção 3.1) e dicionário de dados atualizados.
+    - **Ajuste de D4:** o limite de 10/min do login é por conta (e-mail com hash), e não
+      por IP. O web chama a API de servidor para servidor, então um limite por IP
+      bloquearia a loja inteira. O limite por IP fica em 100/min. Valores configuráveis.
 - **Motivo:** ADR-0016 (homologação sem dados pessoais reais) e critérios 1 a 10 da Fase 1.
 - **Validação:**
   - **PR-A:** testado numa cópia descartável do banco local:
@@ -82,8 +97,16 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
       estoque negativo permitido, `UPDATE` direto recusado pelo banco e venda criada
       ontem e confirmada hoje;
     - migrations aplicadas no banco local, com as 8 vendas confirmadas preenchidas.
+  - **PR-C:**
+    - `tsc` sem erros e lint sem erros, na API e no web;
+    - 53 testes unitários e 156 de integração da API passando;
+    - 114 testes do web passando;
+    - nova suíte `observability-rate-limit`, com nove cenários: id gerado, repassado e
+      saneado; cabeçalhos; log sem senha, e-mail nem token; 429 somando duas instâncias da
+      API; uma conta não afeta outra; tentativas simultâneas não passam do limite; refresh
+      limitado.
 - **Pendências / retomada:**
-  - PR-C a PR-E;
+  - PR-D e PR-E;
   - o proprietário roda a anonimização na branch `homologacao` do Neon e configura as
     variáveis de Preview.
 

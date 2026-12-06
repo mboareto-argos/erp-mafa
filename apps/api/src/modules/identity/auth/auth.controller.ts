@@ -7,6 +7,10 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
+import {
+  RateLimit,
+  RateLimitGuard,
+} from '../../../common/rate-limit/rate-limit.guard';
 import { ZodValidationPipe } from '../../../common/pipes/zod-validation.pipe';
 import { JwtAuthGuard } from '../../tenancy/jwt-auth.guard';
 import { CurrentTenant } from '../../tenancy/current-tenant.decorator';
@@ -34,6 +38,8 @@ export class AuthController {
 
   @Post('login')
   @HttpCode(HttpStatus.OK)
+  @RateLimit('login')
+  @UseGuards(RateLimitGuard)
   login(@Body(new ZodValidationPipe(loginSchema)) dto: LoginDto) {
     return this.authService.login(dto);
   }
@@ -48,6 +54,8 @@ export class AuthController {
 
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
+  @RateLimit('refresh')
+  @UseGuards(RateLimitGuard)
   refresh(
     @Body(new ZodValidationPipe(refreshTokenSchema)) dto: RefreshTokenDto,
   ) {

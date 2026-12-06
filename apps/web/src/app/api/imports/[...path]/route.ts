@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import {
+  apiForwardHeaders,
   ApiRequestError,
   backendAuthenticatedRequest,
   readAccessToken,
@@ -37,7 +38,10 @@ export async function GET(
         { status: 401 },
       );
     const response = await fetch(`${apiBaseUrl}/imports/${target}`, {
-      headers: { Authorization: `Bearer ${token}` },
+      headers: {
+        ...(await apiForwardHeaders()),
+        Authorization: `Bearer ${token}`,
+      },
       cache: 'no-store',
     });
     if (!response.ok)
@@ -74,7 +78,10 @@ export async function POST(
         );
       const response = await fetch(`${apiBaseUrl}/imports/${target}`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
+        headers: {
+          ...(await apiForwardHeaders()),
+          Authorization: `Bearer ${token}`,
+        },
         body: await request.formData(),
         cache: 'no-store',
       });
