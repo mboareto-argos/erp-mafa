@@ -37,6 +37,37 @@ jobs:
       - name: Testes (Vitest)
         run: pnpm --filter @erp-mafa/web test
 
+  storefront:
+    # ADR-0015: o site compila no CI junto com o ERP. Uma mudança
+    # incompatível em packages/storefront-contracts quebra este job e o da API.
+    name: Storefront (tipos, lint, testes e build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Tipos das rotas do Next
+        run: pnpm --filter @erp-mafa/storefront exec next typegen
+      - name: Checagem de tipos
+        run: pnpm --filter @erp-mafa/storefront exec tsc --noEmit
+      - name: Lint (inclui a regra de importação do ERP)
+        run: pnpm --filter @erp-mafa/storefront exec eslint src
+      - name: Testes (Vitest)
+        run: pnpm --filter @erp-mafa/storefront test
+      # Build com uma credencial falsa conhecida e checagem de que ela não
+      # foi parar no bundle do navegador.
+      - name: Build e checagem do bundle
+        env:
+          STOREFRONT_API_CREDENTIAL: mfs_CICANARYcica_ccccccccccccccccccccccccccccccccccccccccccc
+        run: |
+          pnpm --filter @erp-mafa/storefront build
+          pnpm --filter @erp-mafa/storefront check:bundle
+
   api:
     name: API (tipos, lint, build e testes)
     runs-on: ubuntu-latest

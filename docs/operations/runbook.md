@@ -132,11 +132,15 @@ da integração com o e-commerce são validadas antes de chegar à loja.
    - **`DATABASE_URL` de homologação:** papel `erp_mafa_app`, conexão *pooled*.
    - **`DIRECT_URL` de homologação:** papel dono do banco, conexão *direct*.
 4. **Marque o banco como homologação.** No SQL Editor do Neon, com a branch `homologacao`
-   selecionada, rode o comando abaixo, trocando `<nome_do_banco>` pelo nome que aparece na
-   URL. **Nunca rode isso na branch `main`.**
+   e o banco do ERP selecionados, rode o comando abaixo como dono do banco (o papel padrão
+   do SQL Editor). Ele grava `homologacao` como comentário do banco. **Nunca rode isso na
+   branch `main`.**
    ```sql
-   ALTER DATABASE <nome_do_banco> SET app.environment = 'homologacao';
+   DO $$ BEGIN EXECUTE format('COMMENT ON DATABASE %I IS %L', current_database(), 'homologacao'); END $$;
    ```
+   Para conferir: `SELECT shobj_description(oid, 'pg_database') FROM pg_database WHERE datname = current_database();`
+   deve mostrar `homologacao`. (Não use `ALTER DATABASE ... SET app.environment`: no Neon o
+   dono do banco não é superusuário e o Postgres recusa com `permission denied to set parameter`.)
 
 **Atenção:** até o passo 2, a branch tem dados pessoais reais. Não conecte nenhum deploy a ela
 antes de concluir a anonimização.
@@ -153,13 +157,13 @@ Rode a partir do ambiente local (`docker compose up -d`):
    ```
 2. **Anonimize**, com a `DIRECT_URL` da branch `homologacao` e o hash entre aspas simples:
    ```bash
-   docker compose exec -T postgres psql "<DIRECT_URL de homologação>" -v ON_ERROR_STOP=1 -v homolog_password_hash='<hash>' -f - < scripts/homolog/anonymize.sql
+   docker compose exec -T app psql "<DIRECT_URL de homologação>" -v ON_ERROR_STOP=1 -v homolog_password_hash='<hash>' -f - < scripts/homolog/anonymize.sql
    ```
    Se o banco não tiver a marca do passo 1.4, o script recusa e não altera nada. A saída
    termina com `Anonimização concluída`.
 3. **Confira.** Todas as linhas da coluna `pendentes` precisam ser `0`.
    ```bash
-   docker compose exec -T postgres psql "<DIRECT_URL de homologação>" -f - < scripts/homolog/verify.sql
+   docker compose exec -T app psql "<DIRECT_URL de homologação>" -f - < scripts/homolog/verify.sql
    ```
 
 O que o script anonimiza, sem apagar vendas, compras nem lançamentos:
@@ -219,6 +223,20 @@ variáveis de ambiente de **Preview** podem ser limitadas a esse branch.
   DELETE FROM rate_limit_buckets WHERE window_start >= now() - interval '2 minutes';
   ```
 
+## 3.2 Credencial do site (ADR-0008)
+
+1. Rode o seed de papéis depois da migration `20261201140000_integration_clients` (seção 4),
+   para o proprietário receber `manage_integrations`.
+2. No ERP, em **Configurações → Integrações**, crie a credencial "Site MAFA Store" com o
+   escopo `catalog:read` (os demais escopos entram nas fases seguintes).
+3. A credencial (`mfs_…`) aparece **uma única vez**. Guarde-a direto na variável de ambiente
+   do projeto do site no Vercel, nunca em chat, e-mail ou repositório.
+4. Crie uma credencial em homologação e outra em produção. Nunca reaproveite.
+5. Se vazar, revogue na mesma tela: o site perde o acesso na requisição seguinte. Depois,
+   crie outra e troque a variável.
+
+O limite por credencial é `RATE_LIMIT_CHANNEL_PER_CREDENTIAL` (padrão 600 por minuto).
+
 ## 4. Migrations em homologação
 
 Toda migration nova é aplicada **primeiro** na homologação, com a `DIRECT_URL` da branch e o
@@ -232,3 +250,56 @@ docker compose exec app sh -c 'cd apps/api && DATABASE_URL="<DIRECT_URL de homol
   (`npx prisma db seed`) com a mesma URL, primeiro em homologação e depois em produção.
 - **Para recomeçar:** use *Reset from parent* na branch `homologacao` do Neon e repita as
   seções 1.2, 1.4 e 2.
+
+# Site (apps/storefront) — ADR-0015
+
+O e-commerce é um app separado, com projeto Vercel e banco próprios. Ele **nunca** recebe
+variável do banco do ERP.
+
+## 1. Banco do site (Neon)
+
+1. No Neon, crie um banco `mafa_storefront`: um projeto novo (recomendado) ou outro banco
+   no mesmo projeto, com papel próprio. Nunca reaproveite o papel nem a URL do ERP.
+2. Crie também a branch `homologacao` desse banco, para a prévia.
+3. Guarde as duas URLs (pooled e direct) no gerenciador de senhas.
+4. Aplique as migrations do site com a URL *direct*:
+
+   ```bash
+   docker compose exec app sh -c 'cd apps/storefront && STOREFRONT_DATABASE_URL="<URL direct>" STOREFRONT_DIRECT_URL="<URL direct>" npx prisma migrate deploy'
+   ```
+
+## 2. Projeto no Vercel
+
+1. **Add New → Project**, importe este repositório e dê o nome `mafa-storefront`.
+2. **Root Directory:** `apps/storefront`. Deixe ligada a opção de incluir arquivos fora da
+   raiz, porque o app usa `packages/storefront-contracts`.
+3. **Framework:** Next.js. Os comandos ficam no padrão.
+4. **Settings → Git → Ignored Build Step:** `npx turbo-ignore @erp-mafa/storefront`. O site
+   só faz deploy quando ele ou os contratos mudam.
+5. **Environment Variables:**
+
+   | Variável | Production | Preview (branch `homologacao`) |
+   |---|---|---|
+   | `STOREFRONT_DATABASE_URL` / `STOREFRONT_DIRECT_URL` | banco do site | branch `homologacao` do banco do site |
+   | `ERP_API_BASE_URL` | `https://erp-mafa-api.vercel.app/api/v1` | domínio da API de homologação |
+   | `STOREFRONT_API_CREDENTIAL` | credencial criada no ERP de produção | credencial criada no ERP de homologação |
+   | `ERP_API_PROTECTION_BYPASS_SECRET` | vazio | segredo de bypass do projeto da API (seção 3, item 3) |
+
+   A credencial vem de **Configurações → Integrações** do ERP (seção 3.2). Nunca use
+   `NEXT_PUBLIC_` em nenhuma delas.
+6. Confira que **nenhuma** variável `DATABASE_URL`/`DIRECT_URL` do ERP foi copiada para este
+   projeto.
+
+## 3. Conferir
+
+Abra `https://<domínio do site>/api/diagnostico`. A resposta esperada é
+`{"erp":"ok","banco":"ok",...}` com status 200.
+
+- `erp: "erro"`: credencial errada ou revogada, URL da API errada ou, na prévia, falta o
+  bypass;
+- `banco: "erro"`: URL do banco do site;
+- `nao_configurado`: falta a variável.
+
+A resposta nunca mostra a credencial nem a mensagem técnica. O domínio `mafastore.com.br`
+entra quando o site for lançado (ADR-0015); até lá, o site responde com
+`X-Robots-Tag: noindex`.

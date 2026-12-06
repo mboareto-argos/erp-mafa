@@ -80,6 +80,40 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
     - **Ajuste de D4:** o limite de 10/min do login é por conta (e-mail com hash), e não
       por IP. O web chama a API de servidor para servidor, então um limite por IP
       bloquearia a loja inteira. O limite por IP fica em 100/min. Valores configuráveis.
+      **Aprovado pelo proprietário em 2026-12-04.**
+  - **PR-D (porta de canal, ADR-0008):**
+    - `integration_clients` (migration `20261201140000_integration_clients`), sem RLS pela
+      decisão D3;
+    - credencial `mfs_<prefixo>_<segredo>`, com o segredo em argon2id e mostrado só uma vez;
+    - gestão em `/integrations/clients` com `manage_integrations` (só o proprietário, D9) e
+      auditoria;
+    - `IntegrationAuthGuard`:
+      - lê a credencial do banco a cada requisição;
+      - roda o argon2 uma vez por instância;
+      - aplica o limite por credencial;
+      - exige o escopo da rota (`@RequireScope`);
+      - exige `Idempotency-Key` onde há `@RequireIdempotency`;
+      - preenche `request.user` para a transação com RLS;
+    - `JwtAuthGuard` recusa credencial de canal;
+    - `GET /storefront/ping`;
+    - pacote `packages/storefront-contracts`;
+    - aba "Integrações" em Configurações, oculta sem a permissão;
+    - runbook (seção 3.2) e dicionário de dados atualizados.
+  - **PR-E (`apps/storefront`, ADR-0015):**
+    - Next.js 16.3 e React 19.2, com TypeScript, ESLint e Vitest;
+    - página "em construção" com `noindex`;
+    - `GET /api/diagnostico`, só no servidor: ping na API de canal e `SELECT 1` no banco do
+      site, devolvendo só estados;
+    - Prisma com banco próprio, só com a tabela técnica `schema_info`. Usa o gerador
+      `prisma-client` com saída própria: o padrão sobrescreveria o cliente da API, porque
+      o pnpm compartilha o `@prisma/client`, e arrastaria o projeto inteiro para a função
+      no build;
+    - `AGENTS.md` do site;
+    - regra `no-restricted-imports` contra `apps/api`, `apps/web`, `packages/ui` e outros
+      pacotes do ERP;
+    - protótipo V18 (`src/`) em `prototype/`, fora do build;
+    - job "Storefront" no CI, com checagem da credencial no bundle do navegador;
+    - runbook "Site (apps/storefront)" com banco, projeto Vercel e diagnóstico.
 - **Motivo:** ADR-0016 (homologação sem dados pessoais reais) e critérios 1 a 10 da Fase 1.
 - **Validação:**
   - **PR-A:** testado numa cópia descartável do banco local:
@@ -105,8 +139,35 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
       saneado; cabeçalhos; log sem senha, e-mail nem token; 429 somando duas instâncias da
       API; uma conta não afeta outra; tentativas simultâneas não passam do limite; refresh
       limitado.
+  - **PR-D:**
+    - `tsc`, lint e build sem erros;
+    - API: 53 testes unitários e 168 de integração;
+    - web: 116 testes;
+    - nova suíte `channel-gateway-tenant`, com 12 cenários:
+      - isolamento entre empresas na gestão e no ping;
+      - só o proprietário gerencia;
+      - 401 cruzado entre token de usuário e credencial;
+      - 403 sem escopo;
+      - revogação na requisição seguinte;
+      - último uso;
+      - 429 por credencial;
+      - segredo fora do log e da auditoria;
+      - 400 sem `Idempotency-Key`;
+      - duas requisições simultâneas com um efeito e a mesma resposta;
+    - tela conferida no navegador (criar, ver o segredo uma vez, listar e revogar) com uma
+      empresa de teste no banco local.
+  - **PR-E:**
+    - `tsc`, lint e build do site sem avisos;
+    - 15 testes do site:
+      - diagnóstico com a API simulada (credencial e bypass enviados, resposta só com
+        estados, contrato violado vira erro);
+      - fronteira servidor/navegador;
+      - regra de importação recusando seis importações proibidas e aceitando os contratos;
+    - `check:bundle` sem a credencial no bundle do navegador;
+    - de ponta a ponta no ambiente local: `/api/diagnostico` com credencial real do ERP local
+      e banco `mafa_storefront` devolveu `erp: ok` e `banco: ok`.
 - **Pendências / retomada:**
-  - PR-D e PR-E;
+  - validação da Fase 1 e revisão do proprietário;
   - o proprietário roda a anonimização na branch `homologacao` do Neon e configura as
     variáveis de Preview.
 

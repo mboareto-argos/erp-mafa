@@ -1,0 +1,19 @@
+{
+  "name": "@erp-mafa/storefront-contracts",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Contratos da API de canal (/api/v1/storefront) entre o ERP e o e-commerce: escopos, tipos e esquemas Zod das respostas (ADR-0008, ADR-0015).",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "postinstall": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3"
+  }
+}

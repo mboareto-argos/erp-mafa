@@ -1,0 +1,33 @@
+// Momentos: como as campanhas do ERP aparecem no site.
+// Hoje o ERP guarda title, message, imageUrl e audience. O site precisa também de:
+// data do momento, janela de exibição, curadoria de produtos, perfis de presenteado,
+// mensagens de cartão e, quando houver, preço de campanha com preço habitual de 30 dias.
+export const MOMENTS = [
+  { id: 'black-friday', nome: 'Black Friday', data: '2026-11-27', ini: '2026-11-20', fim: '2026-11-30', tipo: 'oferta', aura: ['#1c1a17', '#c49a28', '#3a2f1a'],
+    frase: 'Sem truque. Mostramos o preço habitual dos últimos 30 dias ao lado do preço de campanha.',
+    ofertas: [['asad', 229.9], ['yara', 219.9], ['salvo', 159.9], ['eclaire', 259.9], ['liquid-brun', 339.9], ['ps-asad', 69.9], ['bbw-butterfly', 119.9], ['vs-bombshell-mist', 139.9]] },
+  { id: 'natal', nome: 'Natal', data: '2026-12-25', ini: '2026-11-28', fim: '2026-12-24', tipo: 'presente', aura: ['#3a1416', '#8c2f3c', '#c49a28'],
+    frase: 'Um presente que a pessoa vai reconhecer como dela.',
+    personas: [['classica', 'Clássica e elegante', 'gosta do que é atemporal', { sensacao: 'elegancia' }], ['doce', 'Doce e afetuosa', 'abraço apertado e risada fácil', { sensacao: 'docura', aromas: ['doces'] }], ['marcante', 'Marcante e noturna', 'gosta de ser lembrada', { sensacao: 'presenca', presenca: 'marcante' }], ['leve', 'Leve e prática', 'cheiro bom sem exagero', { sensacao: 'frescor', presenca: 'discreto' }]],
+    msgs: ['Que este cheiro te lembre de mim o ano inteiro. Feliz Natal!', 'Para você, que deixa tudo mais bonito por onde passa.', 'Um presente pequeno para alguém que é enorme na minha vida.'] },
+  { id: 'dia-da-mulher', nome: 'Dia da Mulher', data: '2027-03-08', ini: '2027-02-22', fim: '2027-03-08', tipo: 'presente', para: 'F', aura: ['#5a2140', '#c96a7c', '#e6c9d2'],
+    frase: 'Uma fragrância escolhida por ela, ou para ela.',
+    personas: [['decidida', 'Decidida', 'resolve e encanta na mesma frase', { sensacao: 'energia' }], ['romantica', 'Romântica', 'flores e delicadeza', { sensacao: 'elegancia', aromas: ['flores'] }], ['intensa', 'Intensa', 'presença que não passa despercebida', { sensacao: 'presenca' }]],
+    msgs: ['Por tudo o que você é. Feliz Dia da Mulher!', 'Para a mulher que me inspira todos os dias.'] },
+  { id: 'dia-das-maes', nome: 'Dia das Mães', data: '2027-05-09', ini: '2027-04-15', fim: '2027-05-09', tipo: 'presente', para: 'F', aura: ['#c96a7c', '#e6c9d2', '#c49a28'],
+    frase: 'Para quem cuidou de você, um cheiro que cuida dela.',
+    personas: [['classica', 'Clássica', 'elegante, discreta, atemporal', { sensacao: 'elegancia', presenca: 'discreto' }], ['doce', 'Doce', 'aconchego em forma de abraço', { sensacao: 'conforto', aromas: ['doces'] }], ['vaidosa', 'Vaidosa', 'adora ser elogiada', { sensacao: 'luxo', presenca: 'marcante' }], ['jovem', 'Jovem de espírito', 'leve, alegre, sempre em movimento', { sensacao: 'frescor' }]],
+    msgs: ['Mãe, obrigado por tudo. Esse cheiro é para você lembrar de mim.', 'Feliz Dia das Mães para a mulher mais elegante que eu conheço.', 'Para quem me ensinou o que é cuidado.'] },
+  { id: 'namorados', nome: 'Dia dos Namorados', data: '2027-06-12', ini: '2027-05-20', fim: '2027-06-12', tipo: 'presente', aura: ['#3a1218', '#8c2f3c', '#d08a8f'],
+    frase: 'Um cheiro para dividir a dois.',
+    personas: [['ele', 'Para ele', 'masculinos e compartilháveis', { para: 'M', sensacao: 'misterio' }], ['ela', 'Para ela', 'femininos e compartilháveis', { para: 'F', sensacao: 'misterio' }], ['casal', 'Para o casal', 'uma fragrância compartilhável', { para: 'U', sensacao: 'luxo' }]],
+    msgs: ['Para você lembrar de mim quando eu não estiver por perto.', 'Meu cheiro favorito é o seu. Agora é este também.'] },
+  { id: 'dia-dos-pais', nome: 'Dia dos Pais', data: '2027-08-08', ini: '2027-07-15', fim: '2027-08-08', tipo: 'presente', para: 'M', aura: ['#4a2c1a', '#8a5a2b', '#5a6a68'],
+    frase: 'Para o homem que você admira, uma presença à altura.',
+    personas: [['classico', 'Clássico', 'camisa bem passada', { sensacao: 'elegancia' }], ['marcante', 'Marcante', 'chega antes de entrar', { sensacao: 'presenca', presenca: 'marcante' }], ['pratico', 'Prático', 'fresco, para o dia a dia', { sensacao: 'frescor', momentos: ['trabalho'] }]],
+    msgs: ['Pai, obrigado por ser exemplo. Feliz Dia dos Pais!', 'Para o homem que me ensinou a ser quem eu sou.'] },
+  { id: 'semana-beleza', nome: 'Semana da Beleza', data: '2027-09-20', ini: '2027-09-14', fim: '2027-09-20', tipo: 'presente', aura: ['#c9a08a', '#e6d0b8', '#c49a28'], exemplo: true,
+    frase: 'Uma semana para cuidar de si: loção, splash e perfume em camadas.',
+    personas: [['ritual', 'Ritual completo', 'loção, splash e perfume', { tipo: 'ritual' }], ['corpo', 'Só para o corpo', 'leve, para reaplicar', { tipo: 'corpo' }], ['perfume', 'Um perfume novo', 'para estrear', { tipo: 'perfume' }]],
+    msgs: ['Um mimo para você se cuidar.', 'Porque você merece um momento seu.'] },
+];
