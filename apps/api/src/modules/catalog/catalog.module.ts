@@ -13,6 +13,12 @@ import { ProductImagesService } from './products/product-images.service';
 import { ProductListingsService } from './products/product-listings.service';
 import { FragranceLinesController } from './fragrance-lines/fragrance-lines.controller';
 import { FragranceLinesService } from './fragrance-lines/fragrance-lines.service';
+import {
+  OlfactoryProfileController,
+  OlfactoryTermsController,
+} from './olfactory/olfactory.controller';
+import { OlfactoryTermsService } from './olfactory/olfactory-terms.service';
+import { OlfactoryProfilesService } from './olfactory/olfactory-profiles.service';
 
 @Module({
   imports: [TenancyModule],
@@ -23,6 +29,8 @@ import { FragranceLinesService } from './fragrance-lines/fragrance-lines.service
     ProductVariantsController,
     ProductSiteController,
     FragranceLinesController,
+    OlfactoryTermsController,
+    OlfactoryProfileController,
   ],
   providers: [
     CategoriesService,
@@ -32,6 +40,8 @@ import { FragranceLinesService } from './fragrance-lines/fragrance-lines.service
     ProductImagesService,
     ProductListingsService,
     FragranceLinesService,
+    OlfactoryTermsService,
+    OlfactoryProfilesService,
   ],
   exports: [ProductsService],
 })

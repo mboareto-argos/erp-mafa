@@ -75,6 +75,10 @@ model Company {
   productImages              ProductImage[]
   productChannelListings     ProductChannelListing[]
   variantChannelListings     VariantChannelListing[]
+  olfactoryTerms             OlfactoryTerm[]
+  olfactoryProfiles          OlfactoryProfile[]
+  olfactoryProfileItems      OlfactoryProfileItem[]
+  olfactoryReferences        OlfactoryReference[]
   campaigns                  Campaign[]
   campaignDeliveries         CampaignDelivery[]
   saleReceiptLinks           SaleReceiptLink[]
@@ -534,18 +538,19 @@ model Product {
   createdBy        String?         @map("created_by") @db.Uuid
   deletedAt        DateTime?       @map("deleted_at")
 
-  company         Company                 @relation(fields: [companyId], references: [id])
-  category        Category?               @relation(fields: [categoryId], references: [id])
-  brand           Brand?                  @relation(fields: [brandId], references: [id])
-  createdByUser   User?                   @relation("ProductCreatedBy", fields: [createdBy], references: [id])
-  variants        ProductVariant[]
-  prices          ProductPrice[]
-  productTags     ProductTag[]
-  kitComponents   ProductKitComponent[]   @relation("KitComponents")
-  kitAssemblies   KitAssembly[]
-  fragranceLine   FragranceLine?          @relation(fields: [fragranceLineId], references: [id])
-  images          ProductImage[]
-  channelListings ProductChannelListing[]
+  company          Company                 @relation(fields: [companyId], references: [id])
+  category         Category?               @relation(fields: [categoryId], references: [id])
+  brand            Brand?                  @relation(fields: [brandId], references: [id])
+  createdByUser    User?                   @relation("ProductCreatedBy", fields: [createdBy], references: [id])
+  variants         ProductVariant[]
+  prices           ProductPrice[]
+  productTags      ProductTag[]
+  kitComponents    ProductKitComponent[]   @relation("KitComponents")
+  kitAssemblies    KitAssembly[]
+  fragranceLine    FragranceLine?          @relation(fields: [fragranceLineId], references: [id])
+  images           ProductImage[]
+  channelListings  ProductChannelListing[]
+  olfactoryProfile OlfactoryProfile?
 
   @@unique([companyId, sku])
   @@unique([companyId, slug])
@@ -1837,4 +1842,147 @@ model IntegrationClient {
 
   @@index([companyId])
   @@map("integration_clients")
+}
+
+// ---------------------------------------------------------------------------
+// Fase 2, PR-D: ficha olfativa e listas da curadoria (ADR-0009, item 5;
+// ADR-0019, itens 1 e 4).
+
+// Lista de domínio a que um termo pertence. Os valores ficam em tabela
+// (olfactory_terms), para a curadoria evoluir sem migration; o tipo da
+// lista, não.
+enum OlfactoryTermKind {
+  family // família (7 no protótipo)
+  sensation // sensação (8)
+  context // contexto de uso: clima, estação, ocasião e período (13)
+  axis // eixo do DNA (8)
+  accord // acorde
+  note // nota olfativa
+}
+
+enum OlfactoryNoteLayer {
+  saida
+  coracao
+  fundo
+}
+
+// Só o proprietário aprova (ADR-0019, item 4). Editar uma ficha aprovada
+// volta-a para revisão: o canal nunca mostra conteúdo não aprovado.
+enum OlfactoryProfileStatus {
+  em_revisao
+  aprovada
+}
+
+// Tipo obrigatório da referência (ADR-0009, item 6).
+enum OlfactoryReferenceType {
+  inspiracao_documentada
+  similaridade_validada
+  caracteristicas_compartilhadas
+}
+
+model OlfactoryTerm {
+  id          String            @id @default(uuid()) @db.Uuid
+  companyId   String            @map("company_id") @db.Uuid
+  kind        OlfactoryTermKind
+  // Código estável (ex.: "ambarado"), usado pelo site; o nome pode mudar.
+  code        String
+  name        String
+  description String?
+  // Contexto de uso: clima, estacao, ocasiao ou periodo.
+  groupCode   String?           @map("group_code")
+  // Nota: cor do desenho no site (#rrggbb).
+  color       String?
+  position    Int               @default(0)
+  active      Boolean           @default(true)
+  createdAt   DateTime          @default(now()) @map("created_at")
+  updatedAt   DateTime          @updatedAt @map("updated_at")
+  createdBy   String?           @map("created_by") @db.Uuid
+
+  company  Company                @relation(fields: [companyId], references: [id])
+  items    OlfactoryProfileItem[]
+  profiles OlfactoryProfile[]
+
+  @@unique([companyId, kind, code])
+  @@index([companyId, kind, position])
+  @@map("olfactory_terms")
+}
+
+model OlfactoryProfile {
+  id               String                 @id @default(uuid()) @db.Uuid
+  companyId        String                 @map("company_id") @db.Uuid
+  productId        String                 @unique @map("product_id") @db.Uuid
+  familyId         String?                @map("family_id") @db.Uuid
+  // Escalas do protótipo (ADR-0019, item 4): fixação e projeção de 1 a 5.
+  fixation         Int?
+  projection       Int?
+  status           OlfactoryProfileStatus @default(em_revisao)
+  // Composição não divulgada pela marca: dispensa notas e acordes.
+  notesUndisclosed Boolean                @default(false) @map("notes_undisclosed")
+  // Conteúdo editorial (ADR-0019, item 1).
+  tagline          String?
+  story            String?
+  persona          String?
+  journeyTop       String?                @map("journey_top")
+  journeyHeart     String?                @map("journey_heart")
+  journeyBase      String?                @map("journey_base")
+  ifFabric         String?                @map("if_fabric")
+  ifHour           String?                @map("if_hour")
+  ifPlace          String?                @map("if_place")
+  ifSound          String?                @map("if_sound")
+  auraColors       String[]               @default([]) @map("aura_colors")
+  reviewedBy       String?                @map("reviewed_by") @db.Uuid
+  reviewedAt       DateTime?              @map("reviewed_at")
+  createdAt        DateTime               @default(now()) @map("created_at")
+  updatedAt        DateTime               @updatedAt @map("updated_at")
+  createdBy        String?                @map("created_by") @db.Uuid
+  updatedBy        String?                @map("updated_by") @db.Uuid
+
+  company    Company                @relation(fields: [companyId], references: [id])
+  product    Product                @relation(fields: [productId], references: [id])
+  family     OlfactoryTerm?         @relation(fields: [familyId], references: [id])
+  items      OlfactoryProfileItem[]
+  references OlfactoryReference[]
+
+  @@index([companyId, status])
+  @@map("olfactory_profiles")
+}
+
+// Termos ligados à ficha: notas (com camada e ordem), acordes (peso 0-100),
+// eixos do DNA (0-10), contextos de uso (0-100) e sensações (ordem).
+model OlfactoryProfileItem {
+  id        String              @id @default(uuid()) @db.Uuid
+  companyId String              @map("company_id") @db.Uuid
+  profileId String              @map("profile_id") @db.Uuid
+  termId    String              @map("term_id") @db.Uuid
+  kind      OlfactoryTermKind
+  layer     OlfactoryNoteLayer?
+  value     Int?
+  position  Int                 @default(0)
+
+  company Company          @relation(fields: [companyId], references: [id])
+  profile OlfactoryProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  term    OlfactoryTerm    @relation(fields: [termId], references: [id])
+
+  @@unique([profileId, termId])
+  @@index([companyId, termId])
+  @@map("olfactory_profile_items")
+}
+
+// Referência a outro perfume ("Lembra"). Só sai no canal com a ficha
+// aprovada e a liberação ligada nas configurações (ADR-0019, item 6).
+model OlfactoryReference {
+  id        String                 @id @default(uuid()) @db.Uuid
+  companyId String                 @map("company_id") @db.Uuid
+  profileId String                 @map("profile_id") @db.Uuid
+  type      OlfactoryReferenceType
+  name      String
+  brand     String?
+  comment   String?
+  position  Int                    @default(0)
+
+  company Company          @relation(fields: [companyId], references: [id])
+  profile OlfactoryProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, profileId])
+  @@map("olfactory_references")
 }
