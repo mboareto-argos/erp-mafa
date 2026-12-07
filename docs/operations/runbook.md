@@ -67,7 +67,11 @@ Remover ou renomear vai em dois PRs. Se for mesmo necessário, o proprietário p
 Faça uma vez, nesta ordem. Credenciais vão só para os secrets do GitHub, nunca para o
 repositório nem para a conversa.
 
-1. **Neon.**
+Tudo nos passos 1 a 3 é do **banco do ERP** (projeto do Neon do `erp-mafa`), que é o que o
+Release migra. O banco do site só entra pelo secret opcional `STOREFRONT_DIRECT_URL`. O
+diagnóstico é o do **site**, porque ele testa ao mesmo tempo a API do ERP e o banco do site.
+
+1. **Neon (projeto do ERP).**
    - Faça o *Reset password* do papel dono do banco (`neondb_owner`), porque a senha antiga
      apareceu em um terminal.
    - Copie a connection string **direta** (sem `-pooler`) do dono em duas branches: a
@@ -80,13 +84,18 @@ repositório nem para a conversa.
    - Secrets:
      - `DIRECT_URL`: URL direta do dono, branch `homologacao`;
      - `NEON_API_KEY`;
-     - opcional, `VERCEL_BYPASS_SECRET`: o *Protection Bypass for Automation* do projeto
-       `mafa-storefront`, para o diagnóstico passar pela proteção da prévia;
+     - `VERCEL_BYPASS_SECRET`: o *Protection Bypass for Automation* do projeto
+       `mafa-storefront` (Settings → Deployment Protection), para o diagnóstico passar pelo
+       login da prévia. É outro segredo, diferente do bypass do projeto da API;
      - opcional, `STOREFRONT_DIRECT_URL`: URL direta da branch `homologacao` do banco do site.
    - Variables:
      - `NEON_PROJECT_ID`;
      - `NEON_BRANCH` = `homologacao`;
-     - `DIAGNOSTICO_URL` = endereço do site de homologação + `/api/diagnostico`;
+     - `DIAGNOSTICO_URL` =
+       `https://mafa-storefront-git-homologacao-matheus-projects-b32988a3.vercel.app/api/diagnostico`.
+       É a URL fixa da branch: o Vercel a aponta sempre para o deploy mais recente da
+       `homologacao`, ao contrário da URL de cada deploy, que muda. Fica em Deployments → um
+       deploy da branch → *Domains*;
      - opcional, `SITE_URL`.
 3. **GitHub → Environments → New environment `producao`:**
    - *Required reviewers:* você.
