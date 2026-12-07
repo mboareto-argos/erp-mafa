@@ -44,6 +44,24 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
 
 ## Estado inicial — 2026-08-05
 
+### Bloco 29 — Fase 2 da integração: catálogo e inteligência olfativa
+
+- **Período:** 2026-12-07 a (em andamento)
+- **Status:** em andamento (etapa 3 do ciclo: implementação)
+- **Objetivo:** cumprir os critérios da Fase 2 em `docs/architecture/ecommerce-integration.md`,
+  em seis PRs (A a F), conforme o plano aprovado pelo proprietário em 2026-12-07 (decisões
+  D1 a D10, na seção 6 do mesmo arquivo).
+- **Modificado:**
+  - **PR-A:** ADR-0018 (preço por canal com herança; promoções, preço de referência de 30
+    dias e Momentos para a Fase 3) e ADR-0019 (conteúdo editorial, gênero, tipos de
+    variação, listas da curadoria, carga inicial e referências a marcas). Nenhum código
+    mudou.
+- **Motivo:** pré-requisitos da Fase 2 (ADR-0009, pontos pendentes) e plano aprovado.
+- **Validação:** PR-A só de documentação.
+- **Pendências / retomada:**
+  - PR-B (variações, custo e preço por variação);
+  - antes da primeira migration em homologação, conferir os donos das tabelas no Neon.
+
 ### Bloco 28 — Fase 1 da integração: fundação do e-commerce e integridade do ERP
 
 - **Período:** 2026-12-01 a 2026-12-07
