@@ -46,8 +46,8 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
 
 ### Bloco 28 — Fase 1 da integração: fundação do e-commerce e integridade do ERP
 
-- **Período:** 2026-12-01 a (em andamento)
-- **Status:** em andamento (etapa 3 do ciclo: implementação)
+- **Período:** 2026-12-01 a 2026-12-07
+- **Status:** concluído; revisão e merge autorizados pelo proprietário em 2026-12-06
 - **Objetivo:** cumprir os critérios da Fase 1 em `docs/architecture/ecommerce-integration.md`,
   em cinco PRs (A a E), conforme o plano aprovado pelo proprietário (decisões D1 a D9).
 - **Modificado:**
@@ -166,10 +166,32 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
     - `check:bundle` sem a credencial no bundle do navegador;
     - de ponta a ponta no ambiente local: `/api/diagnostico` com credencial real do ERP local
       e banco `mafa_storefront` devolveu `erp: ok` e `banco: ok`.
+  - **Ambientes (2026-12-06 e 07):**
+    - homologação montada pelo proprietário (branch `homologacao` no Neon, anonimizada, e
+      deploys de prévia da API e do web no branch Git `homologacao`), com login conferido;
+    - migrations e seed da Fase 1 aplicados em produção **antes** do merge;
+    - PRs #19 a #24 mergeados; como eram empilhados, o #25 levou o código à `main`;
+    - em produção, login inválido responde 401 `INVALID_CREDENTIALS`, com `X-Request-Id` e
+      cabeçalhos de segurança;
+    - `/api/diagnostico` do site com `erp: ok` e `banco: ok` em homologação e em produção.
+- **Correções feitas na validação:**
+  - `96e4bd3`, scripts de homologação:
+    - a marca passou a ser o comentário do banco, porque o Neon recusa
+      `ALTER DATABASE ... SET app.environment` para quem não é superusuário;
+    - o `psql` roda pelo container `app`, porque o Alpine do container `postgres` não
+      resolve os endereços do Neon;
+    - checagem de dono das tabelas antes de alterar dados.
+  - PR #26, site:
+    - Prisma sem motor nativo (`engineType = "client"` com `@prisma/adapter-pg`), porque o
+      Vercel não levava o binário para a função;
+    - o diagnóstico registra o motivo da falha no log do servidor, sem segredos.
+  - runbook atualizado com o que apareceu na montagem dos ambientes.
 - **Pendências / retomada:**
-  - validação da Fase 1 e revisão do proprietário;
-  - o proprietário roda a anonimização na branch `homologacao` do Neon e configura as
-    variáveis de Preview.
+  - o proprietário faz o reset da senha do papel dono do banco de produção no Neon, que
+    apareceu num terminal durante a validação, e atualiza as `DIRECT_URL`;
+  - conferir os donos das tabelas no Neon: na homologação, uma tabela tinha dono diferente
+    do papel da `DIRECT_URL`, e isso pode atrapalhar migrations futuras;
+  - próxima etapa: análise da Fase 2 (`docs/architecture/ecommerce-integration.md`, seção 9).
 
 ### Bloco 27 — Fase 0 da integração: validação final dos ADRs e do planejamento
 

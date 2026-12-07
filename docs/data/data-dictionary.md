@@ -1040,3 +1040,19 @@ guarda só um hash. Criada pela migration `20261201130000_rate_limit_buckets`.
 
 PK `(key, window_start)`; índice em `window_start`. Janelas com mais de 1 hora são apagadas
 de vez em quando pela própria API.
+
+## Banco do site (`apps/storefront`)
+
+Banco **separado** do ERP (ADR-0015), com projeto próprio no Neon e migrations em
+`apps/storefront/prisma/migrations`. Nunca recebe a URL nem o papel do banco do ERP.
+
+### `schema_info`
+Tabela técnica de versão do esquema do site, criada pela migration `20261204120000_init`.
+Sem dado de negócio nem pessoal; a conta do consumidor (ADR-0017) e o carrinho chegam nas
+fases seguintes.
+
+| Coluna | Tipo | Notas |
+|---|---|---|
+| key | text | PK; hoje só `fase` |
+| value | text | valor da chave (`1` na Fase 1) |
+| updated_at | timestamp | padrão `now()` |

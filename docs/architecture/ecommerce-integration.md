@@ -502,7 +502,7 @@ no ciclo descrito no início deste documento.
 | Fase | Nome | Etapas | Situação |
 | --- | --- | --- | --- |
 | 0 | Validação final dos ADRs e do planejamento | Revisão, P1, ADR-0015 a 0017 | Concluída (01/12/2026) |
-| 1 | Fundação do e-commerce e integridade do ERP | S1, S2, trava de estoque (N1), `confirmed_at` (N2), homologação, esqueleto de `apps/storefront` | Não iniciada |
+| 1 | Fundação do e-commerce e integridade do ERP | S1, S2, trava de estoque (N1), `confirmed_at` (N2), homologação, esqueleto de `apps/storefront` | Concluída (07/12/2026) |
 | 2 | Catálogo e inteligência olfativa | C1, C2, O1, preço por canal, ADR-0018 | Não iniciada |
 | 3 | Preços, disponibilidade e pedidos | C3, N3, D1, D2, E1, validação de preço, reserva por item e expiração | Não iniciada |
 | 4 | Gateway de pagamentos | G1, G2, R1 | Não iniciada |
@@ -644,7 +644,6 @@ no ciclo descrito no início deste documento.
 | Decisão | Quem informa | Bloqueia |
 | --- | --- | --- |
 | Gatilho da receita (`shipped`, padrão aprovado, ou `delivered`) e tratamento do adiantamento | Contador | N3 |
-| Criação da branch de homologação no Neon (proprietário, com passo a passo) e do projeto do site no Vercel (na Fase 1) | Proprietário | Fase 1 |
 | Obrigação de emitir nota fiscal no MVP | Contador | L1 |
 | Taxas, liquidação, estorno e aceite de cada gateway | Comercial dos provedores | G2 |
 | Assinatura de webhook, sandbox e estorno por API | Suporte técnico dos provedores | G2 |
@@ -655,16 +654,19 @@ no ciclo descrito no início deste documento.
 | Uso de marcas de terceiros nas referências | Jurídico | O1 (publicação) |
 
 ## 9. Próxima etapa recomendada
-A Fase 0 foi concluída e aprovada pelo proprietário em 01/12/2026. A próxima etapa é a
-**análise da Fase 1** (fundação do e-commerce e integridade do ERP), conforme os critérios da
-seção 6.
+A Fase 1 foi concluída em 07/12/2026: código na `main` (PRs #19 a #26), migrations e seed
+aplicados em produção, homologação no ar com dados anonimizados e o site respondendo
+`erp: ok` e `banco: ok` no diagnóstico, em homologação e em produção.
 
-Informações confirmadas para a Fase 1:
-- conta Vercel Pro (Vercel Cron a cada minuto);
-- domínio de produção da API: `https://erp-mafa-api.vercel.app`;
-- a branch de homologação no Neon é criada pelo proprietário, seguindo o passo a passo.
+Ficou para as fases seguintes, como previsto no ADR-0008 e na seção 6:
+- reserva com expiração e reserva por item (N1, Fase 3);
+- validação de preço, limite de desconto e taxa real por pagamento (N2, Fase 3);
+- escopos `orders:*` e `payments:write` só existem no contrato; as rotas chegam nas Fases 3
+  e 4.
 
-Em paralelo, colher as demais informações da seção 8 com contador, provedores e curadoria.
+A próxima etapa é a **análise da Fase 2** (catálogo e inteligência olfativa). Antes dela,
+o proprietário decide se o preço do site é igual ou diferente do da loja (seção 8), e a
+curadoria envia as listas de famílias, ocasiões, sensações e escalas.
 
 ## Fontes consultadas (gateways)
 - InfinitePay: [documentação do Checkout](https://www.infinitepay.io/checkout-documentacao),
