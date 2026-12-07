@@ -62,6 +62,9 @@ export class PurchasesService {
         where: {
           id: item.productVariantId,
           companyId: tenant.companyId,
+          // Variação inativa sai de venda e compra (Fase 2).
+          status: 'active',
+          deletedAt: null,
           product: { status: 'active', deletedAt: null },
         },
       });
@@ -183,6 +186,9 @@ export class PurchasesService {
         where: {
           id: item.productVariantId,
           companyId: tenant.companyId,
+          // Variação inativa sai de venda e compra (Fase 2).
+          status: 'active',
+          deletedAt: null,
           product: { status: 'active', deletedAt: null },
         },
       });

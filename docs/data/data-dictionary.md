@@ -310,9 +310,20 @@ completo de sempre (retrocompatível com os seletores de produto em Compras/Vend
 | sku_variant | text | |
 | barcode | text? | código de barras (EAN/UPC) ou conteúdo do QR da variação — BR §10.3; opcional |
 | attributes | jsonb | ex.: tamanho/volume |
+| type | enum `variant_type`? | Fase 2 (ADR-0019, D4): `frasco`, `decant`, `splash`, `spray`, `locao`. Nulo só na variação implícita de produto antigo |
+| volume_ml | numeric(10,2)? | volume em ml; `CHECK (volume_ml > 0)`. Sempre junto com `type` (validado no serviço) |
+| status | enum `variant_status` | `active` (padrão) ou `inactive`. Inativa sai de venda, compra e kit; nunca é apagada |
 | created_at / updated_at / created_by / deleted_at | — | TA-DATA-001 |
 
 Constraints: `UNIQUE(company_id, sku_variant)` · `UNIQUE(company_id, barcode)` (NULL não conflita — produto sem código é permitido; BR §10.3 regra 2) · índice `(company_id, product_id)`.
+
+**Fase 2 (ADR-0009, ADR-0019)**: cada variação tem SKU, código de barras, preço, custo médio e
+estoque próprios. Uma variação sem tipo precisa ganhar tipo e volume antes de o produto receber
+outra. Kit não tem variações. A última variação ativa não pode ser inativada (inative o produto).
+**API** (`manage_catalog`): `POST /catalog/products/:productId/variants`,
+`PATCH .../variants/:variantId`, `PATCH .../:variantId/deactivate` e `/reactivate`,
+`DELETE .../:variantId/site-price`. Auditoria: `product_variant.created`, `.updated`,
+`.deactivated`, `.reactivated`, `.site_price_cleared`.
 
 ### `product_prices`
 Histórico append-only (RN-PRC-003) — cada alteração de preço insere uma nova linha, nunca
@@ -323,18 +334,25 @@ sobrescreve a anterior.
 | id | uuid PK | |
 | company_id | uuid FK → companies | |
 | product_id | uuid FK → products | |
-| product_variant_id | uuid? FK → product_variants | preço no nível de variação, quando aplicável |
+| product_variant_id | uuid? FK → product_variants | variação do preço. A migration `20261207120000_variants_and_price_channel` preencheu as linhas antigas com a única variação do produto |
+| channel | enum `price_channel`? | Fase 2 (ADR-0018, D1): nulo = preço da loja (vale também para o site); `site` = preço próprio do site. O custo vem sempre do preço da loja |
 | cost_price | numeric(14,4) | **calculado, nunca editável direto** (DS-FORM-004) — TA-DOMAIN-001 |
 | sale_price | numeric(14,2) | TA-DOMAIN-001 |
 | margin | numeric(7,4)? | TA-DOMAIN-001 |
 | effective_from | timestamptz | |
 | created_at / updated_at / created_by / deleted_at | — | TA-DATA-001 |
 
-Índice: `(company_id, product_id, effective_from)`.
+Índices: `(company_id, product_id, effective_from)` · `(company_id, product_variant_id, effective_from)`.
+
+O preço vigente de uma variação é a linha mais recente com `channel` nulo e `deleted_at` nulo; o
+custo médio (D3) é calculado por variação. Tirar o preço do site faz soft delete das linhas
+`channel = 'site'`, e o site volta a usar o preço da loja.
 
 **API**: `POST /catalog/products/:id/reprice` (BR §10.3 regras 8-9) é a única forma de mudar
 `sale_price` — insere uma nova linha aqui (nunca edita a existente) e grava um
-`audit_logs` com `action: 'product.repriced'` e o `reason` informado. `cost_price` é
+`audit_logs` com `action: 'product.repriced'` e o `reason` informado. Na Fase 2 aceita
+`productVariantId` (obrigatório quando o produto tem mais de uma variação, erro
+`VARIANT_REQUIRED`) e `channel: 'site'`. `cost_price` é
 calculado por recebimentos/ajustes autorizados, nunca digitado nesse comando (DS-FORM-004).
 
 ### `product_kit_components`

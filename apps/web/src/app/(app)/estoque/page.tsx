@@ -11,6 +11,7 @@ import {
 } from '@/components/listings/listing-ui';
 import { SelectField } from '@/components/ui/select-field';
 import { backendAuthenticatedRequest, getSession } from '@/lib/session';
+import { variantLabel, type CatalogVariant } from '@/lib/catalog';
 import {
   InventoryCountWorkspace,
   type InventoryCount,
@@ -23,7 +24,9 @@ type Product = {
   unit: string;
   minStock: string | null;
   status: 'active' | 'inactive';
-  variants: Array<{ id: string; skuVariant: string | null }>;
+  variants: Array<
+    Omit<CatalogVariant, 'skuVariant'> & { skuVariant: string | null }
+  >;
   prices: Array<{ salePrice: string }>;
 };
 type Balance = {
@@ -135,6 +138,8 @@ export default async function InventoryPage({
   const allRows: InventoryRow[] = products.flatMap((product) =>
     product.variants.map((variant) => {
       const balance = balanceByVariant.get(variant.id);
+      // Fase 2: cada variação é uma linha, com nome e preço próprios.
+      const label = variantLabel({ ...variant, skuVariant: undefined });
       const available = balance?.quantityAvailable ?? '0';
       const stockState: InventoryState =
         Number(available) <= 0
@@ -146,7 +151,7 @@ export default async function InventoryPage({
         id: balance?.id ?? `empty-${variant.id}`,
         productId: product.id,
         productVariantId: variant.id,
-        productName: product.name,
+        productName: label ? `${product.name} · ${label}` : product.name,
         sku: variant.skuVariant ?? product.sku,
         unit: product.unit,
         productStatus: product.status,
@@ -154,7 +159,8 @@ export default async function InventoryPage({
         quantityReserved: balance?.quantityReserved ?? '0',
         quantityInTransit: balance?.quantityInTransit ?? '0',
         stockState,
-        currentPrice: product.prices[0]?.salePrice ?? '0',
+        currentPrice:
+          variant.prices?.[0]?.salePrice ?? product.prices[0]?.salePrice ?? '0',
       };
     }),
   );

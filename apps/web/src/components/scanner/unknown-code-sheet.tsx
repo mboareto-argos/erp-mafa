@@ -164,7 +164,7 @@ export function UnknownCodeSheet({
                 {results.map((product) => {
                   const existing = primaryBarcode(product);
                   return (
-                    <li key={product.id}>
+                    <li key={product.variants[0]?.id ?? product.id}>
                       <button
                         type="button"
                         disabled={Boolean(pendingId)}

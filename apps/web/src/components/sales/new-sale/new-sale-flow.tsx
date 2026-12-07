@@ -756,7 +756,7 @@ export function NewSaleFlow({
                       cart.find((line) => line.variantId === variantId)
                         ?.quantity ?? 0;
                     return (
-                      <li key={product.id}>
+                      <li key={product.variants[0]?.id ?? product.id}>
                         <button
                           type="button"
                           onClick={() => add(product)}

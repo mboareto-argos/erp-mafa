@@ -9,6 +9,8 @@ import {
   calculatePercentChange,
   calculateDre,
 } from './reporting-calculations';
+import { LATEST_STORE_PRICE } from '../catalog/products/variant-pricing';
+import { variantDisplayName } from '../catalog/products/variant-label';
 
 // Vendas canceladas/rascunho nunca compõem faturamento (RN 10.10.24) — só
 // vendas efetivamente confirmadas (mesmo que parcial/totalmente devolvidas
@@ -443,25 +445,26 @@ export class ReportingService {
       where: { companyId },
       include: {
         productVariant: {
-          include: {
-            product: {
-              include: {
-                prices: { orderBy: { effectiveFrom: 'desc' }, take: 1 },
-              },
-            },
-          },
+          include: { product: true, prices: LATEST_STORE_PRICE },
         },
       },
     });
 
     const products = balances.map((balance) => {
       const product = balance.productVariant.product;
-      const unitCost = new Prisma.Decimal(product.prices[0]?.costPrice ?? 0);
+      const unitCost = new Prisma.Decimal(
+        balance.productVariant.prices[0]?.costPrice ?? 0,
+      );
       const value = new Prisma.Decimal(balance.quantityAvailable).mul(unitCost);
       return {
         productId: product.id,
-        sku: product.sku,
-        name: product.name,
+        productVariantId: balance.productVariantId,
+        // A variação implícita antiga segue o SKU do produto, que pode ter
+        // sido editado depois da criação.
+        sku: balance.productVariant.type
+          ? balance.productVariant.skuVariant
+          : product.sku,
+        name: variantDisplayName(product.name, balance.productVariant),
         quantityAvailable: balance.quantityAvailable.toString(),
         unitCost: unitCost.toString(),
         value: value.toString(),
@@ -589,20 +592,13 @@ export class ReportingService {
       where: { companyId },
       include: {
         productVariant: {
-          include: {
-            product: {
-              include: {
-                prices: { orderBy: { effectiveFrom: 'desc' }, take: 1 },
-              },
-            },
-          },
+          include: { product: true, prices: LATEST_STORE_PRICE },
         },
       },
     });
 
     return balances.reduce((sum, balance) => {
-      const costPrice =
-        balance.productVariant.product.prices[0]?.costPrice ?? 0;
+      const costPrice = balance.productVariant.prices[0]?.costPrice ?? 0;
       return sum.add(
         new Prisma.Decimal(balance.quantityAvailable).mul(costPrice),
       );

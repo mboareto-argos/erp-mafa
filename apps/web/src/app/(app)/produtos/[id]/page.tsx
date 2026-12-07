@@ -9,8 +9,12 @@ import {
 } from 'lucide-react';
 import { KitPanel } from '@/components/catalog/kit-panel';
 import { ProductPhotoEditor } from '@/components/catalog/product-photo-editor';
+import {
+  VariantsPanel,
+  type PanelVariant,
+} from '@/components/catalog/variants-panel';
 import { Button } from '@/components/ui/button';
-import type { CatalogProduct } from '@/lib/catalog';
+import { sellableItems, type CatalogProduct } from '@/lib/catalog';
 import { KIT_MODE_LABEL, type KitDetail } from '@/lib/kits';
 import { formatCents, toCents } from '@/lib/money';
 import {
@@ -30,7 +34,7 @@ type ProductDetail = {
   minStock?: string | null;
   category?: { name: string } | null;
   brand?: { name: string } | null;
-  variants: { id: string; skuVariant: string; barcode?: string | null }[];
+  variants: PanelVariant[];
   prices: { salePrice: string; effectiveFrom: string }[];
   kitMode?: 'assembled' | 'on_demand' | null;
 };
@@ -97,7 +101,9 @@ export default async function ProductPage({
           backendAuthenticatedRequest('/catalog/products') as Promise<
             CatalogProduct[]
           >
-        ).catch(() => [] as CatalogProduct[])
+        )
+          .then(sellableItems)
+          .catch(() => [] as CatalogProduct[])
       : Promise.resolve([] as CatalogProduct[]),
   ]);
   const stockMap = Object.fromEntries(
@@ -107,22 +113,44 @@ export default async function ProductPage({
     ]),
   );
 
-  const variant = product.variants[0];
+  // Fase 2: com mais de uma variação (ou variação com tipo), preço, estoque e
+  // código de barras são de cada variação, no painel "Variações".
+  const activeVariants = product.variants.filter(
+    (item) => item.status !== 'inactive',
+  );
+  const multi =
+    product.variants.length > 1 || product.variants.some((item) => item.type);
+  const variant = activeVariants[0] ?? product.variants[0];
+  const variantBalances = (balances ?? []).filter((item) =>
+    activeVariants.some((active) => active.id === item.productVariantId),
+  );
   const balance = balances?.find(
     (item) => item.productVariantId === variant?.id,
   );
+  const sum = (key: 'quantityAvailable' | 'quantityInTransit') =>
+    variantBalances.reduce((total, item) => total + Number(item[key] ?? 0), 0);
   // Kit "na hora" não tem estoque próprio: o disponível é quantos dá para
   // montar com as peças.
   const available =
     product.kitMode === 'on_demand' && kit
       ? kit.canAssemble
-      : balance
-        ? Number(balance.quantityAvailable)
-        : balances
-          ? 0
-          : null;
-  const inTransit = balance ? Number(balance.quantityInTransit ?? 0) : 0;
+      : multi && balances
+        ? sum('quantityAvailable')
+        : balance
+          ? Number(balance.quantityAvailable)
+          : balances
+            ? 0
+            : null;
+  const inTransit = multi
+    ? sum('quantityInTransit')
+    : balance
+      ? Number(balance.quantityInTransit ?? 0)
+      : 0;
   const price = product.prices[0];
+  const lowestVariantPrice = activeVariants
+    .map((item) => item.prices?.[0]?.salePrice)
+    .filter((value): value is string => value !== undefined)
+    .sort((a, b) => Number(a) - Number(b))[0];
   const active = product.status === 'active';
 
   return (
@@ -169,12 +197,18 @@ export default async function ProductPage({
           <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
             <div>
               <span className="block text-xs text-neutral-500">
-                Preço de venda
+                {multi ? 'A partir de' : 'Preço de venda'}
               </span>
               <strong className="text-display font-bold text-neutral-900 tabular-nums">
-                {price ? formatCents(toCents(price.salePrice)) : 'Sem preço'}
+                {multi
+                  ? lowestVariantPrice
+                    ? formatCents(toCents(lowestVariantPrice))
+                    : 'Sem preço'
+                  : price
+                    ? formatCents(toCents(price.salePrice))
+                    : 'Sem preço'}
               </strong>
-              {price && (
+              {price && !multi && (
                 <span className="block text-xs text-neutral-500">
                   desde {dateLabel(price.effectiveFrom)}
                 </span>
@@ -211,7 +245,7 @@ export default async function ProductPage({
             <div>
               <dt className="text-xs text-neutral-500">Código de barras</dt>
               <dd className="font-mono text-neutral-900">
-                {variant?.barcode ?? '—'}
+                {multi ? 'Por variação' : (variant?.barcode ?? '—')}
               </dd>
             </div>
             <div>
@@ -231,7 +265,7 @@ export default async function ProductPage({
           </dl>
 
           <div className="grid gap-2 sm:flex sm:flex-wrap">
-            {active && can('manage_sales') && variant && (
+            {active && !multi && can('manage_sales') && variant && (
               <Button asChild size="lg">
                 <Link href={`/vendas/nova?adicionar=${variant.id}`}>
                   <ShoppingCart aria-hidden="true" />
@@ -240,6 +274,7 @@ export default async function ProductPage({
               </Button>
             )}
             {active &&
+              !multi &&
               !product.kitMode &&
               can('manage_purchasing') &&
               variant && (
@@ -261,6 +296,20 @@ export default async function ProductPage({
           </div>
         </div>
       </article>
+
+      {!product.kitMode && (multi || can('manage_catalog')) && (
+        <VariantsPanel
+          productId={product.id}
+          productName={product.name}
+          productSku={product.sku}
+          productActive={active}
+          variants={product.variants}
+          stock={balances ? stockMap : null}
+          canManage={can('manage_catalog')}
+          canSell={can('manage_sales')}
+          canBuy={can('manage_purchasing')}
+        />
+      )}
 
       <KitPanel
         productId={product.id}

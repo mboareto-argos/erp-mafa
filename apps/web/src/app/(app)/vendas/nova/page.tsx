@@ -4,7 +4,7 @@ import type {
   CatalogProduct,
   PaymentMethod,
 } from '@/components/sales/new-sale/sale-math';
-import { withKitAvailability } from '@/lib/catalog';
+import { sellableItems, withKitAvailability } from '@/lib/catalog';
 import { backendAuthenticatedRequest, getSession } from '@/lib/session';
 
 type Customer = {
@@ -50,7 +50,7 @@ export default async function NewSalePage({
   if (!permissions.includes('manage_sales')) redirect('/vendas');
 
   const { rascunho, adicionar } = await searchParams;
-  const [products, methods, customers, balances, accounts, draft] =
+  const [catalog, methods, customers, balances, accounts, draft] =
     await Promise.all([
       backendAuthenticatedRequest('/catalog/products') as Promise<
         CatalogProduct[]
@@ -74,6 +74,8 @@ export default async function NewSalePage({
           )
         : Promise.resolve(null),
     ]);
+  // Fase 2: um item por variação ativa ("Asad · Decant 5 ml").
+  const products = sellableItems(catalog);
 
   const stock = withKitAvailability(
     products,
