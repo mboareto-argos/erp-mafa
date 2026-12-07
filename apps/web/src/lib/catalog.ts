@@ -160,3 +160,49 @@ export function searchProducts(products: CatalogProduct[], query: string) {
 export function primaryBarcode(product: CatalogProduct) {
   return product.variants[0]?.barcode ?? null;
 }
+
+/** Endereço do produto no site a partir do nome: "Asad Lattafa 100ml" → "asad-lattafa-100ml". */
+export function slugify(text: string) {
+  return text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 120)
+    .replace(/-+$/g, '');
+}
+
+export type ImageRole = 'frasco' | 'ambiente_claro' | 'ambiente_escuro';
+
+export const IMAGE_ROLE_LABEL: Record<ImageRole, string> = {
+  frasco: 'Frasco',
+  ambiente_claro: 'Ambiente claro',
+  ambiente_escuro: 'Ambiente escuro',
+};
+
+/** Papel sugerido para a próxima foto, na ordem do protótipo do site. */
+export function nextImageRole(count: number): ImageRole {
+  return (['frasco', 'ambiente_claro', 'ambiente_escuro'] as const)[
+    Math.min(count, 2)
+  ];
+}
+
+export type ProductGender = 'masculino' | 'feminino' | 'compartilhavel';
+
+export const GENDER_LABEL: Record<ProductGender, string> = {
+  masculino: 'Masculino',
+  feminino: 'Feminino',
+  compartilhavel: 'Compartilhável',
+};
+
+export type PublicationGap =
+  'active' | 'slug' | 'shortDescription' | 'image' | 'price';
+
+export const PUBLICATION_GAP_LABEL: Record<PublicationGap, string> = {
+  active: 'produto ativo',
+  slug: 'endereço no site',
+  shortDescription: 'descrição curta',
+  image: 'uma foto',
+  price: 'uma variação com preço',
+};

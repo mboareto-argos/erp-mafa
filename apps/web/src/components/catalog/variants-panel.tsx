@@ -1,7 +1,6 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { FormEvent, useState } from 'react';
 import { Plus, ShoppingBag, ShoppingCart } from 'lucide-react';
 import { CurrencyInput } from '@/components/ui/currency-input';
@@ -20,6 +19,7 @@ import {
 } from '@/lib/catalog';
 import { formatCents, toCents } from '@/lib/money';
 import { cn } from '@/lib/utils';
+import { send, useSubmit } from './catalog-submit';
 
 export type PanelVariant = {
   id: string;
@@ -236,42 +236,6 @@ export function VariantsPanel({
       )}
     </section>
   );
-}
-
-async function send(url: string, method: string, body?: unknown) {
-  const response = await fetch(url, {
-    method,
-    headers: { 'Content-Type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  const result = (await response.json().catch(() => ({}))) as {
-    message?: string;
-  };
-  if (!response.ok)
-    throw new Error(result.message ?? 'Não foi possível salvar.');
-  return result;
-}
-
-function useSubmit(onDone: () => void) {
-  const router = useRouter();
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string>();
-  async function run(action: () => Promise<unknown>) {
-    setPending(true);
-    setError(undefined);
-    try {
-      await action();
-      onDone();
-      router.refresh();
-    } catch (caught) {
-      setError(
-        caught instanceof Error ? caught.message : 'Não foi possível salvar.',
-      );
-    } finally {
-      setPending(false);
-    }
-  }
-  return { pending, error, run };
 }
 
 const number = (value: FormDataEntryValue | null) =>
