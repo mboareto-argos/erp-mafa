@@ -1,0 +1,204 @@
+name: Release
+
+# ADR-0020: pipeline de release. Depois do CI verde na main:
+#   1. homologação, automático: confere o banco, faz backup no Neon, aplica as
+#      migrations, atualiza a branch homologacao (o Vercel publica) e confere o
+#      diagnóstico do site;
+#   2. produção, com aprovação do proprietário no environment producao: as
+#      mesmas conferências, backup e migration, e só então avança a branch
+#      producao, que é a branch de produção dos projetos no Vercel.
+# Regra de ordem (runbook): migration primeiro, código depois. Qualquer falha
+# para o fluxo antes de o código chegar ao ambiente seguinte.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+# Uma release por vez, sem cancelar a que já está rodando.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  deployments: read
+
+env:
+  RELEASE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+jobs:
+  homologacao:
+    name: Homologação (migrations e deploy)
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment:
+      name: homologacao
+      url: ${{ vars.SITE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.RELEASE_SHA }}
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter @erp-mafa/api...
+
+      - name: Conferir o banco (ambiente e donos das tabelas)
+        env:
+          DIRECT_URL: ${{ secrets.DIRECT_URL }}
+        run: |
+          url="$(printf '%s' "$DIRECT_URL" | sed -E 's/([?&])schema=[^&]*(&|$)/\1/; s/[?&]$//')"
+          psql "$url" -q -v ON_ERROR_STOP=1 -v ambiente=homologacao -f scripts/release/check-database.sql
+
+      - name: Backup no Neon
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+          NEON_BRANCH: ${{ vars.NEON_BRANCH }}
+          BACKUP_PREFIX: backup-homologacao
+        run: scripts/release/neon-backup.sh
+
+      - name: Aplicar migrations
+        env:
+          DATABASE_URL: ${{ secrets.DIRECT_URL }}
+          DIRECT_URL: ${{ secrets.DIRECT_URL }}
+        run: pnpm --filter @erp-mafa/api exec prisma migrate deploy
+
+      # O seed só faz upsert dos papéis do sistema: roda sempre, para
+      # permissões novas chegarem junto com a migration.
+      - name: Papéis e permissões (seed)
+        env:
+          DATABASE_URL: ${{ secrets.DIRECT_URL }}
+          DIRECT_URL: ${{ secrets.DIRECT_URL }}
+        run: pnpm --filter @erp-mafa/api exec prisma db seed
+
+      # Banco próprio do site (ADR-0015). Opcional até o secret existir.
+      - name: Migrations do site
+        env:
+          STOREFRONT_DATABASE_URL: ${{ secrets.STOREFRONT_DIRECT_URL }}
+          STOREFRONT_DIRECT_URL: ${{ secrets.STOREFRONT_DIRECT_URL }}
+        run: |
+          if [ -z "$STOREFRONT_DIRECT_URL" ]; then
+            echo "::warning::STOREFRONT_DIRECT_URL não configurado; migrations do site puladas."
+            exit 0
+          fi
+          pnpm install --frozen-lockfile --filter @erp-mafa/storefront...
+          pnpm --filter @erp-mafa/storefront exec prisma migrate deploy
+
+      # Merge (nunca force push): a branch homologacao guarda o histórico do
+      # que foi publicado na homologação. --no-ff garante um commit próprio,
+      # com deploys do Vercel próprios para esperar.
+      - name: Atualizar a branch homologacao
+        id: branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin homologacao
+          git checkout -B homologacao origin/homologacao
+          if git merge-base --is-ancestor "$RELEASE_SHA" HEAD; then
+            echo "A homologação já tem ${RELEASE_SHA::7}."
+            echo "sha=" >> "$GITHUB_OUTPUT"
+          else
+            git merge --no-ff --no-edit -m "release: main ${RELEASE_SHA::7} na homologação" "$RELEASE_SHA"
+            git push origin homologacao
+            echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Esperar o deploy do Vercel
+        if: steps.branch.outputs.sha != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/release/wait-vercel.sh "${{ steps.branch.outputs.sha }}" Preview
+
+      - name: Diagnóstico do site
+        env:
+          DIAGNOSTICO_URL: ${{ vars.DIAGNOSTICO_URL }}
+          VERCEL_BYPASS_SECRET: ${{ secrets.VERCEL_BYPASS_SECRET }}
+        run: scripts/release/check-diagnostico.sh
+
+  producao:
+    name: Produção (aprovação, migrations e deploy)
+    needs: homologacao
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # Required reviewer do environment: o job espera o clique de aprovação do
+    # proprietário em "Review deployments" antes de qualquer passo.
+    environment:
+      name: producao
+      url: ${{ vars.SITE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.RELEASE_SHA }}
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter @erp-mafa/api...
+
+      - name: Conferir o banco (ambiente e donos das tabelas)
+        env:
+          DIRECT_URL: ${{ secrets.DIRECT_URL }}
+        run: |
+          url="$(printf '%s' "$DIRECT_URL" | sed -E 's/([?&])schema=[^&]*(&|$)/\1/; s/[?&]$//')"
+          psql "$url" -q -v ON_ERROR_STOP=1 -v ambiente=producao -f scripts/release/check-database.sql
+
+      - name: Backup no Neon
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+          NEON_BRANCH: ${{ vars.NEON_BRANCH }}
+          BACKUP_PREFIX: backup-producao
+        run: scripts/release/neon-backup.sh
+
+      - name: Aplicar migrations
+        env:
+          DATABASE_URL: ${{ secrets.DIRECT_URL }}
+          DIRECT_URL: ${{ secrets.DIRECT_URL }}
+        run: pnpm --filter @erp-mafa/api exec prisma migrate deploy
+
+      # O seed só faz upsert dos papéis do sistema: roda sempre, para
+      # permissões novas chegarem junto com a migration.
+      - name: Papéis e permissões (seed)
+        env:
+          DATABASE_URL: ${{ secrets.DIRECT_URL }}
+          DIRECT_URL: ${{ secrets.DIRECT_URL }}
+        run: pnpm --filter @erp-mafa/api exec prisma db seed
+
+      # Banco próprio do site (ADR-0015). Opcional até o secret existir.
+      - name: Migrations do site
+        env:
+          STOREFRONT_DATABASE_URL: ${{ secrets.STOREFRONT_DIRECT_URL }}
+          STOREFRONT_DIRECT_URL: ${{ secrets.STOREFRONT_DIRECT_URL }}
+        run: |
+          if [ -z "$STOREFRONT_DIRECT_URL" ]; then
+            echo "::warning::STOREFRONT_DIRECT_URL não configurado; migrations do site puladas."
+            exit 0
+          fi
+          pnpm install --frozen-lockfile --filter @erp-mafa/storefront...
+          pnpm --filter @erp-mafa/storefront exec prisma migrate deploy
+
+      # Só avança (fast-forward): se a producao tiver algo que a main não tem,
+      # o push é recusado e o fluxo para.
+      - name: Publicar (avançar a branch producao)
+        run: git push origin "$RELEASE_SHA:refs/heads/producao"
+
+      - name: Esperar o deploy do Vercel
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/release/wait-vercel.sh "$RELEASE_SHA" Production
+
+      - name: Diagnóstico do site
+        env:
+          DIAGNOSTICO_URL: ${{ vars.DIAGNOSTICO_URL }}
+        run: scripts/release/check-diagnostico.sh

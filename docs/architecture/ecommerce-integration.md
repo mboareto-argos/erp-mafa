@@ -49,6 +49,7 @@ atendidos.**
 | Fase 0 | [ADR-0017](decisions/0017-conta-do-consumidor-e-lgpd.md) | Conta do consumidor e LGPD | Aceito; textos e retenção dependem do jurídico |
 | Fase 2 | [ADR-0018](decisions/0018-preco-por-canal-promocoes-e-momentos.md) | Preço por canal, promoções com período e Momentos | Aceito; preço por canal na Fase 2, promoções e Momentos na Fase 3 |
 | Fase 2 | [ADR-0019](decisions/0019-conteudo-editorial-e-variacoes-do-catalogo.md) | Conteúdo editorial, tipos de variação e carga inicial | Aceito; publicação de referências depende do jurídico |
+| Operação | [ADR-0020](decisions/0020-pipeline-de-release.md) | Pipeline de release: homologação automática e produção com aprovação | Aceito |
 
 A numeração segue a convenção do repositório (`NNNN-titulo.md`, a partir do último ADR
 existente, ADR-0004). Os ADR-0001 a 0004 não foram editados. Os ADR-0005, 0007, 0008, 0009,
