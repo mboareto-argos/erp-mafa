@@ -71,7 +71,7 @@ export function ProductLookup({
       />
       <ul className="grid gap-2" aria-label="Produtos encontrados">
         {results.map((product) => (
-          <li key={product.id}>
+          <li key={product.variants[0]?.id ?? product.id}>
             <Link
               href={`/produtos/${product.id}`}
               className="flex min-h-14 items-center gap-3 rounded-lg border border-neutral-100 bg-neutral-0 px-3 py-2 hover:border-brand-accent focus-visible:outline-2 focus-visible:outline-brand-accent"

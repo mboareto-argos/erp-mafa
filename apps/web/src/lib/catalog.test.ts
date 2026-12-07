@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { findByCode, searchProducts, type CatalogProduct } from './catalog';
+import {
+  findByCode,
+  searchProducts,
+  sellableItems,
+  type CatalogProduct,
+} from './catalog';
 
 const product = (
   id: string,
@@ -53,5 +58,60 @@ describe('searchProducts', () => {
     expect(searchProducts([bbw, yara, sem], 'edp').map((p) => p.id)).toEqual([
       '1',
     ]);
+  });
+});
+
+describe('sellableItems (Fase 2: uma linha por variação ativa)', () => {
+  const asad: CatalogProduct = {
+    id: 'p1',
+    name: 'Asad',
+    sku: 'LAT-ASAD',
+    status: 'active',
+    prices: [{ salePrice: '300' }],
+    variants: [
+      {
+        id: 'f',
+        skuVariant: 'LAT-ASAD',
+        barcode: '6291108730001',
+        type: 'frasco',
+        volumeMl: '100',
+        status: 'active',
+        prices: [{ salePrice: '300' }],
+      },
+      {
+        id: 'd',
+        skuVariant: 'LAT-ASAD-D5',
+        barcode: null,
+        type: 'decant',
+        volumeMl: '5.00',
+        status: 'active',
+        prices: [{ salePrice: '29.9' }],
+      },
+      {
+        id: 'x',
+        skuVariant: 'LAT-ASAD-D10',
+        type: 'decant',
+        volumeMl: '10',
+        status: 'inactive',
+        prices: [{ salePrice: '49.9' }],
+      },
+    ],
+  };
+
+  it('abre o produto em uma linha por variação ativa, com nome, SKU e preço próprios', () => {
+    const items = sellableItems([asad]);
+    expect(
+      items.map((item) => [item.name, item.sku, item.prices[0]?.salePrice]),
+    ).toEqual([
+      ['Asad · Frasco 100 ml', 'LAT-ASAD', '300'],
+      ['Asad · Decant 5 ml', 'LAT-ASAD-D5', '29.9'],
+    ]);
+    expect(items.every((item) => item.variants.length === 1)).toBe(true);
+    expect(findByCode(items, 'lat-asad-d5')?.variants[0].id).toBe('d');
+    expect(findByCode(items, '6291108730001')?.variants[0].id).toBe('f');
+  });
+
+  it('produto antigo, com uma variação sem tipo, continua igual', () => {
+    expect(sellableItems([yara])).toEqual([yara]);
   });
 });

@@ -207,7 +207,7 @@ export function KitEditor({
                 aria-label="Produtos para adicionar ao kit"
               >
                 {results.map((product) => (
-                  <li key={product.id}>
+                  <li key={product.variants[0]?.id ?? product.id}>
                     <button
                       type="button"
                       onClick={() => add(product)}

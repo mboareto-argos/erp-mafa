@@ -7,12 +7,68 @@ export type CatalogProduct = {
   sku: string;
   status: string;
   imageUrl?: string | null;
-  variants: { id: string; barcode?: string | null }[];
+  variants: CatalogVariant[];
   prices: { salePrice: string }[];
   /** Kit (BR §10.3, regra 11): null/ausente = produto comum. */
   kitMode?: 'assembled' | 'on_demand' | null;
   kitComponents?: { componentVariantId: string; quantity: string }[];
 };
+
+export type VariantType = 'frasco' | 'decant' | 'splash' | 'spray' | 'locao';
+
+/** Variação como a API devolve (Fase 2: tipo, volume, situação e preço). */
+export type CatalogVariant = {
+  id: string;
+  barcode?: string | null;
+  skuVariant?: string;
+  type?: VariantType | null;
+  volumeMl?: string | null;
+  status?: 'active' | 'inactive';
+  /** Preço da loja mais recente da variação (fonte do custo). */
+  prices?: { salePrice: string; costPrice?: string }[];
+};
+
+export const VARIANT_TYPE_LABEL: Record<VariantType, string> = {
+  frasco: 'Frasco',
+  decant: 'Decant',
+  splash: 'Body splash',
+  spray: 'Perfumed spray',
+  locao: 'Loção',
+};
+
+/** "Decant 5 ml"; a variação antiga, sem tipo, não tem rótulo. */
+export function variantLabel(variant: CatalogVariant): string | null {
+  if (!variant.type) return null;
+  const volume = variant.volumeMl ? ` ${Number(variant.volumeMl)} ml` : '';
+  return `${VARIANT_TYPE_LABEL[variant.type]}${volume}`;
+}
+
+/**
+ * Itens vendáveis (Fase 2): um item por variação ativa, cada um com o próprio
+ * nome ("Asad · Decant 5 ml"), SKU, código de barras e preço. Produto antigo,
+ * com uma única variação sem tipo, continua igual. As telas de venda, compra
+ * e kit trabalham com estes itens, e cada item tem exatamente uma variação.
+ */
+export function sellableItems(products: CatalogProduct[]): CatalogProduct[] {
+  return products.flatMap((product) => {
+    const active = product.variants.filter(
+      (variant) => (variant.status ?? 'active') === 'active',
+    );
+    if (active.length === 0) return [];
+    if (active.length === 1 && !active[0].type)
+      return [{ ...product, variants: active }];
+    return active.map((variant) => {
+      const label = variantLabel(variant);
+      return {
+        ...product,
+        name: label ? `${product.name} · ${label}` : product.name,
+        sku: variant.skuVariant ?? product.sku,
+        variants: [variant],
+        prices: variant.prices ?? [],
+      };
+    });
+  });
+}
 
 /**
  * Estoque por variação com os kits "na hora" incluídos: o disponível deles é
