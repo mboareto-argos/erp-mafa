@@ -638,7 +638,7 @@ ser append-only, sem `updated_at`/`deleted_at` (mesma exceção de `stock_balanc
 | type | enum(in, out, adjustment, return, reservation, release) | `reservation`/`release` adicionados na migration `20260810141344_add_stock_reservation_transit`; não alteram o físico, só documentam o deslocamento entre `quantity_available` e `quantity_reserved` |
 | quantity | numeric(14,3) | com sinal |
 | unit_cost | numeric(14,4)? | |
-| origin_type | enum(purchase, adjustment, return, sale, kit_assembly) | `sale` adicionado na migration `20260804183648_add_sales_customers_payments`; `kit_assembly` (montagem/desmontagem de kit, origem em `kit_assemblies`) na `20261116204001_kits_and_gifts` |
+| origin_type | enum(purchase, adjustment, return, sale, kit_assembly, fractioning) | `sale` adicionado na migration `20260804183648_add_sales_customers_payments`; `kit_assembly` (montagem/desmontagem de kit, origem em `kit_assemblies`) na `20261116204001_kits_and_gifts`; `fractioning` (abertura de frasco, origem em `open_bottles`; decants e embalagens, origem em `fractionings`) na `20261208150000_fractioning` |
 | origin_id | uuid | referência polimórfica (compra, ajuste, devolução, venda) |
 | created_at / created_by | — | sem `updated_at`/`deleted_at` — imutável |
 
@@ -647,6 +647,50 @@ ser append-only, sem `updated_at`/`deleted_at` (mesma exceção de `stock_balanc
 **Consulta:** `GET /inventory/movements` inclui a identificação da variação/produto e, quando
 a origem é um ajuste manual, motivo e sinalização de aprovação. O filtro opcional
 `productVariantId` e o escopo obrigatório de `company_id` permanecem aplicados.
+
+### `open_bottles`
+Frasco aberto para fracionamento de decants (ADR-0006, Fase 2 PR-E). Abrir tira 1 unidade da
+variação `frasco` do estoque (`stock_movements.origin_type = fractioning`); a partir daí o
+volume restante vive aqui, fora de `stock_balances`. Migration `20261208150000_fractioning`,
+com RLS.
+
+| Coluna | Tipo | Notas |
+|---|---|---|
+| id | uuid PK | |
+| company_id | uuid FK → companies | |
+| product_variant_id | uuid FK → product_variants | variação `frasco`, com volume, de produto que não é kit |
+| original_ml | numeric(10,2) | volume do frasco; CHECK `> 0` |
+| remaining_ml | numeric(10,2) | CHECK `0 <= remaining_ml <= original_ml`; baixa atômica (`UPDATE ... WHERE remaining_ml >= volume`) |
+| unit_cost | numeric(14,4) | custo médio da variação na abertura; custo por ml = `unit_cost / original_ml` |
+| status | enum(open, exhausted) | `exhausted` ao chegar a 0 ml; reversão volta a `open` |
+| opened_at / created_by / updated_at | — | |
+
+### `fractionings`
+Operação sobre um frasco aberto. Registro imutável: desfazer cria uma linha `reversal`.
+
+| Coluna | Tipo | Notas |
+|---|---|---|
+| id | uuid PK | |
+| company_id | uuid FK → companies | |
+| open_bottle_id | uuid FK → open_bottles | |
+| type | enum(fraction, reversal) | |
+| decant_variant_id | uuid? FK → product_variants | variação `decant` ativa do mesmo produto; nula numa operação só de perda |
+| quantity | int | decants gerados (ou devolvidos, na reversão); CHECK `>= 0` |
+| decant_ml | numeric(10,2)? | volume de cada decant |
+| volume_ml | numeric(10,2) | volume tirado do frasco (decants + perda); negativo na reversão |
+| loss_ml / loss_reason | numeric(10,2) / text? | perda informada a cada operação; motivo obrigatório se `loss_ml > 0`; CHECK `>= 0` |
+| unit_cost | numeric(14,4)? | custo de cada decant = custo por ml × `decant_ml` + embalagens; entra no custo médio do decant |
+| loss_cost | numeric(14,4) | custo por ml × `loss_ml`; registrado, ainda não lançado na DRE |
+| packaging | jsonb | `[{productVariantId, unitCost}]`: embalagens (outros produtos de estoque, não kit), 1 por decant |
+| reversed_id | uuid? FK → fractionings | na linha `reversal`, a operação desfeita; CHECK obriga o vínculo quando `type = reversal` |
+| created_at / created_by | — | sem `updated_at` |
+
+**Endpoints:** `GET /inventory/fractioning/products/:productId` (`view_inventory`; frascos
+com operações e quantidade ainda reversível), `POST /inventory/fractioning/bottles`,
+`POST .../bottles/:bottleId/fraction` e `POST .../operations/:operationId/reverse`
+(`adjust_stock`, com `Idempotency-Key`). A reversão só devolve decants ainda em estoque
+(`DECANT_ALREADY_SOLD`), até o que a operação gerou. **Auditoria:** `open_bottle.opened`,
+`fractioning.created`, `fractioning.reversed`.
 
 ### `stock_adjustments`
 Complementa uma `stock_movement(type=adjustment)` com motivo (RN 10.7.9) e aprovação (RN

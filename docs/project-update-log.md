@@ -116,6 +116,18 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
     proprietário. Migration `20261208120000_olfactory_profiles` (aditiva). No web: painel
     "Ficha olfativa" na página do produto, tela de edição da ficha e tela das listas da
     curadoria.
+  - **PR-E:** fracionamento de decants (ADR-0006, decisão D5). Abrir um frasco tira 1
+    unidade do estoque (origem `fractioning`) e cria um frasco aberto (`open_bottles`) com
+    o custo médio da hora e o volume em ml. Cada fracionamento (`fractionings`) gera
+    decants do mesmo produto com custo proporcional ao volume, mais embalagens cadastradas
+    (outros produtos de estoque, 1 por decant), e registra a perda em ml com motivo e
+    custo (`loss_cost`). "Voltar ao frasco" desfaz até a quantidade gerada, só com os
+    decants ainda em estoque, e devolve as embalagens. Baixa do volume atômica; frasco
+    esgota em 0 ml. Migration `20261208150000_fractioning` (aditiva). No web: painel
+    "Fracionamento" na página do produto e rótulo "Fracionamento" nas movimentações.
+    Decisões: a perda fica registrada na operação e ainda não entra na DRE (depende do
+    contador); o volume restante do frasco aberto fica fora do saldo de estoque; não há
+    operação para devolver um frasco aberto ao estoque.
 - **Motivo:** pré-requisitos da Fase 2 (ADR-0009, pontos pendentes) e plano aprovado.
 - **Validação:** PR-A só de documentação. PR-B: integração da API (inclui 6 cenários novos de
   variação, custo e canal, com isolamento entre empresas), `pnpm test:tenant`, testes, tsc e
@@ -125,9 +137,15 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
   conferidas no navegador local. PR-D: 6 cenários novos de integração (listas,
   ficha completa e aprovação, ficha incompleta, referência sem tipo e termo inválido,
   permissão de aprovar, isolamento entre empresas), 185 testes de integração, testes do
-  web, tsc e lint; telas conferidas no navegador local.
+  web, tsc e lint; telas conferidas no navegador local. PR-E: 5 cenários novos de
+  integração (exemplo do ADR-0006 com 100 ml, 10 decants e 5 ml de perda; reversão
+  recusada para decant vendido; volume, origem e destino inválidos e frasco esgotado;
+  embalagem no custo e no estoque; permissões e isolamento entre empresas), 190 testes de
+  integração, 53 unitários, 125 do web, tsc e lint; abrir, fracionar e voltar ao frasco
+  conferidos no navegador local.
 - **Pendências / retomada:**
-  - PRs E (fracionamento) e F (rotas do canal e carga dos 39 produtos);
+  - PR-F (rotas do canal e carga dos 39 produtos);
+  - lançar o custo da perda do fracionamento na DRE, quando o contador definir a conta;
   - a liberação da publicação de referências (ADR-0019, item 6) entra no PR-F, junto
     das rotas do canal que a usam;
   - antes da primeira migration em homologação, conferir os donos das tabelas no Neon.

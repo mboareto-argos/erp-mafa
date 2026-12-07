@@ -25,7 +25,13 @@ export type InventoryMovement = {
   productVariantId: string;
   type: 'in' | 'out' | 'adjustment' | 'return' | 'reservation' | 'release';
   quantity: string;
-  originType: 'purchase' | 'adjustment' | 'return' | 'sale' | 'kit_assembly';
+  originType:
+    | 'purchase'
+    | 'adjustment'
+    | 'return'
+    | 'sale'
+    | 'kit_assembly'
+    | 'fractioning';
   createdAt: string;
   adjustment: {
     reason: string;
@@ -75,6 +81,7 @@ const originLabel: Record<InventoryMovement['originType'], string> = {
   return: 'Devolução',
   sale: 'Venda',
   kit_assembly: 'Montagem de kit',
+  fractioning: 'Fracionamento',
 };
 
 function InventoryDetails({
