@@ -56,10 +56,20 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
     dias e Momentos para a Fase 3) e ADR-0019 (conteúdo editorial, gênero, tipos de
     variação, listas da curadoria, carga inicial e referências a marcas). Nenhum código
     mudou.
+  - **PR-B:** variações gerenciáveis (tipo `frasco|decant|splash|spray|locao`, volume em ml,
+    situação ativa/inativa), custo médio e preço por variação, e preço próprio do site
+    (`product_prices.channel`; nulo = loja). Migration
+    `20261207120000_variants_and_price_channel` liga os preços antigos à única variação do
+    produto. API `catalog/products/:id/variants`, reprecificação por variação e canal, e
+    venda, compra, kit, estoque e relatórios usando o custo da variação. No web: painel
+    "Variações" na página do produto e uma linha por variação em venda, compra, kit,
+    consulta e estoque.
 - **Motivo:** pré-requisitos da Fase 2 (ADR-0009, pontos pendentes) e plano aprovado.
-- **Validação:** PR-A só de documentação.
+- **Validação:** PR-A só de documentação. PR-B: integração da API (inclui 6 cenários novos de
+  variação, custo e canal, com isolamento entre empresas), `pnpm test:tenant`, testes, tsc e
+  lint do web; telas conferidas no navegador local.
 - **Pendências / retomada:**
-  - PR-B (variações, custo e preço por variação);
+  - PRs C (imagens, slug e publicação) e D (ficha olfativa), depois E e F;
   - antes da primeira migration em homologação, conferir os donos das tabelas no Neon.
 
 ### Bloco 28 — Fase 1 da integração: fundação do e-commerce e integridade do ERP
