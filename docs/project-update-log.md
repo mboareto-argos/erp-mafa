@@ -44,6 +44,40 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
 
 ## Estado inicial — 2026-08-05
 
+### Bloco 30 — Pipeline de release automatizado (ADR-0020)
+
+- **Período:** 2026-12-07
+- **Status:** implementado; falta a configuração única do proprietário (runbook)
+- **Objetivo:** o proprietário só revisa e aprova. Migrations, backup, seed e publicação ficam
+  com o GitHub Actions, na ordem migration primeiro, código depois.
+- **Modificado:**
+  - `.github/workflows/release.yml`:
+    - homologação automática depois do CI verde na `main`;
+    - produção com aprovação no environment `producao`.
+  - `.github/workflows/migrations.yml`: recusa migration não aditiva sem o rótulo
+    `migration-destrutiva`.
+  - `scripts/release/`:
+    - `check-database.sql` (ambiente do banco e donos das tabelas);
+    - `neon-backup.sh` (backup e poda);
+    - `wait-vercel.sh`;
+    - `check-diagnostico.sh`;
+    - `check-migrations.sh`.
+  - Branch `producao` criada. Ela passa a ser a branch de produção dos projetos no Vercel.
+  - ADR-0020 e runbook ("Release automatizado"), com o caminho manual mantido para
+    emergências.
+- **Motivo:** a ordem manual (migration antes do merge) era frágil. O PR-B da Fase 2 ficou
+  parado porque o merge publicaria código antes da migration.
+- **Validação:** scripts testados localmente:
+  - conferência do banco: produção, homologação, ambiente inválido e papel sem posse;
+  - backup contra uma API do Neon simulada, com nova tentativa e poda;
+  - espera dos deploys e diagnóstico contra o GitHub e o site reais;
+  - checagem de migrations: histórico inteiro sem falso positivo, e um caso destrutivo
+    sintético recusado.
+- **Pendências / retomada:**
+  - configuração única do proprietário (runbook, "Configuração única");
+  - primeira execução do Release depois do merge;
+  - depois, o #29 (PR-B da Fase 2) passa pelo fluxo.
+
 ### Bloco 29 — Fase 2 da integração: catálogo e inteligência olfativa
 
 - **Período:** 2026-12-07 a (em andamento)
