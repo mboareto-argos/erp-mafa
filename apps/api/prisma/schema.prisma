@@ -79,6 +79,8 @@ model Company {
   olfactoryProfiles          OlfactoryProfile[]
   olfactoryProfileItems      OlfactoryProfileItem[]
   olfactoryReferences        OlfactoryReference[]
+  openBottles                OpenBottle[]
+  fractionings               Fractioning[]
   campaigns                  Campaign[]
   campaignDeliveries         CampaignDelivery[]
   saleReceiptLinks           SaleReceiptLink[]
@@ -594,6 +596,8 @@ model ProductVariant {
   inventoryCountItems  InventoryCountItem[]
   kitComponentOf       ProductKitComponent[]   @relation("KitComponentOf")
   channelListings      VariantChannelListing[]
+  openBottles          OpenBottle[]
+  fractionings         Fractioning[]           @relation("FractioningDecant")
 
   @@unique([companyId, skuVariant])
   @@unique([companyId, barcode])
@@ -845,6 +849,8 @@ enum StockMovementOriginType {
   return
   sale
   kit_assembly
+  // Fase 2, PR-E (ADR-0006): abrir frasco, fracionar em decants e reverter.
+  fractioning
 }
 
 // Registro imutavel (RN 10.7.1/10.7.2/10.7.3 do Documento de Negocio) — toda
@@ -1985,4 +1991,77 @@ model OlfactoryReference {
 
   @@index([companyId, profileId])
   @@map("olfactory_references")
+}
+
+// ---------------------------------------------------------------------------
+// Fase 2, PR-E: fracionamento de decants (ADR-0006; decisão D5).
+
+enum OpenBottleStatus {
+  open
+  exhausted
+}
+
+enum FractioningType {
+  fraction
+  reversal
+}
+
+// Frasco aberto: saiu do estoque (1 unidade da variação frasco) e passa a
+// ter só volume. Nunca volta a ser vendido inteiro (D5). O volume restante
+// é a soma das operações; remaining_ml o materializa, como stock_balances.
+model OpenBottle {
+  id               String           @id @default(uuid()) @db.Uuid
+  companyId        String           @map("company_id") @db.Uuid
+  productVariantId String           @map("product_variant_id") @db.Uuid
+  originalMl       Decimal          @map("original_ml") @db.Decimal(10, 2)
+  remainingMl      Decimal          @map("remaining_ml") @db.Decimal(10, 2)
+  // Custo do frasco ao abrir (custo médio da variação naquele momento).
+  unitCost         Decimal          @map("unit_cost") @db.Decimal(14, 4)
+  status           OpenBottleStatus @default(open)
+  openedAt         DateTime         @default(now()) @map("opened_at")
+  createdBy        String?          @map("created_by") @db.Uuid
+  updatedAt        DateTime         @updatedAt @map("updated_at")
+
+  company        Company        @relation(fields: [companyId], references: [id])
+  productVariant ProductVariant @relation(fields: [productVariantId], references: [id])
+  fractionings   Fractioning[]
+
+  @@index([companyId, productVariantId, status])
+  @@map("open_bottles")
+}
+
+// Operação imutável: fracionar (gera decants, consome volume, registra a
+// perda) ou reverter parte de um fracionamento (devolve decants ainda em
+// estoque ao volume do frasco; a perda não volta).
+model Fractioning {
+  id              String          @id @default(uuid()) @db.Uuid
+  companyId       String          @map("company_id") @db.Uuid
+  openBottleId    String          @map("open_bottle_id") @db.Uuid
+  type            FractioningType
+  decantVariantId String?         @map("decant_variant_id") @db.Uuid
+  // Decants gerados (ou devolvidos, na reversão).
+  quantity        Int             @default(0)
+  decantMl        Decimal?        @map("decant_ml") @db.Decimal(10, 2)
+  // Volume que saiu do frasco (positivo) ou voltou a ele (negativo).
+  volumeMl        Decimal         @map("volume_ml") @db.Decimal(10, 2)
+  lossMl          Decimal         @default(0) @map("loss_ml") @db.Decimal(10, 2)
+  lossReason      String?         @map("loss_reason")
+  // Custo de cada decant: volume proporcional do frasco + embalagens.
+  unitCost        Decimal?        @map("unit_cost") @db.Decimal(14, 4)
+  // Perda como custo da operação (D5), proporcional ao volume perdido.
+  lossCost        Decimal         @default(0) @map("loss_cost") @db.Decimal(14, 4)
+  // Embalagens consumidas por decant: [{productVariantId, unitCost}].
+  packaging       Json            @default("[]")
+  reversedId      String?         @map("reversed_id") @db.Uuid
+  createdAt       DateTime        @default(now()) @map("created_at")
+  createdBy       String?         @map("created_by") @db.Uuid
+
+  company       Company         @relation(fields: [companyId], references: [id])
+  openBottle    OpenBottle      @relation(fields: [openBottleId], references: [id])
+  decantVariant ProductVariant? @relation("FractioningDecant", fields: [decantVariantId], references: [id])
+  reversed      Fractioning?    @relation("FractioningReversal", fields: [reversedId], references: [id])
+  reversals     Fractioning[]   @relation("FractioningReversal")
+
+  @@index([companyId, openBottleId])
+  @@map("fractionings")
 }
