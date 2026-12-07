@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { runDiagnostics } from './diagnostics';
+import { describeFailure, runDiagnostics } from './diagnostics';
 import { erpApiConfigFromEnv } from './erp-api';
 
 const credential = `mfs_ABCDEFabcdef_${'s'.repeat(43)}`;
@@ -79,6 +79,42 @@ describe('runDiagnostics', () => {
     });
     expect(result).toMatchObject({ erp: 'nao_configurado', banco: 'erro' });
     expect(JSON.stringify(result)).not.toContain('password');
+  });
+
+  it('registra o motivo da falha só no log, sem URL nem credencial', async () => {
+    const logFailure = vi.fn();
+    const result = await runDiagnostics({
+      erpConfig: null,
+      checkDatabase: async () => {
+        const error = new Error(
+          "Can't reach database server at postgresql://u:segredo@db.example/x?sslmode=require",
+        );
+        throw Object.assign(error, {
+          name: 'PrismaClientInitializationError',
+          code: 'P1001',
+        });
+      },
+      logFailure,
+    });
+    expect(result.banco).toBe('erro');
+    expect(logFailure).toHaveBeenCalledWith(
+      'banco',
+      "PrismaClientInitializationError [P1001]: Can't reach database server at [url]",
+    );
+  });
+});
+
+describe('describeFailure', () => {
+  it('oculta URL, credencial e senha', () => {
+    const text = describeFailure(
+      new Error(
+        `falhou com mfs_ABCDEFabcdef_xyz e password=abc em https://h/x`,
+      ),
+    );
+    expect(text).not.toMatch(/mfs_|abc |https:/);
+    expect(text).toContain('[credencial]');
+    expect(text).toContain('password=[oculto]');
+    expect(text).toContain('[url]');
   });
 });
 

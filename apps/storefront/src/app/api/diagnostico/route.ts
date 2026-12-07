@@ -15,6 +15,10 @@ export async function GET() {
           await prisma.$queryRaw`SELECT 1`;
         }
       : null,
+    logFailure: (check, reason) =>
+      console.error(
+        JSON.stringify({ evento: 'diagnostico_falhou', check, motivo: reason }),
+      ),
   });
   const healthy = result.erp === 'ok' && result.banco === 'ok';
   return NextResponse.json(result, {
