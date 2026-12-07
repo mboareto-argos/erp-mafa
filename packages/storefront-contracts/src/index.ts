@@ -42,3 +42,178 @@ export const storefrontErrorSchema = z.object({
   }),
 });
 export type StorefrontError = z.infer<typeof storefrontErrorSchema>;
+
+// ---------------------------------------------------------------------------
+// Catálogo do canal (Fase 2, PR-F; ADR-0008, decisão 5; ADR-0009; ADR-0019).
+// Todos os objetos são `strict`: a API valida a própria resposta com estes
+// esquemas, então um campo fora da lista (custo, margem, fornecedor, saldo)
+// derruba a resposta em vez de vazar. Sem saldo de estoque nesta fase (D10);
+// a disponibilidade por estado chega na Fase 3 (K2).
+
+export const STOREFRONT_VARIANT_TYPES = [
+  'frasco',
+  'decant',
+  'splash',
+  'spray',
+  'locao',
+] as const;
+
+export const STOREFRONT_GENDERS = [
+  'masculino',
+  'feminino',
+  'compartilhavel',
+] as const;
+
+export const STOREFRONT_IMAGE_ROLES = [
+  'frasco',
+  'ambiente_claro',
+  'ambiente_escuro',
+] as const;
+
+export const STOREFRONT_REFERENCE_TYPES = [
+  'inspiracao_documentada',
+  'similaridade_validada',
+  'caracteristicas_compartilhadas',
+] as const;
+
+// Valores em dinheiro e volume saem como texto decimal ("259.9"), sem float.
+const decimalText = z.string().regex(/^-?\d+(\.\d+)?$/);
+
+const term = z.object({ code: z.string(), name: z.string() }).strict();
+
+export const storefrontImageSchema = z
+  .object({
+    url: z.string(),
+    role: z.enum(STOREFRONT_IMAGE_ROLES),
+    alt: z.string().nullable(),
+  })
+  .strict();
+
+// Preço do site: o próprio da variação, se houver; senão o da loja (ADR-0018).
+export const storefrontVariantSchema = z
+  .object({
+    id: z.string().uuid(),
+    sku: z.string(),
+    type: z.enum(STOREFRONT_VARIANT_TYPES).nullable(),
+    volumeMl: decimalText.nullable(),
+    price: decimalText,
+  })
+  .strict();
+
+export const storefrontProductSummarySchema = z
+  .object({
+    slug: z.string(),
+    name: z.string(),
+    arabicName: z.string().nullable(),
+    brand: z.string().nullable(),
+    line: z.string().nullable(),
+    gender: z.enum(STOREFRONT_GENDERS).nullable(),
+    shortDescription: z.string(),
+    featured: z.boolean(),
+    image: storefrontImageSchema.nullable(),
+    // Só com a ficha olfativa aprovada; senão null.
+    family: term.nullable(),
+    variants: z.array(storefrontVariantSchema),
+  })
+  .strict();
+export type StorefrontProductSummary = z.infer<
+  typeof storefrontProductSummarySchema
+>;
+
+export const storefrontCatalogResponseSchema = z
+  .object({ items: z.array(storefrontProductSummarySchema) })
+  .strict();
+export type StorefrontCatalogResponse = z.infer<
+  typeof storefrontCatalogResponseSchema
+>;
+
+const noteSchema = z
+  .object({
+    code: z.string(),
+    name: z.string(),
+    description: z.string().nullable(),
+    color: z.string().nullable(),
+  })
+  .strict();
+
+// Ficha olfativa: só sai aprovada. As referências a marcas de terceiros só
+// saem com a liberação da empresa ligada (ADR-0019, item 6); senão, [].
+export const storefrontOlfactoryProfileSchema = z
+  .object({
+    family: term
+      .extend({ description: z.string().nullable() })
+      .strict()
+      .nullable(),
+    fixation: z.number().int().min(1).max(5).nullable(),
+    projection: z.number().int().min(1).max(5).nullable(),
+    notesUndisclosed: z.boolean(),
+    notes: z
+      .object({
+        saida: z.array(noteSchema),
+        coracao: z.array(noteSchema),
+        fundo: z.array(noteSchema),
+      })
+      .strict(),
+    accords: z.array(term.extend({ weight: z.number().int() }).strict()),
+    axes: z.array(
+      term
+        .extend({ description: z.string().nullable(), value: z.number().int() })
+        .strict(),
+    ),
+    contexts: z.array(
+      term
+        .extend({ group: z.string().nullable(), score: z.number().int() })
+        .strict(),
+    ),
+    sensations: z.array(
+      term.extend({ description: z.string().nullable() }).strict(),
+    ),
+    editorial: z
+      .object({
+        tagline: z.string().nullable(),
+        story: z.string().nullable(),
+        persona: z.string().nullable(),
+        journey: z
+          .object({
+            top: z.string().nullable(),
+            heart: z.string().nullable(),
+            base: z.string().nullable(),
+          })
+          .strict(),
+        ifItWere: z
+          .object({
+            fabric: z.string().nullable(),
+            hour: z.string().nullable(),
+            place: z.string().nullable(),
+            sound: z.string().nullable(),
+          })
+          .strict(),
+        auraColors: z.array(z.string()),
+      })
+      .strict(),
+    references: z.array(
+      z
+        .object({
+          type: z.enum(STOREFRONT_REFERENCE_TYPES),
+          name: z.string(),
+          brand: z.string().nullable(),
+          comment: z.string().nullable(),
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+export type StorefrontOlfactoryProfile = z.infer<
+  typeof storefrontOlfactoryProfileSchema
+>;
+
+export const storefrontProductDetailSchema = storefrontProductSummarySchema
+  .extend({
+    longDescription: z.string().nullable(),
+    images: z.array(storefrontImageSchema),
+    olfactory: storefrontOlfactoryProfileSchema.nullable(),
+  })
+  .strict();
+export type StorefrontProductDetail = z.infer<
+  typeof storefrontProductDetailSchema
+>;

@@ -128,6 +128,17 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
     Decisões: a perda fica registrada na operação e ainda não entra na DRE (depende do
     contador); o volume restante do frasco aberto fica fora do saldo de estoque; não há
     operação para devolver um frasco aberto ao estoque.
+  - **PR-F:** rotas de catálogo do canal e carga dos 39 produtos do protótipo.
+    `GET /storefront/catalog/products` e `/:slug` (escopo `catalog:read`): só produto
+    publicado, preço do site com herança da loja, ficha olfativa só aprovada e referências
+    a marcas de terceiros só com a nova liberação `companies.publish_olfactory_references`
+    (migration `20261209120000_channel_reference_release`, desligada; muda em
+    Configurações → Integrações, só o proprietário, com auditoria). Contratos `strict` em
+    `@erp-mafa/storefront-contracts`; sem saldo de estoque (D10). Carga:
+    `PrototypeCatalogLoader` (mesmos serviços da API), retrato
+    `prisma/data/prototype-catalog.json`, script `scripts/catalog/load-prototype-catalog.ts`
+    (recusa banco sem a marca de homologação) e workflow manual "Carga do catálogo
+    (homologação)", com backup no Neon. Runbook, seção 3.3.
 - **Motivo:** pré-requisitos da Fase 2 (ADR-0009, pontos pendentes) e plano aprovado.
 - **Validação:** PR-A só de documentação. PR-B: integração da API (inclui 6 cenários novos de
   variação, custo e canal, com isolamento entre empresas), `pnpm test:tenant`, testes, tsc e
@@ -142,13 +153,20 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
   recusada para decant vendido; volume, origem e destino inválidos e frasco esgotado;
   embalagem no custo e no estoque; permissões e isolamento entre empresas), 190 testes de
   integração, 53 unitários, 125 do web, tsc e lint; abrir, fracionar e voltar ao frasco
-  conferidos no navegador local.
+  conferidos no navegador local. PR-F: 5 cenários novos de integração (catálogo do canal:
+  só o publicado, preço do site, variação tirada do site, teste de vazamento em todas as
+  respostas do canal; ficha só aprovada e referências só com a liberação; isolamento,
+  escopo e tipo de token; carga: retrato com 39 produtos, enriquecimento sem mexer em
+  preço, custo e estoque, criação inativa e segunda execução sem duplicar), 195 testes de
+  integração, 53 unitários, 125 do web, tsc e lint; script testado no banco local com o
+  papel de dono (FORCE RLS devolvido nas 53 tabelas) e com o papel da aplicação; liberação
+  conferida no navegador local.
 - **Pendências / retomada:**
-  - PR-F (rotas do canal e carga dos 39 produtos);
+  - rodar a carga em homologação (workflow manual, runbook 3.3) depois do release do PR-F;
+  - fotos dos 39 produtos e revisão das fichas pela curadoria antes de publicar;
   - lançar o custo da perda do fracionamento na DRE, quando o contador definir a conta;
-  - a liberação da publicação de referências (ADR-0019, item 6) entra no PR-F, junto
-    das rotas do canal que a usam;
-  - antes da primeira migration em homologação, conferir os donos das tabelas no Neon.
+  - ligar a liberação das referências (Configurações → Integrações) só depois da
+    validação jurídica (ADR-0019, pontos pendentes).
 
 ### Bloco 28 — Fase 1 da integração: fundação do e-commerce e integridade do ERP
 

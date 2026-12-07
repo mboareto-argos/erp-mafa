@@ -347,6 +347,33 @@ variáveis de ambiente de **Preview** podem ser limitadas a esse branch.
 
 O limite por credencial é `RATE_LIMIT_CHANNEL_PER_CREDENTIAL` (padrão 600 por minuto).
 
+## 3.3 Carga do catálogo do protótipo (ADR-0019, item 5)
+
+Carrega os 39 produtos do protótipo do site (`apps/api/prisma/data/prototype-catalog.json`,
+gerado de `apps/storefront/prototype` por `scripts/catalog/export-prototype-catalog.mjs`)
+numa empresa da homologação. **Nunca em produção**: o script recusa banco sem a marca de
+homologação.
+
+1. Espere o Release terminar a homologação (as migrations precisam estar aplicadas).
+2. No GitHub, em **Actions → Carga do catálogo (homologação) → Run workflow**, rode na `main`
+   com o campo da empresa vazio. O job lista as empresas do banco e para.
+3. Rode de novo com o id da empresa. O job confere o banco, faz um backup no Neon
+   (`backup-carga-catalogo-*`) e carrega.
+4. O que a carga faz:
+   - produto com o mesmo SKU é enriquecido: só preenche o que está vazio (slug, descrição
+     curta, gênero, nome em árabe, marca, linha, tipo e volume da variação principal), cria os
+     decants que faltam e a ficha, se ainda não houver. Preço, custo e estoque do que já
+     existe não mudam;
+   - os demais são criados **inativos**, sem estoque e com custo zero, com o preço de venda
+     do protótipo;
+   - toda ficha carregada fica **em revisão**; nada é publicado no site. Sem fotos: o
+     protótipo não traz as imagens para o repositório.
+5. Rodar de novo não duplica nada. Para desfazer, use o backup do passo 3.
+
+Com a URL do dono do banco, o script desliga e religa o `FORCE ROW LEVEL SECURITY` dentro da
+transação de cada produto, como as migrations com backfill: se algo falhar, o rollback
+devolve o `FORCE`.
+
 ## 4. Migrations em homologação
 
 O workflow **Release** aplica toda migration nova **primeiro** na homologação, e o seed de

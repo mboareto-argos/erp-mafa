@@ -1,0 +1,347 @@
+import { HttpStatus, Injectable } from '@nestjs/common';
+import { Prisma, ProductImageRole } from '@prisma/client';
+import {
+  storefrontCatalogResponseSchema,
+  storefrontProductDetailSchema,
+  type StorefrontCatalogResponse,
+  type StorefrontOlfactoryProfile,
+  type StorefrontProductDetail,
+  type StorefrontProductSummary,
+} from '@erp-mafa/storefront-contracts';
+import { AppError } from '../../common/errors/app-error';
+import { PrismaService } from '../../prisma/prisma.service';
+import { SITE_CHANNEL } from '../catalog/products/site-publication';
+
+// Fase 2, PR-F (ADR-0008, decisão 5; ADR-0009; ADR-0019): catálogo lido pelo
+// site. Toda consulta escolhe os campos um a um (`select`), nunca o registro
+// inteiro, e a resposta passa pelo esquema `strict` do contrato. Custo,
+// margem, fornecedor e saldo de estoque nunca são lidos aqui.
+
+const VISIBLE_VARIANTS = {
+  where: { deletedAt: null, status: 'active' },
+  orderBy: [{ volumeMl: 'desc' }, { skuVariant: 'asc' }],
+  select: {
+    id: true,
+    skuVariant: true,
+    type: true,
+    volumeMl: true,
+    channelListings: {
+      where: { channel: SITE_CHANNEL },
+      select: { published: true },
+    },
+  },
+} satisfies Prisma.Product$variantsArgs;
+
+const IMAGES = {
+  where: { deletedAt: null },
+  orderBy: { position: 'asc' },
+  select: { url: true, role: true, altText: true },
+} satisfies Prisma.Product$imagesArgs;
+
+const SUMMARY_SELECT = {
+  id: true,
+  slug: true,
+  name: true,
+  arabicName: true,
+  gender: true,
+  shortDescription: true,
+  brand: { select: { name: true } },
+  fragranceLine: { select: { name: true } },
+  channelListings: {
+    where: { channel: SITE_CHANNEL },
+    select: { featured: true, position: true },
+  },
+  images: IMAGES,
+  variants: VISIBLE_VARIANTS,
+  olfactoryProfile: {
+    select: {
+      status: true,
+      family: { select: { code: true, name: true } },
+    },
+  },
+} satisfies Prisma.ProductSelect;
+
+type SummaryRow = Prisma.ProductGetPayload<{ select: typeof SUMMARY_SELECT }>;
+
+const TERM_SELECT = {
+  code: true,
+  name: true,
+  description: true,
+  groupCode: true,
+  color: true,
+} satisfies Prisma.OlfactoryTermSelect;
+
+const PROFILE_SELECT = {
+  status: true,
+  fixation: true,
+  projection: true,
+  notesUndisclosed: true,
+  tagline: true,
+  story: true,
+  persona: true,
+  journeyTop: true,
+  journeyHeart: true,
+  journeyBase: true,
+  ifFabric: true,
+  ifHour: true,
+  ifPlace: true,
+  ifSound: true,
+  auraColors: true,
+  family: { select: TERM_SELECT },
+  items: {
+    orderBy: { position: 'asc' },
+    select: {
+      kind: true,
+      layer: true,
+      value: true,
+      term: { select: TERM_SELECT },
+    },
+  },
+  references: {
+    orderBy: { position: 'asc' },
+    select: { type: true, name: true, brand: true, comment: true },
+  },
+} satisfies Prisma.OlfactoryProfileSelect;
+
+type ProfileRow = Prisma.OlfactoryProfileGetPayload<{
+  select: typeof PROFILE_SELECT;
+}>;
+
+@Injectable()
+export class StorefrontCatalogService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async list(companyId: string): Promise<StorefrontCatalogResponse> {
+    const rows = await this.prisma.product.findMany({
+      where: this.visibleWhere(companyId),
+      select: SUMMARY_SELECT,
+      take: 1000,
+    });
+    const prices = await this.sitePrices(companyId, rows);
+    const items = rows
+      .map((row) => this.summary(row, prices))
+      .filter((entry) => entry !== null)
+      .sort(
+        (a, b) =>
+          Number(b.item.featured) - Number(a.item.featured) ||
+          a.position - b.position ||
+          a.item.name.localeCompare(b.item.name, 'pt-BR'),
+      )
+      .map(({ item }) => item);
+    return storefrontCatalogResponseSchema.parse({ items });
+  }
+
+  async detail(
+    companyId: string,
+    slug: string,
+  ): Promise<StorefrontProductDetail> {
+    const row = await this.prisma.product.findFirst({
+      where: { ...this.visibleWhere(companyId), slug },
+      select: { ...SUMMARY_SELECT, longDescription: true },
+    });
+    const prices = row ? await this.sitePrices(companyId, [row]) : new Map();
+    const summary = row ? this.summary(row, prices) : null;
+    if (!row || !summary)
+      throw new AppError(
+        'PRODUCT_NOT_FOUND',
+        'Produto não encontrado.',
+        HttpStatus.NOT_FOUND,
+      );
+
+    const [profile, company] = await Promise.all([
+      this.prisma.olfactoryProfile.findFirst({
+        where: { companyId, productId: row.id, status: 'aprovada' },
+        select: PROFILE_SELECT,
+      }),
+      this.prisma.company.findUniqueOrThrow({
+        where: { id: companyId },
+        select: { publishOlfactoryReferences: true },
+      }),
+    ]);
+
+    return storefrontProductDetailSchema.parse({
+      ...summary.item,
+      longDescription: row.longDescription,
+      images: row.images.map(image),
+      olfactory: profile
+        ? olfactory(profile, company.publishOlfactoryReferences)
+        : null,
+    });
+  }
+
+  // Publicado no site, ativo e com endereço. A variação ainda precisa de
+  // preço maior que zero (conferido em `summary`).
+  private visibleWhere(companyId: string): Prisma.ProductWhereInput {
+    return {
+      companyId,
+      deletedAt: null,
+      status: 'active',
+      slug: { not: null },
+      shortDescription: { not: null },
+      channelListings: { some: { channel: SITE_CHANNEL, published: true } },
+    };
+  }
+
+  // Preço de venda no site por variação: o próprio do site, se houver; senão
+  // o da loja (ADR-0018). Só `salePrice` é lido.
+  private async sitePrices(companyId: string, rows: SummaryRow[]) {
+    const ids = rows.flatMap((row) =>
+      row.variants.map((variant) => variant.id),
+    );
+    const prices = await this.prisma.productPrice.findMany({
+      where: { companyId, productVariantId: { in: ids }, deletedAt: null },
+      orderBy: { effectiveFrom: 'desc' },
+      select: { productVariantId: true, channel: true, salePrice: true },
+    });
+    const site = new Map<string, Prisma.Decimal>();
+    const store = new Map<string, Prisma.Decimal>();
+    for (const price of prices) {
+      if (!price.productVariantId) continue;
+      const target = price.channel === SITE_CHANNEL ? site : store;
+      if (!target.has(price.productVariantId))
+        target.set(price.productVariantId, price.salePrice);
+    }
+    const result = new Map<string, Prisma.Decimal>();
+    for (const id of ids) {
+      const price = site.get(id) ?? store.get(id);
+      if (price) result.set(id, price);
+    }
+    return result;
+  }
+
+  private summary(
+    row: SummaryRow,
+    prices: Map<string, Prisma.Decimal>,
+  ): { item: StorefrontProductSummary; position: number } | null {
+    const variants = row.variants
+      .filter((variant) => variant.channelListings[0]?.published !== false)
+      .flatMap((variant) => {
+        const price = prices.get(variant.id);
+        if (!price || !price.greaterThan(0)) return [];
+        return [
+          {
+            id: variant.id,
+            sku: variant.skuVariant,
+            type: variant.type,
+            volumeMl: variant.volumeMl?.toString() ?? null,
+            price: price.toString(),
+          },
+        ];
+      });
+    if (!row.slug || !row.shortDescription || variants.length === 0)
+      return null;
+    const listing = row.channelListings[0];
+    const profile = row.olfactoryProfile;
+    return {
+      position: listing?.position ?? Number.MAX_SAFE_INTEGER,
+      item: {
+        slug: row.slug,
+        name: row.name,
+        arabicName: row.arabicName,
+        brand: row.brand?.name ?? null,
+        line: row.fragranceLine?.name ?? null,
+        gender: row.gender,
+        shortDescription: row.shortDescription,
+        featured: listing?.featured ?? false,
+        image: row.images[0] ? image(row.images[0]) : null,
+        family:
+          profile?.status === 'aprovada' && profile.family
+            ? { code: profile.family.code, name: profile.family.name }
+            : null,
+        variants,
+      },
+    };
+  }
+}
+
+function image(row: {
+  url: string;
+  role: ProductImageRole;
+  altText: string | null;
+}) {
+  return { url: row.url, role: row.role, alt: row.altText };
+}
+
+function olfactory(
+  profile: ProfileRow,
+  publishReferences: boolean,
+): StorefrontOlfactoryProfile {
+  const items = (kind: string) =>
+    profile.items.filter((item) => item.kind === kind);
+  const note = (layer: string) =>
+    items('note')
+      .filter((item) => item.layer === layer)
+      .map(({ term }) => ({
+        code: term.code,
+        name: term.name,
+        description: term.description,
+        color: term.color,
+      }));
+  return {
+    family: profile.family
+      ? {
+          code: profile.family.code,
+          name: profile.family.name,
+          description: profile.family.description,
+        }
+      : null,
+    fixation: profile.fixation,
+    projection: profile.projection,
+    notesUndisclosed: profile.notesUndisclosed,
+    notes: profile.notesUndisclosed
+      ? { saida: [], coracao: [], fundo: [] }
+      : {
+          saida: note('saida'),
+          coracao: note('coracao'),
+          fundo: note('fundo'),
+        },
+    accords: items('accord').map(({ term, value }) => ({
+      code: term.code,
+      name: term.name,
+      weight: value ?? 0,
+    })),
+    axes: items('axis').map(({ term, value }) => ({
+      code: term.code,
+      name: term.name,
+      description: term.description,
+      value: value ?? 0,
+    })),
+    contexts: items('context').map(({ term, value }) => ({
+      code: term.code,
+      name: term.name,
+      group: term.groupCode,
+      score: value ?? 0,
+    })),
+    sensations: items('sensation').map(({ term }) => ({
+      code: term.code,
+      name: term.name,
+      description: term.description,
+    })),
+    editorial: {
+      tagline: profile.tagline,
+      story: profile.story,
+      persona: profile.persona,
+      journey: {
+        top: profile.journeyTop,
+        heart: profile.journeyHeart,
+        base: profile.journeyBase,
+      },
+      ifItWere: {
+        fabric: profile.ifFabric,
+        hour: profile.ifHour,
+        place: profile.ifPlace,
+        sound: profile.ifSound,
+      },
+      auraColors: profile.auraColors,
+    },
+    // ADR-0019, item 6: sem a liberação, nenhuma referência sai.
+    references: publishReferences
+      ? profile.references.map((reference) => ({
+          type: reference.type,
+          name: reference.name,
+          brand: reference.brand,
+          comment: reference.comment,
+        }))
+      : [],
+  };
+}
