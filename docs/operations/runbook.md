@@ -4,7 +4,7 @@
 > e seção 3.2 de docs/architecture/overview.md).
 
 ## Pendências para preencher antes do primeiro deploy em produção
-- [ ] Como rodar migrations em produção
+- [x] Como rodar migrations em produção (Release automatizado, ADR-0020)
 - [ ] Como restaurar um backup
 - [ ] Como escalar filas (BullMQ) em caso de acúmulo
 - [ ] Contatos e escalonamento em caso de incidente
@@ -34,11 +34,92 @@ pnpm --filter @erp-mafa/api test:integration
 O cenário `rls-database-enforcement.integration-spec.ts` comprova a política no
 PostgreSQL sem depender apenas do filtro da aplicação.
 
-## Aplicar migrations em produção (Neon)
+## Release automatizado (ADR-0020)
 
-O deploy do Vercel **não** é a fonte de verdade das migrations: confira em Vercel → projeto
-da API → Settings → Build & Deployment → *Build Command* se há `prisma migrate deploy`. Se não
-houver, as migrations são aplicadas manualmente, seguindo esta ordem.
+Migrations, seed e publicação são feitos pelo workflow **Release** do GitHub Actions. O
+proprietário só revisa o PR, testa a homologação e aprova a produção.
+
+### No dia a dia
+
+1. O PR é revisado e aprovado, e o merge vai para a `main`.
+2. Depois do CI verde, o **Release** roda sozinho o job *Homologação*:
+   - confere o banco;
+   - faz backup;
+   - aplica as migrations e o seed;
+   - atualiza a branch `homologacao`;
+   - espera o Vercel publicar e confere o diagnóstico do site.
+3. Teste a homologação. Para liberar a produção, abra **GitHub → Actions → Release → a
+   execução → Review deployments**, marque `producao` e clique em **Approve and deploy**. O
+   job *Produção* faz o mesmo no banco de produção e só então avança a branch `producao`,
+   que o Vercel publica.
+4. Se algum passo falhar, a execução fica vermelha e o código não avança. O backup do Neon
+   (`backup-<ambiente>-<data>-<commit>`) fica disponível para voltar atrás.
+
+Para rodar de novo sem merge novo: **Actions → Release → Run workflow** (branch `main`).
+
+**Migrations precisam ser aditivas.** O workflow **Migrations** recusa no PR comandos que
+quebram o código anterior (remover, renomear, mudar tipo, `NOT NULL` sem `DEFAULT`).
+Remover ou renomear vai em dois PRs. Se for mesmo necessário, o proprietário põe o rótulo
+`migration-destrutiva` no PR.
+
+### Configuração única
+
+Faça uma vez, nesta ordem. Credenciais vão só para os secrets do GitHub, nunca para o
+repositório nem para a conversa.
+
+Tudo nos passos 1 a 3 é do **banco do ERP** (projeto do Neon do `erp-mafa`), que é o que o
+Release migra. O banco do site só entra pelo secret opcional `STOREFRONT_DIRECT_URL`. O
+diagnóstico é o do **site**, porque ele testa ao mesmo tempo a API do ERP e o banco do site.
+
+1. **Neon (projeto do ERP).**
+   - Faça o *Reset password* do papel dono do banco (`neondb_owner`), porque a senha antiga
+     apareceu em um terminal.
+   - Copie a connection string **direta** (sem `-pooler`) do dono em duas branches: a
+     principal (produção) e a `homologacao`.
+   - Em **Account settings → API keys**, crie uma chave chamada `github-release`.
+   - Anote o **Project ID** (Settings → General) e o nome da branch principal (`main` ou
+     `production`).
+2. **GitHub → Settings → Environments → New environment `homologacao`:**
+   - *Deployment branches and tags:* **Selected branches**, só `main`.
+   - Secrets:
+     - `DIRECT_URL`: URL direta do dono, branch `homologacao`;
+     - `NEON_API_KEY`;
+     - `VERCEL_BYPASS_SECRET`: o *Protection Bypass for Automation* do projeto
+       `mafa-storefront` (Settings → Deployment Protection), para o diagnóstico passar pelo
+       login da prévia. É outro segredo, diferente do bypass do projeto da API;
+     - opcional, `STOREFRONT_DIRECT_URL`: URL direta da branch `homologacao` do banco do site.
+   - Variables:
+     - `NEON_PROJECT_ID`;
+     - `NEON_BRANCH` = `homologacao`;
+     - `DIAGNOSTICO_URL` =
+       `https://mafa-storefront-git-homologacao-matheus-projects-b32988a3.vercel.app/api/diagnostico`.
+       É a URL fixa da branch: o Vercel a aponta sempre para o deploy mais recente da
+       `homologacao`, ao contrário da URL de cada deploy, que muda. Fica em Deployments → um
+       deploy da branch → *Domains*;
+     - opcional, `SITE_URL`.
+3. **GitHub → Environments → New environment `producao`:**
+   - *Required reviewers:* você.
+   - Deixe **desmarcado** *Prevent self-review*, porque o merge sai da sua conta.
+   - *Deployment branches and tags:* só `main`.
+   - Secrets: `DIRECT_URL` (URL direta do dono, branch principal), `NEON_API_KEY` e,
+     opcional, `STOREFRONT_DIRECT_URL` (banco do site em produção).
+   - Variables:
+     - `NEON_PROJECT_ID`;
+     - `NEON_BRANCH` = nome da branch principal;
+     - `DIAGNOSTICO_URL` = `https://mafa-storefront.vercel.app/api/diagnostico`;
+     - opcional, `SITE_URL`.
+4. **Vercel.** Nos três projetos (`erp-mafa-api`, `erp-mafa-web` e `mafa-storefront`):
+   **Settings → Environments → Production → Branch Tracking**, troque `main` por `producao`.
+   Em versões antigas do painel, fica em *Settings → Git → Production Branch*. A branch
+   `producao` já existe no GitHub. A partir daí, merge na `main` só gera prévia.
+5. **Primeira execução.** Faça o merge do PR do pipeline. O Release roda e, sem migrations
+   pendentes, mostra se a configuração está certa. Se algo falhar, a mensagem do passo diz
+   qual secret ou variável conferir.
+
+## Aplicar migrations à mão (caminho de emergência)
+
+Use só se o GitHub Actions estiver fora do ar ou o Release não puder rodar. Com o pipeline
+funcionando, as migrations nunca são aplicadas à mão.
 
 **Regra de ordem:** migration primeiro, código depois. Migrations deste projeto são aditivas
 (colunas opcionais, tabelas e índices novos), então o código antigo continua funcionando com o
@@ -62,8 +143,14 @@ nova.
    docker compose exec app sh -c 'cd apps/api && DATABASE_URL="<url-admin-neon>" DIRECT_URL="<url-admin-neon>" npx prisma migrate deploy'
    ```
    A saída lista cada migration aplicada e termina com *All migrations have been successfully applied*.
+
+   **Cuidado com as aspas:** a URL do Neon tem `&` (`...sslmode=require&channel_binding=...`).
+   Sem aspas duplas em volta de **cada** URL, o shell parte o comando no `&`, e o `npx` roda
+   fora de `apps/api`. O sinal é a pergunta *Need to install the following packages:
+   prisma@…*: responda **n** e corrija as aspas. Nesse caso nada foi aplicado.
 4. **Conferir.** Repita o passo 1: a migration nova deve aparecer com `finished_at` preenchido.
-5. **Publicar o código.** Só agora faça o merge do PR (o Vercel publica a API e o web).
+5. **Publicar o código.** Só agora avance a branch `producao` até o commit da `main` (o
+   Vercel publica a API, o web e o site).
 6. **Limpar.** Depois de alguns dias sem problemas, apague a branch de backup no Neon.
 
 Se o passo 3 falhar no meio, nada do código novo foi publicado ainda: corrija e rode de novo
@@ -161,6 +248,11 @@ Rode a partir do ambiente local (`docker compose up -d`):
    ```
    Se o banco não tiver a marca do passo 1.4, o script recusa e não altera nada. A saída
    termina com `Anonimização concluída`.
+
+   O papel da URL precisa ser dono das tabelas com RLS ou ter `BYPASSRLS`. Se não for, o
+   script para antes de alterar dados e lista cada tabela com o seu dono: use a URL desse
+   papel. Rode sempre pelo container `app`: o container `postgres` (Alpine) não resolve os
+   endereços do Neon (`could not translate host name ... Try again`).
 3. **Confira.** Todas as linhas da coluna `pendentes` precisam ser `0`.
    ```bash
    docker compose exec -T app psql "<DIRECT_URL de homologação>" -f - < scripts/homolog/verify.sql
@@ -197,6 +289,24 @@ variáveis de ambiente de **Preview** podem ser limitadas a esse branch.
      de servidor para servidor.
 
    Na produção a variável fica vazia, porque o domínio da API não exige login do Vercel.
+4. Se o web ou o site usar um domínio próprio para a homologação (por exemplo, um subdomínio
+   na Hostinger), crie o **CNAME** no DNS apontando para o Vercel. Sem ele, o web responde
+   `fetch failed` no login, porque não alcança a API.
+
+### Manter o branch `homologacao`
+
+- O Vercel só aceita limitar variáveis a um branch que já existe no GitHub. Crie o branch
+  antes de configurar o Preview.
+- O branch recebe o código pelo workflow **Release** (ADR-0020), que faz merge da `main` depois
+  de aplicar as migrations na homologação. Para testar um branch ainda em revisão, faça merge
+  dele à mão, nunca com `push --force`, e aplique antes as migrations dele pelo caminho de
+  emergência.
+- Os projetos pulam o deploy quando o commit não altera o app nem as dependências dele
+  (*Skipped - Not affected*). Um commit vazio, ou um merge sem mudança de arquivos, **não**
+  gera deploy. Para publicar sem commit novo, use **Deployments → Create Deployment** no
+  projeto, com o branch `homologacao`.
+- Variável nova só vale para deploys feitos depois dela: depois de mudar uma variável, faça
+  **Redeploy**.
 
 ## 3.1 Logs e limite de requisições (ADR-0016)
 
@@ -239,8 +349,8 @@ O limite por credencial é `RATE_LIMIT_CHANNEL_PER_CREDENTIAL` (padrão 600 por 
 
 ## 4. Migrations em homologação
 
-Toda migration nova é aplicada **primeiro** na homologação, com a `DIRECT_URL` da branch e o
-mesmo comando de "Aplicar migrations em produção":
+O workflow **Release** aplica toda migration nova **primeiro** na homologação, e o seed de
+papéis roda junto. À mão, só no caminho de emergência, com a `DIRECT_URL` da branch:
 
 ```bash
 docker compose exec app sh -c 'cd apps/api && DATABASE_URL="<DIRECT_URL de homologação>" DIRECT_URL="<DIRECT_URL de homologação>" npx prisma migrate deploy'
@@ -272,10 +382,15 @@ variável do banco do ERP.
 
 1. **Add New → Project**, importe este repositório e dê o nome `mafa-storefront`.
 2. **Root Directory:** `apps/storefront`. Deixe ligada a opção de incluir arquivos fora da
-   raiz, porque o app usa `packages/storefront-contracts`.
+   raiz, porque o app usa `packages/storefront-contracts`. A lista de pastas da importação
+   vem da `main`; se a pasta ainda não estiver lá, digite o caminho depois em **Settings →
+   Build and Deployment → Root Directory**.
 3. **Framework:** Next.js. Os comandos ficam no padrão.
-4. **Settings → Git → Ignored Build Step:** `npx turbo-ignore @erp-mafa/storefront`. O site
-   só faz deploy quando ele ou os contratos mudam.
+4. **Settings → Build and Deployment:**
+   - **Ignored Build Step:** deixe em *Automatic*;
+   - em **Root Directory**, ligue *Skip deployments when there are no changes to the root
+     directory or its dependencies*. O site só faz deploy quando ele ou os contratos mudam,
+     como a API e o web.
 5. **Environment Variables:**
 
    | Variável | Production | Preview (branch `homologacao`) |
@@ -288,7 +403,10 @@ variável do banco do ERP.
    A credencial vem de **Configurações → Integrações** do ERP (seção 3.2). Nunca use
    `NEXT_PUBLIC_` em nenhuma delas.
 6. Confira que **nenhuma** variável `DATABASE_URL`/`DIRECT_URL` do ERP foi copiada para este
-   projeto.
+   projeto, e confira os nomes letra por letra: um nome errado (como `DATASABE`) faz a
+   variável não existir para o site.
+7. O primeiro deploy de cada ambiente é criado à mão: **Deployments → Create Deployment**,
+   com o branch `main` (produção) ou `homologacao` (prévia).
 
 ## 3. Conferir
 
@@ -298,8 +416,14 @@ Abra `https://<domínio do site>/api/diagnostico`. A resposta esperada é
 - `erp: "erro"`: credencial errada ou revogada, URL da API errada ou, na prévia, falta o
   bypass;
 - `banco: "erro"`: URL do banco do site;
-- `nao_configurado`: falta a variável.
+- `nao_configurado`: falta a variável, ou o deploy é anterior a ela.
 
-A resposta nunca mostra a credencial nem a mensagem técnica. O domínio `mafastore.com.br`
+A resposta nunca mostra a credencial nem a mensagem técnica. O motivo de cada falha vai para
+o log do servidor: em **Logs** do projeto, procure `diagnostico_falhou`. A linha traz `check`
+(`erp` ou `banco`) e `motivo`, com URL, senha e credencial ocultadas.
+
+O Prisma do site roda sem motor nativo (`engineType = "client"`, com `@prisma/adapter-pg`).
+Com o motor nativo, o Vercel não levava o binário para a função, e o banco dava erro com
+*could not locate the Query Engine*. O domínio `mafastore.com.br`
 entra quando o site for lançado (ADR-0015); até lá, o site responde com
 `X-Robots-Tag: noindex`.

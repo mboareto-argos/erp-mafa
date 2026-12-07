@@ -1,0 +1,31 @@
+name: Migrations
+
+# ADR-0020: o pipeline de release aplica a migration antes de o código novo
+# chegar, então o código anterior roda por um tempo com o banco novo. Este
+# workflow recusa migration não aditiva, a menos que o proprietário ponha o
+# rótulo migration-destrutiva no PR. Fica separado do CI para que pôr ou tirar
+# o rótulo rode só esta checagem.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+    paths:
+      - 'apps/api/prisma/migrations/**'
+
+permissions:
+  contents: read
+
+jobs:
+  aditivas:
+    name: Migrations aditivas
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Conferir comandos das migrations novas
+        if: ${{ !contains(github.event.pull_request.labels.*.name, 'migration-destrutiva') }}
+        run: scripts/release/check-migrations.sh "origin/${{ github.base_ref }}"
+      - name: Rótulo migration-destrutiva presente
+        if: ${{ contains(github.event.pull_request.labels.*.name, 'migration-destrutiva') }}
+        run: echo "::warning::Migration não aditiva liberada pelo rótulo migration-destrutiva."

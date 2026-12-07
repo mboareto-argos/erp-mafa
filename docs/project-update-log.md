@@ -44,10 +44,62 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
 
 ## Estado inicial — 2026-08-05
 
+### Bloco 30 — Pipeline de release automatizado (ADR-0020)
+
+- **Período:** 2026-12-07
+- **Status:** implementado; falta a configuração única do proprietário (runbook)
+- **Objetivo:** o proprietário só revisa e aprova. Migrations, backup, seed e publicação ficam
+  com o GitHub Actions, na ordem migration primeiro, código depois.
+- **Modificado:**
+  - `.github/workflows/release.yml`:
+    - homologação automática depois do CI verde na `main`;
+    - produção com aprovação no environment `producao`.
+  - `.github/workflows/migrations.yml`: recusa migration não aditiva sem o rótulo
+    `migration-destrutiva`.
+  - `scripts/release/`:
+    - `check-database.sql` (ambiente do banco e donos das tabelas);
+    - `neon-backup.sh` (backup e poda);
+    - `wait-vercel.sh`;
+    - `check-diagnostico.sh`;
+    - `check-migrations.sh`.
+  - Branch `producao` criada. Ela passa a ser a branch de produção dos projetos no Vercel.
+  - ADR-0020 e runbook ("Release automatizado"), com o caminho manual mantido para
+    emergências.
+- **Motivo:** a ordem manual (migration antes do merge) era frágil. O PR-B da Fase 2 ficou
+  parado porque o merge publicaria código antes da migration.
+- **Validação:** scripts testados localmente:
+  - conferência do banco: produção, homologação, ambiente inválido e papel sem posse;
+  - backup contra uma API do Neon simulada, com nova tentativa e poda;
+  - espera dos deploys e diagnóstico contra o GitHub e o site reais;
+  - checagem de migrations: histórico inteiro sem falso positivo, e um caso destrutivo
+    sintético recusado.
+- **Pendências / retomada:**
+  - configuração única do proprietário (runbook, "Configuração única");
+  - primeira execução do Release depois do merge;
+  - depois, o #29 (PR-B da Fase 2) passa pelo fluxo.
+
+### Bloco 29 — Fase 2 da integração: catálogo e inteligência olfativa
+
+- **Período:** 2026-12-07 a (em andamento)
+- **Status:** em andamento (etapa 3 do ciclo: implementação)
+- **Objetivo:** cumprir os critérios da Fase 2 em `docs/architecture/ecommerce-integration.md`,
+  em seis PRs (A a F), conforme o plano aprovado pelo proprietário em 2026-12-07 (decisões
+  D1 a D10, na seção 6 do mesmo arquivo).
+- **Modificado:**
+  - **PR-A:** ADR-0018 (preço por canal com herança; promoções, preço de referência de 30
+    dias e Momentos para a Fase 3) e ADR-0019 (conteúdo editorial, gênero, tipos de
+    variação, listas da curadoria, carga inicial e referências a marcas). Nenhum código
+    mudou.
+- **Motivo:** pré-requisitos da Fase 2 (ADR-0009, pontos pendentes) e plano aprovado.
+- **Validação:** PR-A só de documentação.
+- **Pendências / retomada:**
+  - PR-B (variações, custo e preço por variação);
+  - antes da primeira migration em homologação, conferir os donos das tabelas no Neon.
+
 ### Bloco 28 — Fase 1 da integração: fundação do e-commerce e integridade do ERP
 
-- **Período:** 2026-12-01 a (em andamento)
-- **Status:** em andamento (etapa 3 do ciclo: implementação)
+- **Período:** 2026-12-01 a 2026-12-07
+- **Status:** concluído; revisão e merge autorizados pelo proprietário em 2026-12-06
 - **Objetivo:** cumprir os critérios da Fase 1 em `docs/architecture/ecommerce-integration.md`,
   em cinco PRs (A a E), conforme o plano aprovado pelo proprietário (decisões D1 a D9).
 - **Modificado:**
@@ -166,10 +218,32 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
     - `check:bundle` sem a credencial no bundle do navegador;
     - de ponta a ponta no ambiente local: `/api/diagnostico` com credencial real do ERP local
       e banco `mafa_storefront` devolveu `erp: ok` e `banco: ok`.
+  - **Ambientes (2026-12-06 e 07):**
+    - homologação montada pelo proprietário (branch `homologacao` no Neon, anonimizada, e
+      deploys de prévia da API e do web no branch Git `homologacao`), com login conferido;
+    - migrations e seed da Fase 1 aplicados em produção **antes** do merge;
+    - PRs #19 a #24 mergeados; como eram empilhados, o #25 levou o código à `main`;
+    - em produção, login inválido responde 401 `INVALID_CREDENTIALS`, com `X-Request-Id` e
+      cabeçalhos de segurança;
+    - `/api/diagnostico` do site com `erp: ok` e `banco: ok` em homologação e em produção.
+- **Correções feitas na validação:**
+  - `96e4bd3`, scripts de homologação:
+    - a marca passou a ser o comentário do banco, porque o Neon recusa
+      `ALTER DATABASE ... SET app.environment` para quem não é superusuário;
+    - o `psql` roda pelo container `app`, porque o Alpine do container `postgres` não
+      resolve os endereços do Neon;
+    - checagem de dono das tabelas antes de alterar dados.
+  - PR #26, site:
+    - Prisma sem motor nativo (`engineType = "client"` com `@prisma/adapter-pg`), porque o
+      Vercel não levava o binário para a função;
+    - o diagnóstico registra o motivo da falha no log do servidor, sem segredos.
+  - runbook atualizado com o que apareceu na montagem dos ambientes.
 - **Pendências / retomada:**
-  - validação da Fase 1 e revisão do proprietário;
-  - o proprietário roda a anonimização na branch `homologacao` do Neon e configura as
-    variáveis de Preview.
+  - o proprietário faz o reset da senha do papel dono do banco de produção no Neon, que
+    apareceu num terminal durante a validação, e atualiza as `DIRECT_URL`;
+  - conferir os donos das tabelas no Neon: na homologação, uma tabela tinha dono diferente
+    do papel da `DIRECT_URL`, e isso pode atrapalhar migrations futuras;
+  - próxima etapa: análise da Fase 2 (`docs/architecture/ecommerce-integration.md`, seção 9).
 
 ### Bloco 27 — Fase 0 da integração: validação final dos ADRs e do planejamento
 
