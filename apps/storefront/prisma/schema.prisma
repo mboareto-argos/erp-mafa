@@ -6,10 +6,14 @@
 //   sobrescreveria o cliente gerado do ERP;
 // - ele é feito para bundlers: sem busca de arquivos em tempo de execução,
 //   o build do Next não arrasta o projeto inteiro para a função.
+// engineType "client": sem motor nativo (.so.node). A conexão vai pelo driver
+// pg (@prisma/adapter-pg, ver src/lib/server/db.ts). Com o motor nativo, o
+// Vercel não levava o binário para a função e a conexão falhava.
 generator client {
   provider     = "prisma-client"
   output       = "../src/generated/prisma"
   moduleFormat = "esm"
+  engineType   = "client"
 }
 
 datasource db {
