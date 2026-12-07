@@ -47,7 +47,8 @@ atendidos.**
 | Fase 0 | [ADR-0015](decisions/0015-localizacao-do-ecommerce.md) | E-commerce em `apps/storefront`, com deploy, banco e domínio próprios | Aceito |
 | Fase 0 | [ADR-0016](decisions/0016-ambientes-migrations-e-observabilidade.md) | Ambientes, migrations e observabilidade | Aceito; plano Pro e domínio da API confirmados |
 | Fase 0 | [ADR-0017](decisions/0017-conta-do-consumidor-e-lgpd.md) | Conta do consumidor e LGPD | Aceito; textos e retenção dependem do jurídico |
-| Fase 2 | ADR-0018 (a escrever) | Promoções e Momentos do site | A decidir no início da Fase 2 |
+| Fase 2 | [ADR-0018](decisions/0018-preco-por-canal-promocoes-e-momentos.md) | Preço por canal, promoções com período e Momentos | Aceito; preço por canal na Fase 2, promoções e Momentos na Fase 3 |
+| Fase 2 | [ADR-0019](decisions/0019-conteudo-editorial-e-variacoes-do-catalogo.md) | Conteúdo editorial, tipos de variação e carga inicial | Aceito; publicação de referências depende do jurídico |
 
 A numeração segue a convenção do repositório (`NNNN-titulo.md`, a partir do último ADR
 existente, ADR-0004). Os ADR-0001 a 0004 não foram editados. Os ADR-0005, 0007, 0008, 0009,
@@ -503,7 +504,7 @@ no ciclo descrito no início deste documento.
 | --- | --- | --- | --- |
 | 0 | Validação final dos ADRs e do planejamento | Revisão, P1, ADR-0015 a 0017 | Concluída (01/12/2026) |
 | 1 | Fundação do e-commerce e integridade do ERP | S1, S2, trava de estoque (N1), `confirmed_at` (N2), homologação, esqueleto de `apps/storefront` | Concluída (07/12/2026) |
-| 2 | Catálogo e inteligência olfativa | C1, C2, O1, preço por canal, ADR-0018 | Não iniciada |
+| 2 | Catálogo e inteligência olfativa | C1, C2, O1, preço por canal, ADR-0018 | Em andamento (plano aprovado em 07/12/2026) |
 | 3 | Preços, disponibilidade e pedidos | C3, N3, D1, D2, E1, validação de preço, reserva por item e expiração | Não iniciada |
 | 4 | Gateway de pagamentos | G1, G2, R1 | Não iniciada |
 | 5 | Integração com o e-commerce | X1 | Não iniciada |
@@ -619,6 +620,39 @@ no ciclo descrito no início deste documento.
 - Piloto com pedidos reais limitados e conciliação diária entre provedor, ERP e site, sem
   divergência no período combinado.
 
+### Plano da Fase 2 (aprovado em 07/12/2026)
+
+O proprietário aprovou o plano e as decisões abaixo ("Aprovo tudo", 07/12/2026).
+
+**Entregas, em seis PRs:**
+- **A:** ADR-0018 e ADR-0019.
+- **B:** variações gerenciáveis, custo e preço por variação, telas com seletor de variação.
+- **C:** imagens múltiplas, slug, descrição, linha da fragrância e publicação por canal.
+- **D:** ficha olfativa, listas de domínio e telas de curadoria.
+- **E:** fracionamento de decants.
+- **F:** rotas de catálogo do canal e carga dos 39 produtos do protótipo em homologação.
+
+Ordem: A, depois B, depois C e D em paralelo, depois E e F.
+
+**Decisões:**
+
+| # | Decisão | Onde fica registrada |
+| --- | --- | --- |
+| D1 | O site usa o preço da loja, a menos que a variação tenha um preço próprio do site. O custo é um só, por variação | ADR-0018 |
+| D2 | Promoções com período, preço de referência de 30 dias e Momentos: só o ADR nesta fase; implementação na Fase 3 (C3) | ADR-0018 |
+| D3 | O custo médio passa a ser por variação. Uma migration confere o histórico e preenche a variação nas linhas antigas que estiverem sem ela | este plano |
+| D4 | Tipos de variação em lista fixa (`frasco`, `decant`, `splash`, `spray`, `locao`), com volume em ml obrigatório | ADR-0019 |
+| D5 | Fracionamento: perda como custo da operação (sujeito à confirmação do contador); frasco aberto não volta a ser vendido inteiro; frasquinho e embalagem entram no custo do decant só quando cadastrados; perda informada a cada operação | este plano (pontos pendentes do ADR-0006) |
+| D6 | Listas e escalas da curadoria começam com as do protótipo, em tabelas; só o proprietário aprova a ficha | ADR-0019 |
+| D7 | Conteúdo editorial do protótipo, gênero e nome em árabe entram no ERP | ADR-0019 |
+| D8 | Carga dos 39 produtos por script, só em homologação, enriquecendo os de mesmo SKU sem mexer em preço, custo nem estoque | ADR-0019 |
+| D9 | Referências a marcas de terceiros só saem no canal com ficha aprovada e liberação nas configurações, que começa desligada até a validação jurídica | ADR-0019 |
+| D10 | As rotas de catálogo do canal não mostram saldo nesta fase; a disponibilidade, só como estado, chega na Fase 3 (K2) | este plano |
+
+**Pré-requisito antes da primeira migration em homologação:** conferir os donos das tabelas
+no Neon. Na montagem da homologação, uma tabela tinha dono diferente do papel da
+`DIRECT_URL`.
+
 ## 7. Riscos arquiteturais ainda não resolvidos
 1. **Pedido misto:** a reserva atual é da venda inteira. Ainda falta decidir entre reserva
    por item e divisão do pedido.
@@ -648,7 +682,6 @@ no ciclo descrito no início deste documento.
 | Taxas, liquidação, estorno e aceite de cada gateway | Comercial dos provedores | G2 |
 | Assinatura de webhook, sandbox e estorno por API | Suporte técnico dos provedores | G2 |
 | Listas de famílias, ocasiões, sensações e escalas | Curadoria MAFA | O1 |
-| Preço igual ou diferente entre loja e site | Proprietário | C1 (antes da Fase 2) |
 | Custo logístico estimado por pedido | Proprietário | C3 |
 | Política de arrependimento e trocas | Jurídico e proprietário | R1, L1 |
 | Uso de marcas de terceiros nas referências | Jurídico | O1 (publicação) |
