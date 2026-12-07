@@ -8,6 +8,7 @@ import {
   ShoppingCart,
 } from 'lucide-react';
 import { KitPanel } from '@/components/catalog/kit-panel';
+import { OlfactoryPanel } from '@/components/catalog/olfactory-panel';
 import { ProductPhotoEditor } from '@/components/catalog/product-photo-editor';
 import {
   VariantsPanel,
@@ -26,6 +27,7 @@ import {
   type CatalogProduct,
 } from '@/lib/catalog';
 import { KIT_MODE_LABEL, type KitDetail } from '@/lib/kits';
+import type { OlfactoryProfile, OlfactoryTerm } from '@/lib/olfactory';
 import { formatCents, toCents } from '@/lib/money';
 import {
   ApiRequestError,
@@ -101,7 +103,7 @@ export default async function ProductPage({
 
   // Kit (BR §10.3, regras 11 a 13): detalhe das peças e, para quem edita a
   // composição, o catálogo para buscar as peças.
-  const [kit, catalog, lines] = await Promise.all([
+  const [kit, catalog, lines, olfactory, terms] = await Promise.all([
     product.kitMode
       ? (
           backendAuthenticatedRequest(
@@ -125,6 +127,19 @@ export default async function ProductPage({
           >
         ).catch(() => [])
       : Promise.resolve([]),
+    // Fase 2, PR-D: ficha olfativa e os nomes das listas da curadoria.
+    (
+      backendAuthenticatedRequest(
+        `/catalog/products/${product.id}/olfactory-profile`,
+      ) as Promise<{ profile: OlfactoryProfile | null }>
+    )
+      .then((result) => result.profile)
+      .catch(() => null),
+    (
+      backendAuthenticatedRequest('/catalog/olfactory-terms') as Promise<
+        OlfactoryTerm[]
+      >
+    ).catch(() => [] as OlfactoryTerm[]),
   ]);
   const stockMap = Object.fromEntries(
     (balances ?? []).map((item) => [
@@ -345,6 +360,17 @@ export default async function ProductPage({
             active: item.status !== 'inactive',
             sitePublished: item.sitePublished ?? true,
           }))}
+        />
+      )}
+
+      {!product.kitMode && (olfactory || can('manage_catalog')) && (
+        <OlfactoryPanel
+          productId={product.id}
+          productName={product.name}
+          profile={olfactory}
+          terms={terms}
+          canEdit={can('manage_catalog')}
+          canApprove={can('approve_olfactory_profile')}
         />
       )}
 
