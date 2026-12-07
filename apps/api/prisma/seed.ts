@@ -48,6 +48,9 @@ const ROLE_PERMISSIONS: Record<RoleName, string[]> = {
     // ADR-0008 / decisão D9 da Fase 1: credenciais de canal abrem a API para
     // um sistema externo (e-commerce); só o proprietário as gerencia.
     'manage_integrations',
+    // ADR-0019, item 4: só o proprietário aprova a ficha olfativa (o que
+    // sai no site).
+    'approve_olfactory_profile',
   ],
   admin: [
     'view_dashboard',

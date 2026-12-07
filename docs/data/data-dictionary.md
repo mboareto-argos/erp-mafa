@@ -485,6 +485,97 @@ Constraints: `UNIQUE(company_id, product_variant_id, channel)`. RLS `tenant_isol
 **API**: `PUT /catalog/products/:id/variants/:variantId/channels/site` (`manage_catalog`).
 Auditoria `product_variant.channel_listing_updated`.
 
+### `olfactory_terms`
+Listas da curadoria (ADR-0009, item 5; ADR-0019, item 4). Fase 2, PR-D, migration
+`20261208120000_olfactory_profiles`. Uma tabela para as seis listas, separadas por `kind`.
+A empresa recebe uma cópia das listas do protótipo (7 famílias, 8 sensações, 13 contextos,
+8 eixos, 33 acordes e 100 notas, em `olfactory-defaults.ts`) na primeira vez que usa a
+curadoria.
+
+| Coluna | Tipo | Notas |
+|---|---|---|
+| id | uuid PK | |
+| company_id | uuid FK → companies | |
+| kind | enum(family, sensation, context, axis, accord, note) | a lista |
+| code | text | código estável usado pelo site (`^[a-z0-9]+(_[a-z0-9]+)*$`); não muda ao renomear |
+| name | text | único por lista, ignorando maiúsculas (`TERM_IN_USE`) |
+| description | text? | |
+| group_code | text? | só contexto: `clima`, `estacao`, `ocasiao` ou `periodo` (obrigatório) |
+| color | text? | só nota: `#rrggbb` |
+| position | int | ordem na lista |
+| active | boolean | termo nunca é apagado; desativado some das fichas novas e fica nas que já o usam |
+| created_at / updated_at / created_by | — | |
+
+Constraints: `UNIQUE(company_id, kind, code)` · índice `(company_id, kind, position)`. RLS
+`tenant_isolation`.
+
+**API**: `GET /catalog/olfactory-terms?kind=` (`view_catalog`), `POST` e
+`PATCH /catalog/olfactory-terms/:id` (`manage_catalog`). Auditoria `olfactory_term.created`
+e `olfactory_term.updated`.
+
+### `olfactory_profiles`
+Ficha olfativa e conteúdo editorial do produto (1 para 1). Fase 2, PR-D.
+
+| Coluna | Tipo | Notas |
+|---|---|---|
+| id | uuid PK | |
+| company_id | uuid FK → companies | |
+| product_id | uuid FK → products, único | |
+| family_id | uuid? FK → olfactory_terms | termo da lista `family` |
+| fixation / projection | int? | 1 a 5 (CHECK) |
+| status | enum(em_revisao, aprovada) | salvar sempre volta para `em_revisao` |
+| notes_undisclosed | boolean | a marca não divulga a composição: dispensa as notas na aprovação |
+| tagline, story, persona | text? | frase de impacto, história e "para quem é" (ADR-0019, item 1) |
+| journey_top / journey_heart / journey_base | text? | jornada em três tempos |
+| if_fabric / if_hour / if_place / if_sound | text? | "se fosse…" |
+| aura_colors | text[] | até 3 cores (CHECK) |
+| reviewed_by / reviewed_at | — | quem aprovou e quando; limpos ao salvar |
+| created_at / updated_at / created_by / updated_by | — | |
+
+Índice `(company_id, status)`. RLS `tenant_isolation`.
+
+Aprovar exige família, fixação, projeção, todos os eixos e contextos ativos com valor, ao
+menos uma sensação e as notas (ou `notes_undisclosed`); senão `PROFILE_INCOMPLETE` com
+`details.missing`. Só o canal mostra a ficha aprovada (rotas do canal, PR-F).
+
+**API**: `GET /catalog/products/:id/olfactory-profile` (`view_catalog`),
+`PUT` (`manage_catalog`, grava a ficha inteira) e `POST .../approve`
+(`approve_olfactory_profile`, só o proprietário). Auditoria `olfactory_profile.saved` e
+`olfactory_profile.approved`.
+
+### `olfactory_profile_items`
+Termos ligados à ficha. Fase 2, PR-D.
+
+| Coluna | Tipo | Notas |
+|---|---|---|
+| id | uuid PK | |
+| company_id | uuid FK → companies | |
+| profile_id | uuid FK → olfactory_profiles (cascade) | |
+| term_id | uuid FK → olfactory_terms | da empresa e da lista certa (`INVALID_TERM`) |
+| kind | enum OlfactoryTermKind | nunca `family` (CHECK) |
+| layer | enum(saida, coracao, fundo)? | só nota, e obrigatória nela (CHECK) |
+| value | int? | eixo 0 a 10; contexto e acorde 0 a 100; nota e sensação sem valor (CHECK) |
+| position | int | ordem salva |
+
+Constraints: `UNIQUE(profile_id, term_id)` (uma nota fica numa camada só) · índice
+`(company_id, term_id)`. RLS `tenant_isolation`.
+
+### `olfactory_references`
+Referências "Lembra" da ficha (ADR-0009, item 6). Fase 2, PR-D.
+
+| Coluna | Tipo | Notas |
+|---|---|---|
+| id | uuid PK | |
+| company_id | uuid FK → companies | |
+| profile_id | uuid FK → olfactory_profiles (cascade) | |
+| type | enum(inspiracao_documentada, similaridade_validada, caracteristicas_compartilhadas) | obrigatório |
+| name | text | perfume de referência |
+| brand / comment | text? | |
+| position | int | |
+
+Índice `(company_id, profile_id)`. RLS `tenant_isolation`. Só sai no canal com a ficha
+aprovada e a publicação de referências liberada nas configurações (ADR-0019, item 6; PR-F).
+
 ### `product_tags`
 Tabela de associação explícita `products` ↔ `tags` (em vez de m:n implícito do Prisma), para
 cumprir TA-DATA-001/002 também no vínculo.
