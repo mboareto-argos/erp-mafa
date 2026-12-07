@@ -9,6 +9,10 @@ import {
 } from 'lucide-react';
 import { KitPanel } from '@/components/catalog/kit-panel';
 import { OlfactoryPanel } from '@/components/catalog/olfactory-panel';
+import {
+  FractioningPanel,
+  type OpenBottle,
+} from '@/components/inventory/fractioning-panel';
 import { ProductPhotoEditor } from '@/components/catalog/product-photo-editor';
 import {
   VariantsPanel,
@@ -103,7 +107,22 @@ export default async function ProductPage({
 
   // Kit (BR §10.3, regras 11 a 13): detalhe das peças e, para quem edita a
   // composição, o catálogo para buscar as peças.
-  const [kit, catalog, lines, olfactory, terms] = await Promise.all([
+  // Fase 2, PR-E (ADR-0006): fraciona quem tem frasco e decant com volume.
+  const frascoVariants = product.variants.filter(
+    (item) =>
+      item.type === 'frasco' && item.volumeMl && item.status !== 'inactive',
+  );
+  const decantVariants = product.variants.filter(
+    (item) =>
+      item.type === 'decant' && item.volumeMl && item.status !== 'inactive',
+  );
+  const fractionable =
+    !product.kitMode &&
+    frascoVariants.length > 0 &&
+    decantVariants.length > 0 &&
+    can('view_inventory');
+
+  const [kit, catalog, lines, olfactory, terms, bottles] = await Promise.all([
     product.kitMode
       ? (
           backendAuthenticatedRequest(
@@ -111,7 +130,9 @@ export default async function ProductPage({
           ) as Promise<KitDetail>
         ).catch(() => null)
       : Promise.resolve(null),
-    can('manage_catalog')
+    // Peças do kit (manage_catalog) e embalagens do fracionamento
+    // (adjust_stock) vêm do mesmo catálogo.
+    can('manage_catalog') || can('adjust_stock')
       ? (
           backendAuthenticatedRequest('/catalog/products') as Promise<
             CatalogProduct[]
@@ -140,6 +161,13 @@ export default async function ProductPage({
         OlfactoryTerm[]
       >
     ).catch(() => [] as OlfactoryTerm[]),
+    fractionable
+      ? (
+          backendAuthenticatedRequest(
+            `/inventory/fractioning/products/${product.id}`,
+          ) as Promise<OpenBottle[]>
+        ).catch(() => [] as OpenBottle[])
+      : Promise.resolve([] as OpenBottle[]),
   ]);
   const stockMap = Object.fromEntries(
     (balances ?? []).map((item) => [
@@ -360,6 +388,27 @@ export default async function ProductPage({
             active: item.status !== 'inactive',
             sitePublished: item.sitePublished ?? true,
           }))}
+        />
+      )}
+
+      {fractionable && (
+        <FractioningPanel
+          productName={product.name}
+          frascos={frascoVariants.map((item) => ({
+            id: item.id,
+            label: variantLabel(item) ?? item.skuVariant,
+            stock: balances ? (stockMap[item.id] ?? 0) : null,
+          }))}
+          decants={decantVariants.map((item) => ({
+            id: item.id,
+            label: variantLabel(item) ?? item.skuVariant,
+            volumeMl: Number(item.volumeMl),
+          }))}
+          packaging={catalog
+            .filter((item) => item.id !== product.id && !item.kitMode)
+            .map((item) => ({ id: item.variants[0].id, label: item.name }))}
+          bottles={bottles}
+          canOperate={can('adjust_stock')}
         />
       )}
 
