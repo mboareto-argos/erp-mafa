@@ -41,6 +41,8 @@ export class PrismaService
   async withTenant<T>(
     companyId: string,
     callback: () => Promise<T>,
+    // Para scripts longos (carga do catálogo); as requisições usam o padrão.
+    options?: { timeout?: number },
   ): Promise<T> {
     if (PrismaService.tenantTransaction.getStore()) return callback();
 
@@ -49,7 +51,7 @@ export class PrismaService
         SELECT set_config('app.current_company_id', ${companyId}, true)
       `;
       return PrismaService.tenantTransaction.run(tx, callback);
-    });
+    }, options);
   }
   async onModuleInit() {
     await this.$connect();
