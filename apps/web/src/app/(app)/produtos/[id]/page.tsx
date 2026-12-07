@@ -13,8 +13,18 @@ import {
   VariantsPanel,
   type PanelVariant,
 } from '@/components/catalog/variants-panel';
+import {
+  SitePanel,
+  type SiteContent,
+  type SiteImage,
+  type SiteListing,
+} from '@/components/catalog/site-panel';
 import { Button } from '@/components/ui/button';
-import { sellableItems, type CatalogProduct } from '@/lib/catalog';
+import {
+  sellableItems,
+  variantLabel,
+  type CatalogProduct,
+} from '@/lib/catalog';
 import { KIT_MODE_LABEL, type KitDetail } from '@/lib/kits';
 import { formatCents, toCents } from '@/lib/money';
 import {
@@ -34,10 +44,13 @@ type ProductDetail = {
   minStock?: string | null;
   category?: { name: string } | null;
   brand?: { name: string } | null;
-  variants: PanelVariant[];
+  variants: (PanelVariant & { sitePublished?: boolean })[];
   prices: { salePrice: string; effectiveFrom: string }[];
   kitMode?: 'assembled' | 'on_demand' | null;
-};
+  // Fase 2, PR-C: conteúdo e publicação no site.
+  images?: SiteImage[];
+  siteListing?: SiteListing;
+} & SiteContent;
 type Balance = {
   productVariantId: string;
   quantityAvailable: string;
@@ -88,7 +101,7 @@ export default async function ProductPage({
 
   // Kit (BR §10.3, regras 11 a 13): detalhe das peças e, para quem edita a
   // composição, o catálogo para buscar as peças.
-  const [kit, catalog] = await Promise.all([
+  const [kit, catalog, lines] = await Promise.all([
     product.kitMode
       ? (
           backendAuthenticatedRequest(
@@ -105,6 +118,13 @@ export default async function ProductPage({
           .then(sellableItems)
           .catch(() => [] as CatalogProduct[])
       : Promise.resolve([] as CatalogProduct[]),
+    can('manage_catalog')
+      ? (
+          backendAuthenticatedRequest('/catalog/fragrance-lines') as Promise<
+            { id: string; name: string }[]
+          >
+        ).catch(() => [])
+      : Promise.resolve([]),
   ]);
   const stockMap = Object.fromEntries(
     (balances ?? []).map((item) => [
@@ -308,6 +328,23 @@ export default async function ProductPage({
           canManage={can('manage_catalog')}
           canSell={can('manage_sales')}
           canBuy={can('manage_purchasing')}
+        />
+      )}
+
+      {can('manage_catalog') && product.siteListing && (
+        <SitePanel
+          productId={product.id}
+          productName={product.name}
+          content={product}
+          listing={product.siteListing}
+          images={product.images ?? []}
+          lines={lines}
+          variants={product.variants.map((item) => ({
+            id: item.id,
+            label: variantLabel(item) ?? item.skuVariant,
+            active: item.status !== 'inactive',
+            sitePublished: item.sitePublished ?? true,
+          }))}
         />
       )}
 

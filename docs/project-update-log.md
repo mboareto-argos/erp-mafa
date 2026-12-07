@@ -98,12 +98,24 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
     venda, compra, kit, estoque e relatórios usando o custo da variação. No web: painel
     "Variações" na página do produto e uma linha por variação em venda, compra, kit,
     consulta e estoque.
+  - **PR-C:** conteúdo comercial e publicação no site. Produto ganha slug, descrição curta
+    e longa, gênero, nome em árabe e linha da fragrância (`fragrance_lines`); fotos
+    múltiplas com papel (frasco, ambiente claro, ambiente escuro) e ordem
+    (`product_images`, a primeira continua em `products.image_url`); publicação por canal
+    (`product_channel_listings`, com vitrine) e visibilidade por variação
+    (`variant_channel_listings`). Migration `20261207150000_product_content_images_listings`
+    (aditiva; copia a foto existente). A API recusa publicar sem os requisitos e recusa
+    mudanças que quebrariam um produto publicado. No web: painel "Site" (conteúdo,
+    publicar, vitrine, variações no site) e galeria de fotos na página do produto.
 - **Motivo:** pré-requisitos da Fase 2 (ADR-0009, pontos pendentes) e plano aprovado.
 - **Validação:** PR-A só de documentação. PR-B: integração da API (inclui 6 cenários novos de
   variação, custo e canal, com isolamento entre empresas), `pnpm test:tenant`, testes, tsc e
-  lint do web; telas conferidas no navegador local.
+  lint do web; telas conferidas no navegador local. PR-C: 5 cenários novos de integração
+  (fotos, compatibilidade com `image_url`, conteúdo e linhas, requisitos de publicação,
+  isolamento entre empresas), 179 testes de integração, testes do web, tsc e lint; telas
+  conferidas no navegador local.
 - **Pendências / retomada:**
-  - PRs C (imagens, slug e publicação) e D (ficha olfativa), depois E e F;
+  - PR-D (ficha olfativa), depois E e F;
   - antes da primeira migration em homologação, conferir os donos das tabelas no Neon.
 
 ### Bloco 28 — Fase 1 da integração: fundação do e-commerce e integridade do ERP

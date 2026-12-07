@@ -288,11 +288,17 @@ auditoria TA-DATA-001. `UNIQUE(company_id, name)` · índice `(company_id, statu
 | status | enum(active, inactive) | |
 | aliases | text[] | RN-IMP-001 |
 | min_stock | numeric(14,3)? | estoque mínimo (§10.3) — alimenta o alerta de estoque baixo do Inventory (RN 10.7.8); adicionado na migration `20260804175603_add_inventory_purchasing` |
-| image_url | text? | foto principal (§10.3 "imagem") — URL pública no Vercel Blob (ADR-0003) ou `/uploads/` no ambiente local; o arquivo nunca fica no banco |
+| image_url | text? | foto principal (§10.3 "imagem"); desde o PR-C da Fase 2 é sempre a primeira de `product_images` (mantida pelo serviço para compatibilidade) — URL pública no Vercel Blob (ADR-0003) ou `/uploads/` no ambiente local; o arquivo nunca fica no banco |
+| slug | text? | endereço do produto no site (Fase 2, PR-C, migration `20261207150000_product_content_images_listings`); CHECK `products_slug_format` (`^[a-z0-9]+(-[a-z0-9]+)*$`); `UNIQUE(company_id, slug)` |
+| short_description | text? | até 300 caracteres; exigida para publicar no site |
+| long_description | text? | até 5000 caracteres |
+| gender | enum(masculino, feminino, compartilhavel)? | ADR-0019 |
+| arabic_name | text? | nome em árabe (exibido da direita para a esquerda) |
+| fragrance_line_id | uuid? FK → fragrance_lines | linha da fragrância |
 | kit_mode | enum(assembled, on_demand)? | kit (BR §10.3, regras 11–13): `null` = produto comum; `assembled` = "montado antes" (estoque próprio, montar/desmontar); `on_demand` = "montado na hora" (sem estoque próprio, a venda baixa as peças) — migration `20261116204001_kits_and_gifts` |
 | created_at / updated_at / created_by / deleted_at | — | TA-DATA-001 |
 
-Constraints: `UNIQUE(company_id, sku)` · índice `(company_id, status)`.
+Constraints: `UNIQUE(company_id, sku)` · índice `(company_id, status)` · `UNIQUE(company_id, slug)`.
 
 **API**: `PATCH /catalog/products/:id` edita campos cadastrais (nunca preço/custo — ver
 `product_prices` abaixo); `PATCH /:id/reactivate` (BR US-PROD-002) espelha `/:id/deactivate`;
@@ -395,6 +401,89 @@ Montagem/desmontagem de kit "montado antes" (BR §10.3, regras 12–13). Append-
 `Idempotency-Key`), corpo `{ quantity }` inteiro. Montar baixa as peças (`out`) e dá entrada no
 kit (`in`, recalcula o custo médio do kit); desmontar faz o inverso, devolvendo as peças ao
 custo atual delas.
+
+### `fragrance_lines`
+Linhas de fragrância (ex.: "Linha Asad"), por empresa. Fase 2, PR-C.
+
+| Coluna | Tipo | Notas |
+|---|---|---|
+| id | uuid PK | |
+| company_id | uuid FK → companies | |
+| name | text | único por empresa; a API recusa duplicata ignorando maiúsculas (`FRAGRANCE_LINE_IN_USE`) |
+| created_at / updated_at / created_by / deleted_at | — | TA-DATA-001 |
+
+Constraints: `UNIQUE(company_id, name)`. RLS `tenant_isolation`.
+
+**API**: `GET /catalog/fragrance-lines` (`view_catalog`, com a contagem de produtos) e
+`POST /catalog/fragrance-lines` (`manage_catalog`). Auditoria `fragrance_line.created`.
+
+### `product_images`
+Fotos do produto com papel e ordem (ADR-0009, item 2). Fase 2, PR-C. A migration copiou
+`products.image_url` existente como a foto de posição 0 (papel `frasco`).
+
+| Coluna | Tipo | Notas |
+|---|---|---|
+| id | uuid PK | |
+| company_id | uuid FK → companies | |
+| product_id | uuid FK → products | |
+| url | text | Vercel Blob ou `/uploads/` local; o arquivo nunca fica no banco |
+| role | enum(frasco, ambiente_claro, ambiente_escuro) | |
+| position | int | CHECK `product_images_position_non_negative`; o serviço renumera de 0 em diante; posição 0 = principal (copiada para `products.image_url`) |
+| alt_text | text? | |
+| created_at / updated_at / created_by / deleted_at | — | remoção é lógica (`deleted_at`) |
+
+Índice `(company_id, product_id, position)`. Até 10 fotos ativas por produto (`IMAGE_LIMIT`).
+RLS `tenant_isolation`.
+
+**API** (`manage_catalog`): `POST /catalog/products/:id/images`, `PATCH .../images/:imageId`
+(papel, texto alternativo), `PUT .../images/order` (`IMAGE_ORDER_INVALID` se a lista não for
+exatamente as fotos ativas), `DELETE .../images/:imageId`. Auditoria `product_image.added`,
+`product_image.updated`, `product_image.reordered`, `product_image.removed`.
+
+### `product_channel_listings`
+Publicação do produto por canal (hoje só `site`). Fase 2, PR-C.
+
+| Coluna | Tipo | Notas |
+|---|---|---|
+| id | uuid PK | |
+| company_id | uuid FK → companies | |
+| product_id | uuid FK → products | |
+| channel | enum IntegrationChannel | a API só aceita `site` (`CHANNEL_NOT_FOUND`) |
+| published | boolean | |
+| featured | boolean | vitrine |
+| position | int? | ordem na vitrine |
+| published_at | timestamp? | gravada na primeira publicação |
+| updated_by | uuid? | |
+| created_at / updated_at | — | |
+
+Constraints: `UNIQUE(company_id, product_id, channel)`. RLS `tenant_isolation`.
+
+Regras: publicar exige produto ativo, slug, descrição curta, ao menos uma foto e preço > 0
+(do site, senão da loja) em alguma variação ativa visível no site; senão `PUBLISH_REQUIREMENTS`
+com `details.missing`. Com o produto publicado, a API recusa (`PUBLISHED_REQUIREMENTS`) a
+edição, remoção de foto ou desativação de variação que quebraria um desses requisitos.
+Desativar o produto tira-o do site.
+
+**API**: `PUT /catalog/products/:id/channels/site` (`manage_catalog`). Auditoria
+`product.channel_listing_updated`.
+
+### `variant_channel_listings`
+Visibilidade de cada variação por canal. Sem linha = visível. Fase 2, PR-C.
+
+| Coluna | Tipo | Notas |
+|---|---|---|
+| id | uuid PK | |
+| company_id | uuid FK → companies | |
+| product_variant_id | uuid FK → product_variants | |
+| channel | enum IntegrationChannel | |
+| published | boolean | |
+| updated_by | uuid? | |
+| created_at / updated_at | — | |
+
+Constraints: `UNIQUE(company_id, product_variant_id, channel)`. RLS `tenant_isolation`.
+
+**API**: `PUT /catalog/products/:id/variants/:variantId/channels/site` (`manage_catalog`).
+Auditoria `product_variant.channel_listing_updated`.
 
 ### `product_tags`
 Tabela de associação explícita `products` ↔ `tags` (em vez de m:n implícito do Prisma), para
