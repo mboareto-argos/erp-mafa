@@ -79,6 +79,7 @@ const originLabel: Record<InventoryMovement['originType'], string> = {
   return: 'Devolução',
   sale: 'Venda',
   kit_assembly: 'Montagem de kit',
+  fractioning: 'Fracionamento',
 };
 const stateLabel: Record<InventoryState, string> = {
   healthy: 'Regular',

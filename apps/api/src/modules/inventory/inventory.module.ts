@@ -10,6 +10,8 @@ import { InventoryCountsController } from './counts/inventory-counts.controller'
 import { InventoryCountsService } from './counts/inventory-counts.service';
 import { KitsController } from './kits/kits.controller';
 import { KitsService } from './kits/kits.service';
+import { FractioningController } from './fractioning/fractioning.controller';
+import { FractioningService } from './fractioning/fractioning.service';
 
 @Module({
   imports: [TenancyModule, CatalogModule],
@@ -20,8 +22,14 @@ import { KitsService } from './kits/kits.service';
     LowStockController,
     InventoryCountsController,
     KitsController,
+    FractioningController,
   ],
-  providers: [InventoryService, InventoryCountsService, KitsService],
+  providers: [
+    InventoryService,
+    InventoryCountsService,
+    KitsService,
+    FractioningService,
+  ],
   exports: [InventoryService, KitsService],
 })
 export class InventoryModule {}
