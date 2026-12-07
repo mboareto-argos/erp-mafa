@@ -34,25 +34,28 @@ enum CompanyStatus {
 }
 
 model Company {
-  id                 String        @id @default(uuid()) @db.Uuid
-  name               String
-  document           String?
-  segment            String?
-  plan               String?
-  brandAccentColor   String        @default("#C49A28") @map("brand_accent_color")
-  email              String?
-  phone              String?
-  currency           String        @default("BRL")
-  timezone           String        @default("America/Sao_Paulo")
-  operationStartDate DateTime?     @map("operation_start_date") @db.Date
-  allowNegativeStock Boolean       @default(false) @map("allow_negative_stock")
-  allocationMethod   String        @default("proportional_value") @map("allocation_method")
-  defaultMinStock    Decimal?      @map("default_min_stock") @db.Decimal(14, 3)
-  discountLimit      Decimal?      @map("discount_limit") @db.Decimal(5, 2)
-  status             CompanyStatus @default(active)
-  createdAt          DateTime      @default(now()) @map("created_at")
-  updatedAt          DateTime      @updatedAt @map("updated_at")
-  deletedAt          DateTime?     @map("deleted_at")
+  id                         String        @id @default(uuid()) @db.Uuid
+  name                       String
+  document                   String?
+  segment                    String?
+  plan                       String?
+  brandAccentColor           String        @default("#C49A28") @map("brand_accent_color")
+  email                      String?
+  phone                      String?
+  currency                   String        @default("BRL")
+  timezone                   String        @default("America/Sao_Paulo")
+  operationStartDate         DateTime?     @map("operation_start_date") @db.Date
+  allowNegativeStock         Boolean       @default(false) @map("allow_negative_stock")
+  allocationMethod           String        @default("proportional_value") @map("allocation_method")
+  defaultMinStock            Decimal?      @map("default_min_stock") @db.Decimal(14, 3)
+  discountLimit              Decimal?      @map("discount_limit") @db.Decimal(5, 2)
+  // ADR-0019, item 6: referências a marcas de terceiros só saem no canal com
+  // esta liberação, que começa desligada até a validação jurídica.
+  publishOlfactoryReferences Boolean       @default(false) @map("publish_olfactory_references")
+  status                     CompanyStatus @default(active)
+  createdAt                  DateTime      @default(now()) @map("created_at")
+  updatedAt                  DateTime      @updatedAt @map("updated_at")
+  deletedAt                  DateTime?     @map("deleted_at")
 
   memberships                Membership[]
   invitations                Invitation[]
