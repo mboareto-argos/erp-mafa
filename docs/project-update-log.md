@@ -80,8 +80,9 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
 
 ### Bloco 29 — Fase 2 da integração: catálogo e inteligência olfativa
 
-- **Período:** 2026-12-07 a (em andamento)
-- **Status:** em andamento (etapa 3 do ciclo: implementação)
+- **Período:** 2026-12-07
+- **Status:** concluído; revisão e merge de cada PR autorizados pelo proprietário em
+  2026-12-07, e cada um publicado pelo Release (homologação, depois produção com aprovação)
 - **Objetivo:** cumprir os critérios da Fase 2 em `docs/architecture/ecommerce-integration.md`,
   em seis PRs (A a F), conforme o plano aprovado pelo proprietário em 2026-12-07 (decisões
   D1 a D10, na seção 6 do mesmo arquivo).
@@ -161,9 +162,17 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
   integração, 53 unitários, 125 do web, tsc e lint; script testado no banco local com o
   papel de dono (FORCE RLS devolvido nas 53 tabelas) e com o papel da aplicação; liberação
   conferida no navegador local.
+- **Carga em homologação:** rodada em 2026-12-07 pelo workflow manual, na MAFA Store, com
+  backup `backup-carga-catalogo-20261207-202153-b01791e`: 39 produtos criados inativos, 32
+  decants e 39 fichas em revisão, em cerca de 13 minutos (uns 20 s por produto, pelo
+  `FORCE RLS` desligado e religado em 53 tabelas a cada transação). Nenhum SKU do protótipo
+  coincidiu com os da MAFA, então nenhum produto existente foi enriquecido.
 - **Pendências / retomada:**
-  - rodar a carga em homologação (workflow manual, runbook 3.3) depois do release do PR-F;
+  - antes de uma carga em produção, casar os SKUs do protótipo com os da MAFA (hoje a
+    homologação tem alguns produtos duas vezes: o real, ativo, e o do protótipo, inativo);
   - fotos dos 39 produtos e revisão das fichas pela curadoria antes de publicar;
+  - o workflow da carga usa a mesma fila do Release: enquanto um Release espera a aprovação
+    da produção, a carga fica na fila (aconteceu em 2026-12-07);
   - lançar o custo da perda do fracionamento na DRE, quando o contador definir a conta;
   - ligar a liberação das referências (Configurações → Integrações) só depois da
     validação jurídica (ADR-0019, pontos pendentes).
