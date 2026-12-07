@@ -107,15 +107,29 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
     (aditiva; copia a foto existente). A API recusa publicar sem os requisitos e recusa
     mudanças que quebrariam um produto publicado. No web: painel "Site" (conteúdo,
     publicar, vitrine, variações no site) e galeria de fotos na página do produto.
+  - **PR-D:** ficha olfativa e curadoria. Listas da curadoria numa tabela só
+    (`olfactory_terms`: famílias, sensações, contextos, eixos do DNA, acordes e notas),
+    copiadas do protótipo para cada empresa na primeira vez. Ficha por produto
+    (`olfactory_profiles`, `olfactory_profile_items`, `olfactory_references`) com o
+    conteúdo editorial do ADR-0019. Salvar sempre devolve a ficha para revisão; aprovar
+    exige a ficha completa e a nova permissão `approve_olfactory_profile`, só do
+    proprietário. Migration `20261208120000_olfactory_profiles` (aditiva). No web: painel
+    "Ficha olfativa" na página do produto, tela de edição da ficha e tela das listas da
+    curadoria.
 - **Motivo:** pré-requisitos da Fase 2 (ADR-0009, pontos pendentes) e plano aprovado.
 - **Validação:** PR-A só de documentação. PR-B: integração da API (inclui 6 cenários novos de
   variação, custo e canal, com isolamento entre empresas), `pnpm test:tenant`, testes, tsc e
   lint do web; telas conferidas no navegador local. PR-C: 5 cenários novos de integração
   (fotos, compatibilidade com `image_url`, conteúdo e linhas, requisitos de publicação,
   isolamento entre empresas), 179 testes de integração, testes do web, tsc e lint; telas
-  conferidas no navegador local.
+  conferidas no navegador local. PR-D: 6 cenários novos de integração (listas,
+  ficha completa e aprovação, ficha incompleta, referência sem tipo e termo inválido,
+  permissão de aprovar, isolamento entre empresas), 185 testes de integração, testes do
+  web, tsc e lint; telas conferidas no navegador local.
 - **Pendências / retomada:**
-  - PR-D (ficha olfativa), depois E e F;
+  - PRs E (fracionamento) e F (rotas do canal e carga dos 39 produtos);
+  - a liberação da publicação de referências (ADR-0019, item 6) entra no PR-F, junto
+    das rotas do canal que a usam;
   - antes da primeira migration em homologação, conferir os donos das tabelas no Neon.
 
 ### Bloco 28 — Fase 1 da integração: fundação do e-commerce e integridade do ERP
