@@ -6,6 +6,7 @@ import { AuditService } from '../../audit/audit.service';
 import { CurrentTenantContext } from '../../tenancy/jwt-payload.interface';
 import { CreateVariantDto, UpdateVariantDto } from './dto/variant.schema';
 import { VARIANT_SELECT } from './products.service';
+import { assertStillPublishable } from './site-publication';
 
 type Tx = Prisma.TransactionClient;
 
@@ -188,6 +189,9 @@ export class ProductVariantsService {
         where: { id: variantId },
         data: { status },
       });
+      // Produto publicado não pode ficar sem variação com preço no site.
+      if (status === 'inactive')
+        await assertStillPublishable(tx, companyId, productId);
       await this.audit.record(tx, {
         companyId,
         userId: tenant.userId,

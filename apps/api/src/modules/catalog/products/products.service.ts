@@ -7,6 +7,12 @@ import { CurrentTenantContext } from '../../tenancy/jwt-payload.interface';
 import { CreateProductDto } from './dto/create-product.schema';
 import { UpdateProductDto } from './dto/update-product.schema';
 import { RepriceProductDto } from './dto/reprice-product.schema';
+import { IMAGE_SELECT, replaceMainImage } from './product-images.service';
+import {
+  SITE_CHANNEL,
+  assertStillPublishable,
+  publicationGaps,
+} from './site-publication';
 import { LATEST_STORE_PRICE, latestStorePrice } from './variant-pricing';
 
 // Variação com atributos (Fase 2) e o preço da loja mais recente dela, que é
@@ -47,6 +53,21 @@ const PRODUCT_INCLUDE = {
 const PRODUCT_DETAIL_INCLUDE = {
   category: true,
   brand: true,
+  fragranceLine: { select: { id: true, name: true } },
+  images: {
+    where: { deletedAt: null },
+    orderBy: [{ position: 'asc' as const }, { createdAt: 'asc' as const }],
+    select: IMAGE_SELECT,
+  },
+  channelListings: {
+    where: { channel: SITE_CHANNEL },
+    select: {
+      published: true,
+      featured: true,
+      position: true,
+      publishedAt: true,
+    },
+  },
   variants: {
     where: { deletedAt: null },
     orderBy: { createdAt: 'asc' as const },
@@ -216,8 +237,33 @@ export class ProductsService {
     for (const price of sitePrices)
       if (price.productVariantId && !latestSite.has(price.productVariantId))
         latestSite.set(price.productVariantId, price);
+    // ADR-0009, item 4: publicação no site do produto e de cada variação,
+    // com o que falta para publicar.
+    const [variantListings, missing] = await Promise.all([
+      this.prisma.variantChannelListing.findMany({
+        where: {
+          companyId,
+          channel: SITE_CHANNEL,
+          productVariant: { productId: id },
+        },
+        select: { productVariantId: true, published: true },
+      }),
+      publicationGaps(this.prisma, companyId, id),
+    ]);
+    const variantPublished = new Map(
+      variantListings.map((item) => [item.productVariantId, item.published]),
+    );
+    const { channelListings, ...rest } = product;
+    const listing = channelListings[0];
     return {
-      ...product,
+      ...rest,
+      siteListing: {
+        published: listing?.published ?? false,
+        featured: listing?.featured ?? false,
+        position: listing?.position ?? null,
+        publishedAt: listing?.publishedAt ?? null,
+        missing,
+      },
       variants: product.variants.map((variant) => {
         const site = latestSite.get(variant.id);
         return {
@@ -225,6 +271,8 @@ export class ProductsService {
           sitePrice: site
             ? { salePrice: site.salePrice, effectiveFrom: site.effectiveFrom }
             : null,
+          // Sem linha própria, a variação acompanha o produto no site.
+          sitePublished: variantPublished.get(variant.id) ?? true,
         };
       }),
     };
@@ -238,8 +286,15 @@ export class ProductsService {
     if (dto.brandId) {
       await this.assertBelongsToCompany('brand', dto.brandId, companyId);
     }
-    const { barcode, ...productData } = dto;
+    if (dto.fragranceLineId)
+      await this.assertBelongsToCompany(
+        'fragranceLine',
+        dto.fragranceLineId,
+        companyId,
+      );
+    const { barcode, imageUrl, ...productData } = dto;
     await this.assertBarcodeAvailable(companyId, barcode, id);
+    await this.assertSlugAvailable(companyId, dto.slug, id);
     try {
       return await this.prisma.$transaction(async (tx) => {
         // Produto simples tem uma única variação "padrão": o código de
@@ -260,15 +315,40 @@ export class ProductsService {
             data: { barcode },
           });
         }
-        return tx.product.update({
+        await tx.product.update({ where: { id }, data: productData });
+        // A foto principal de antes agora é a primeira das fotos do produto.
+        if (imageUrl !== undefined)
+          await replaceMainImage(tx, companyId, id, imageUrl);
+        // Produto publicado não pode perder slug, descrição curta nem foto.
+        await assertStillPublishable(tx, companyId, id);
+        return tx.product.findUniqueOrThrow({
           where: { id },
-          data: productData,
           include: PRODUCT_INCLUDE,
         });
       });
     } catch (error) {
       throw uniqueConflict(error, barcode);
     }
+  }
+
+  // Mesmo motivo do código de barras: conferido antes de gravar.
+  private async assertSlugAvailable(
+    companyId: string,
+    slug: string | null | undefined,
+    exceptProductId: string,
+  ) {
+    if (!slug) return;
+    const taken = await this.prisma.product.findFirst({
+      where: { companyId, slug, NOT: { id: exceptProductId } },
+      select: { id: true },
+    });
+    if (taken)
+      throw new AppError(
+        'SLUG_IN_USE',
+        'Já existe um produto com este endereço no site.',
+        HttpStatus.CONFLICT,
+        'slug',
+      );
   }
 
   // BR §10.3: código de barras único na empresa. Conferido ANTES de gravar
@@ -302,9 +382,17 @@ export class ProductsService {
   // Nunca apaga — so inativa (RN 10.3.3/10.3.4 do Documento de Negocio).
   async deactivate(companyId: string, id: string) {
     await this.findOwnedOrThrow(companyId, id);
-    return this.prisma.product.update({
-      where: { id },
-      data: { status: 'inactive' },
+    return this.prisma.$transaction(async (tx) => {
+      // Produto inativo sai também do site (ADR-0009, item 4). Ao reativar,
+      // a publicação é feita de novo, de propósito.
+      await tx.productChannelListing.updateMany({
+        where: { companyId, productId: id, published: true },
+        data: { published: false },
+      });
+      return tx.product.update({
+        where: { id },
+        data: { status: 'inactive' },
+      });
     });
   }
 
@@ -450,22 +538,31 @@ export class ProductsService {
   }
 
   private async assertBelongsToCompany(
-    entity: 'category' | 'brand',
+    entity: 'category' | 'brand' | 'fragranceLine',
     id: string | undefined,
     companyId: string,
   ) {
     if (!id) return;
+    const where = { id, companyId };
     const found =
       entity === 'category'
-        ? await this.prisma.category.findFirst({ where: { id, companyId } })
-        : await this.prisma.brand.findFirst({ where: { id, companyId } });
+        ? await this.prisma.category.findFirst({ where })
+        : entity === 'brand'
+          ? await this.prisma.brand.findFirst({ where })
+          : await this.prisma.fragranceLine.findFirst({
+              where: { ...where, deletedAt: null },
+            });
     if (!found) {
-      throw new AppError(
-        entity === 'category' ? 'INVALID_CATEGORY' : 'INVALID_BRAND',
-        entity === 'category' ? 'Categoria inválida.' : 'Marca inválida.',
-        HttpStatus.BAD_REQUEST,
-        entity === 'category' ? 'categoryId' : 'brandId',
-      );
+      const error = {
+        category: ['INVALID_CATEGORY', 'Categoria inválida.', 'categoryId'],
+        brand: ['INVALID_BRAND', 'Marca inválida.', 'brandId'],
+        fragranceLine: [
+          'INVALID_FRAGRANCE_LINE',
+          'Linha da fragrância inválida.',
+          'fragranceLineId',
+        ],
+      }[entity];
+      throw new AppError(error[0], error[1], HttpStatus.BAD_REQUEST, error[2]);
     }
   }
 }

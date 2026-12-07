@@ -71,6 +71,10 @@ model Company {
   inventoryCounts            InventoryCount[]
   productKitComponents       ProductKitComponent[]
   kitAssemblies              KitAssembly[]
+  fragranceLines             FragranceLine[]
+  productImages              ProductImage[]
+  productChannelListings     ProductChannelListing[]
+  variantChannelListings     VariantChannelListing[]
   campaigns                  Campaign[]
   campaignDeliveries         CampaignDelivery[]
   saleReceiptLinks           SaleReceiptLink[]
@@ -497,41 +501,54 @@ enum PriceChannel {
 }
 
 model Product {
-  id         String          @id @default(uuid()) @db.Uuid
-  companyId  String          @map("company_id") @db.Uuid
-  sku        String
-  name       String
-  categoryId String?         @map("category_id") @db.Uuid
-  brandId    String?         @map("brand_id") @db.Uuid
-  unit       String
-  status     ProductStatus   @default(active)
-  aliases    String[]        @default([])
+  id               String          @id @default(uuid()) @db.Uuid
+  companyId        String          @map("company_id") @db.Uuid
+  sku              String
+  name             String
+  categoryId       String?         @map("category_id") @db.Uuid
+  brandId          String?         @map("brand_id") @db.Uuid
+  unit             String
+  status           ProductStatus   @default(active)
+  aliases          String[]        @default([])
   // Estoque minimo (doc §10.3) — usado pelo alerta de estoque baixo do
   // Inventory (RN 10.7.8). Opcional: sem valor, o produto nunca aparece
   // no relatorio de estoque baixo.
-  minStock   Decimal?        @map("min_stock") @db.Decimal(14, 3)
+  minStock         Decimal?        @map("min_stock") @db.Decimal(14, 3)
   // Foto principal (BR §10.3 "imagem"). URL pública no armazenamento de
   // arquivos (Vercel Blob — ADR-0003); o arquivo nunca fica no banco.
-  imageUrl   String?         @map("image_url")
+  imageUrl         String?         @map("image_url")
   // Kit (BR §10.3, regras 11 a 13): null = produto comum. "assembled" tem
   // estoque próprio (montar/desmontar); "on_demand" baixa as peças na venda.
-  kitMode    ProductKitMode? @map("kit_mode")
-  createdAt  DateTime        @default(now()) @map("created_at")
-  updatedAt  DateTime        @updatedAt @map("updated_at")
-  createdBy  String?         @map("created_by") @db.Uuid
-  deletedAt  DateTime?       @map("deleted_at")
+  kitMode          ProductKitMode? @map("kit_mode")
+  // Fase 2, PR-C (ADR-0009, item 2; ADR-0019, item 2): conteúdo comercial.
+  // Slug único por empresa (nulo até ser preenchido; obrigatório para
+  // publicar no site).
+  slug             String?
+  shortDescription String?         @map("short_description")
+  longDescription  String?         @map("long_description")
+  gender           ProductGender?
+  arabicName       String?         @map("arabic_name")
+  fragranceLineId  String?         @map("fragrance_line_id") @db.Uuid
+  createdAt        DateTime        @default(now()) @map("created_at")
+  updatedAt        DateTime        @updatedAt @map("updated_at")
+  createdBy        String?         @map("created_by") @db.Uuid
+  deletedAt        DateTime?       @map("deleted_at")
 
-  company       Company               @relation(fields: [companyId], references: [id])
-  category      Category?             @relation(fields: [categoryId], references: [id])
-  brand         Brand?                @relation(fields: [brandId], references: [id])
-  createdByUser User?                 @relation("ProductCreatedBy", fields: [createdBy], references: [id])
-  variants      ProductVariant[]
-  prices        ProductPrice[]
-  productTags   ProductTag[]
-  kitComponents ProductKitComponent[] @relation("KitComponents")
-  kitAssemblies KitAssembly[]
+  company         Company                 @relation(fields: [companyId], references: [id])
+  category        Category?               @relation(fields: [categoryId], references: [id])
+  brand           Brand?                  @relation(fields: [brandId], references: [id])
+  createdByUser   User?                   @relation("ProductCreatedBy", fields: [createdBy], references: [id])
+  variants        ProductVariant[]
+  prices          ProductPrice[]
+  productTags     ProductTag[]
+  kitComponents   ProductKitComponent[]   @relation("KitComponents")
+  kitAssemblies   KitAssembly[]
+  fragranceLine   FragranceLine?          @relation(fields: [fragranceLineId], references: [id])
+  images          ProductImage[]
+  channelListings ProductChannelListing[]
 
   @@unique([companyId, sku])
+  @@unique([companyId, slug])
   @@index([companyId, status])
   @@map("products")
 }
@@ -557,9 +574,9 @@ model ProductVariant {
   createdBy  String?       @map("created_by") @db.Uuid
   deletedAt  DateTime?     @map("deleted_at")
 
-  company              Company               @relation(fields: [companyId], references: [id])
-  product              Product               @relation(fields: [productId], references: [id])
-  createdByUser        User?                 @relation("ProductVariantCreatedBy", fields: [createdBy], references: [id])
+  company              Company                 @relation(fields: [companyId], references: [id])
+  product              Product                 @relation(fields: [productId], references: [id])
+  createdByUser        User?                   @relation("ProductVariantCreatedBy", fields: [createdBy], references: [id])
   prices               ProductPrice[]
   stockBalances        StockBalance[]
   stockMovements       StockMovement[]
@@ -570,7 +587,8 @@ model ProductVariant {
   saleItems            SaleItem[]
   saleReturnItems      SaleReturnItem[]
   inventoryCountItems  InventoryCountItem[]
-  kitComponentOf       ProductKitComponent[] @relation("KitComponentOf")
+  kitComponentOf       ProductKitComponent[]   @relation("KitComponentOf")
+  channelListings      VariantChannelListing[]
 
   @@unique([companyId, skuVariant])
   @@unique([companyId, barcode])
@@ -607,6 +625,101 @@ model ProductPrice {
   @@index([companyId, productId, effectiveFrom])
   @@index([companyId, productVariantId, effectiveFrom])
   @@map("product_prices")
+}
+
+enum ProductGender {
+  masculino
+  feminino
+  compartilhavel
+}
+
+// Papel da foto no site (ADR-0009, item 2): o frasco é a foto principal.
+enum ProductImageRole {
+  frasco
+  ambiente_claro
+  ambiente_escuro
+}
+
+// Linha da fragrância (ADR-0009, item 2): agrupa produtos da mesma família
+// olfativa em formatos diferentes (perfume, spray, splash, loção).
+model FragranceLine {
+  id        String    @id @default(uuid()) @db.Uuid
+  companyId String    @map("company_id") @db.Uuid
+  name      String
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  createdBy String?   @map("created_by") @db.Uuid
+  deletedAt DateTime? @map("deleted_at")
+
+  company  Company   @relation(fields: [companyId], references: [id])
+  products Product[]
+
+  @@unique([companyId, name])
+  @@map("fragrance_lines")
+}
+
+// Fotos do produto com papel e ordem (ADR-0009, item 2). products.image_url
+// continua sendo a foto principal: o serviço a mantém igual à primeira foto.
+model ProductImage {
+  id        String           @id @default(uuid()) @db.Uuid
+  companyId String           @map("company_id") @db.Uuid
+  productId String           @map("product_id") @db.Uuid
+  url       String
+  role      ProductImageRole
+  position  Int
+  altText   String?          @map("alt_text")
+  createdAt DateTime         @default(now()) @map("created_at")
+  updatedAt DateTime         @updatedAt @map("updated_at")
+  createdBy String?          @map("created_by") @db.Uuid
+  deletedAt DateTime?        @map("deleted_at")
+
+  company Company @relation(fields: [companyId], references: [id])
+  product Product @relation(fields: [productId], references: [id])
+
+  @@index([companyId, productId, position])
+  @@map("product_images")
+}
+
+// Publicação por canal (ADR-0009, item 4). Sem linha = não publicado.
+model ProductChannelListing {
+  id          String             @id @default(uuid()) @db.Uuid
+  companyId   String             @map("company_id") @db.Uuid
+  productId   String             @map("product_id") @db.Uuid
+  channel     IntegrationChannel
+  published   Boolean            @default(false)
+  featured    Boolean            @default(false)
+  // Ordem no catálogo do canal (menor primeiro); nulo vai para o fim.
+  position    Int?
+  publishedAt DateTime?          @map("published_at")
+  createdAt   DateTime           @default(now()) @map("created_at")
+  updatedAt   DateTime           @updatedAt @map("updated_at")
+  updatedBy   String?            @map("updated_by") @db.Uuid
+
+  company Company @relation(fields: [companyId], references: [id])
+  product Product @relation(fields: [productId], references: [id])
+
+  @@unique([companyId, productId, channel])
+  @@index([companyId, channel, published])
+  @@map("product_channel_listings")
+}
+
+// Variação fora de um canal (ADR-0009, item 4). Sem linha, a variação ativa
+// acompanha a publicação do produto; published = false a esconde do canal.
+model VariantChannelListing {
+  id               String             @id @default(uuid()) @db.Uuid
+  companyId        String             @map("company_id") @db.Uuid
+  productVariantId String             @map("product_variant_id") @db.Uuid
+  channel          IntegrationChannel
+  published        Boolean
+  createdAt        DateTime           @default(now()) @map("created_at")
+  updatedAt        DateTime           @updatedAt @map("updated_at")
+  updatedBy        String?            @map("updated_by") @db.Uuid
+
+  company        Company        @relation(fields: [companyId], references: [id])
+  productVariant ProductVariant @relation(fields: [productVariantId], references: [id])
+
+  @@unique([companyId, productVariantId, channel])
+  @@map("variant_channel_listings")
 }
 
 enum ProductKitMode {

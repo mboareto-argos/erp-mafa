@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   findByCode,
+  nextImageRole,
   searchProducts,
   sellableItems,
+  slugify,
   type CatalogProduct,
 } from './catalog';
 
@@ -113,5 +115,35 @@ describe('sellableItems (Fase 2: uma linha por variação ativa)', () => {
 
   it('produto antigo, com uma variação sem tipo, continua igual', () => {
     expect(sellableItems([yara])).toEqual([yara]);
+  });
+});
+
+describe('slugify (endereço do produto no site)', () => {
+  it('tira acentos, pontuação e espaços repetidos', () => {
+    expect(slugify('  Asad — Lattafa  Eau de Parfum 100 ml ')).toBe(
+      'asad-lattafa-eau-de-parfum-100-ml',
+    );
+    expect(slugify('Ámbar & Baunilha')).toBe('ambar-baunilha');
+  });
+
+  it('nunca termina com hífen mesmo quando corta em 120 caracteres', () => {
+    const slug = slugify(`${'a'.repeat(119)} b`);
+    expect(slug.length).toBeLessThanOrEqual(120);
+    expect(slug).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+  });
+
+  it('devolve vazio quando não sobra nada', () => {
+    expect(slugify('—!?')).toBe('');
+  });
+});
+
+describe('nextImageRole (papel sugerido para a próxima foto)', () => {
+  it('segue frasco, ambiente claro e ambiente escuro', () => {
+    expect([0, 1, 2, 5].map(nextImageRole)).toEqual([
+      'frasco',
+      'ambiente_claro',
+      'ambiente_escuro',
+      'ambiente_escuro',
+    ]);
   });
 });
