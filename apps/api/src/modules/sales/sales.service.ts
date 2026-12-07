@@ -101,6 +101,9 @@ export class SalesService {
         where: {
           id: item.productVariantId,
           companyId: tenant.companyId,
+          // Variação inativa sai de venda e compra (Fase 2).
+          status: 'active',
+          deletedAt: null,
           product: { status: 'active', deletedAt: null },
         },
       });
@@ -227,6 +230,9 @@ export class SalesService {
         where: {
           id: item.productVariantId,
           companyId: tenant.companyId,
+          // Variação inativa sai de venda e compra (Fase 2).
+          status: 'active',
+          deletedAt: null,
           product: { status: 'active', deletedAt: null },
         },
       });
@@ -462,13 +468,10 @@ export class SalesService {
           for (const component of pieces) {
             // Custo de agora, mesmo se a reserva foi feita antes (igual ao
             // produto comum, que congela o custo na confirmação).
-            const pieceVariant = await tx.productVariant.findUniqueOrThrow({
-              where: { id: component.productVariantId },
-            });
             const pieceCost = await currentUnitCost(
               tx,
               tenant.companyId,
-              pieceVariant.productId,
+              component.productVariantId,
             );
             const quantity = new Prisma.Decimal(item.quantity).mul(
               component.quantity,
@@ -514,7 +517,7 @@ export class SalesService {
         const unitCostAtSale = await currentUnitCost(
           tx,
           tenant.companyId,
-          item.productVariant.productId,
+          item.productVariantId,
         );
 
         if (wasReserved) {

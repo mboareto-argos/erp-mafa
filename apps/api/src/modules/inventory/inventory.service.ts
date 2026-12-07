@@ -7,6 +7,7 @@ import { AuditService } from '../audit/audit.service';
 import { ProductsService } from '../catalog/products/products.service';
 import { CurrentTenantContext } from '../tenancy/jwt-payload.interface';
 import { calculateMovingAverageCost } from './moving-average';
+import { latestStorePrice } from '../catalog/products/variant-pricing';
 
 // Ajustes acima deste limiar exigem permissao elevada (RN 10.7.10 do
 // Documento de Negocio). Valor fixo por enquanto — nao ha configuracao por
@@ -51,14 +52,7 @@ export class InventoryService {
           },
         },
       }),
-      tx.productPrice.findFirst({
-        where: {
-          companyId: params.companyId,
-          productId: variant.productId,
-          deletedAt: null,
-        },
-        orderBy: { effectiveFrom: 'desc' },
-      }),
+      latestStorePrice(tx, params.companyId, params.productVariantId),
     ]);
 
     const previousQuantity = new Prisma.Decimal(
@@ -515,14 +509,11 @@ export class InventoryService {
         'quantity',
         { available: available.toString(), required: quantity.toString() },
       );
-    const lastPrice = await tx.productPrice.findFirst({
-      where: {
-        companyId: params.companyId,
-        productId: variant.productId,
-        deletedAt: null,
-      },
-      orderBy: { effectiveFrom: 'desc' },
-    });
+    const lastPrice = await latestStorePrice(
+      tx,
+      params.companyId,
+      params.productVariantId,
+    );
     const currentPhysical = available.add(reserved);
     const remainingPhysical = currentPhysical.sub(quantity);
     const remainingValue = currentPhysical

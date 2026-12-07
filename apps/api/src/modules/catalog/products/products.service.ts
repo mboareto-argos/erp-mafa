@@ -7,14 +7,35 @@ import { CurrentTenantContext } from '../../tenancy/jwt-payload.interface';
 import { CreateProductDto } from './dto/create-product.schema';
 import { UpdateProductDto } from './dto/update-product.schema';
 import { RepriceProductDto } from './dto/reprice-product.schema';
+import { LATEST_STORE_PRICE, latestStorePrice } from './variant-pricing';
+
+// Variação com atributos (Fase 2) e o preço da loja mais recente dela, que é
+// a fonte do custo e do preço de venda daquela variação.
+export const VARIANT_SELECT = {
+  id: true,
+  skuVariant: true,
+  barcode: true,
+  type: true,
+  volumeMl: true,
+  status: true,
+  prices: LATEST_STORE_PRICE,
+} satisfies Prisma.ProductVariantSelect;
 
 const PRODUCT_INCLUDE = {
   category: true,
   brand: true,
   variants: {
-    select: { id: true, skuVariant: true, barcode: true } as const,
+    where: { deletedAt: null },
+    orderBy: { createdAt: 'asc' as const },
+    select: VARIANT_SELECT,
   },
-  prices: { orderBy: { effectiveFrom: 'desc' as const }, take: 1 },
+  // Compatibilidade: o preço da loja mais recente do produto. Com várias
+  // variações, a tela usa o preço de cada variação (variants[].prices).
+  prices: {
+    where: { channel: null },
+    orderBy: { effectiveFrom: 'desc' as const },
+    take: 1,
+  },
   // Kit (BR §10.3, regra 11): a tela calcula o disponível do kit "na hora"
   // a partir do estoque das peças.
   kitComponents: {
@@ -27,10 +48,12 @@ const PRODUCT_DETAIL_INCLUDE = {
   category: true,
   brand: true,
   variants: {
-    select: { id: true, skuVariant: true, barcode: true } as const,
+    where: { deletedAt: null },
+    orderBy: { createdAt: 'asc' as const },
+    select: VARIANT_SELECT,
   },
   prices: {
-    where: { deletedAt: null },
+    where: { deletedAt: null, channel: null },
     orderBy: { effectiveFrom: 'desc' as const },
   },
   kitComponents: {
@@ -89,6 +112,8 @@ export class ProductsService {
             skuVariant: dto.sku,
             barcode: dto.barcode,
             attributes: {},
+            type: dto.variantType,
+            volumeMl: dto.volumeMl,
             createdBy: tenant.userId,
           },
         });
@@ -176,7 +201,33 @@ export class ProductsService {
         HttpStatus.NOT_FOUND,
       );
     }
-    return product;
+    // ADR-0018: preço próprio do site de cada variação (null = usa o da loja).
+    const sitePrices = await this.prisma.productPrice.findMany({
+      where: {
+        companyId,
+        productId: id,
+        channel: 'site',
+        deletedAt: null,
+      },
+      orderBy: { effectiveFrom: 'desc' },
+      select: { productVariantId: true, salePrice: true, effectiveFrom: true },
+    });
+    const latestSite = new Map<string, (typeof sitePrices)[number]>();
+    for (const price of sitePrices)
+      if (price.productVariantId && !latestSite.has(price.productVariantId))
+        latestSite.set(price.productVariantId, price);
+    return {
+      ...product,
+      variants: product.variants.map((variant) => {
+        const site = latestSite.get(variant.id);
+        return {
+          ...variant,
+          sitePrice: site
+            ? { salePrice: site.salePrice, effectiveFrom: site.effectiveFrom }
+            : null,
+        };
+      }),
+    };
   }
 
   async update(companyId: string, id: string, dto: UpdateProductDto) {
@@ -194,6 +245,16 @@ export class ProductsService {
         // Produto simples tem uma única variação "padrão": o código de
         // barras é dela (BR §10.3, variações).
         if (barcode !== undefined) {
+          const variants = await tx.productVariant.count({
+            where: { companyId, productId: id, deletedAt: null },
+          });
+          if (variants > 1)
+            throw new AppError(
+              'BARCODE_PER_VARIANT',
+              'Este produto tem várias variações: informe o código de barras em cada uma.',
+              HttpStatus.BAD_REQUEST,
+              'barcode',
+            );
           await tx.productVariant.updateMany({
             where: { companyId, productId: id, deletedAt: null },
             data: { barcode },
@@ -266,10 +327,7 @@ export class ProductsService {
     return this.prisma.$transaction(async (tx) => {
       const product = await tx.product.findFirst({
         where: { id: productId, companyId: tenant.companyId },
-        include: {
-          variants: true,
-          prices: { orderBy: { effectiveFrom: 'desc' }, take: 1 },
-        },
+        include: { variants: { where: { deletedAt: null } } },
       });
       if (!product) {
         throw new AppError(
@@ -278,15 +336,35 @@ export class ProductsService {
           HttpStatus.NOT_FOUND,
         );
       }
-      const variant = product.variants[0];
-      const previous = product.prices[0];
+      const variant = resolveVariant(product.variants, dto.productVariantId);
+      const channel = dto.channel ?? null;
+      const storePrice = await latestStorePrice(
+        tx,
+        tenant.companyId,
+        variant.id,
+      );
+      const previous = channel
+        ? await tx.productPrice.findFirst({
+            where: {
+              companyId: tenant.companyId,
+              productVariantId: variant.id,
+              channel,
+              deletedAt: null,
+            },
+            orderBy: { effectiveFrom: 'desc' },
+          })
+        : storePrice;
 
+      // O custo é um só, por variação (ADR-0018): a linha do site só
+      // registra o custo de agora para leitura; a fonte do custo continua
+      // sendo o histórico da loja.
       const newPrice = await tx.productPrice.create({
         data: {
           companyId: tenant.companyId,
           productId,
           productVariantId: variant.id,
-          costPrice: previous?.costPrice ?? 0,
+          channel,
+          costPrice: storePrice?.costPrice ?? 0,
           salePrice: dto.salePrice,
           effectiveFrom: new Date(),
           createdBy: tenant.userId,
@@ -306,6 +384,8 @@ export class ProductsService {
             }
           : undefined,
         afterData: {
+          productVariantId: variant.id,
+          channel: channel ?? 'loja',
           salePrice: newPrice.salePrice.toString(),
           costPrice: newPrice.costPrice.toString(),
         },
@@ -350,14 +430,11 @@ export class ProductsService {
       createdBy?: string;
     },
   ) {
-    const lastPrice = await tx.productPrice.findFirst({
-      where: {
-        companyId: params.companyId,
-        productId: params.productId,
-        deletedAt: null,
-      },
-      orderBy: { effectiveFrom: 'desc' },
-    });
+    const lastPrice = await latestStorePrice(
+      tx,
+      params.companyId,
+      params.productVariantId,
+    );
 
     return tx.productPrice.create({
       data: {
@@ -410,4 +487,33 @@ function uniqueConflict(error: unknown, barcode: string | null | undefined) {
     HttpStatus.CONFLICT,
     'sku',
   );
+}
+
+// Variação alvo de um comando de preço. Sem variação informada, só é aceito
+// quando o produto tem uma única variação ativa (comportamento de antes da
+// Fase 2).
+function resolveVariant(
+  variants: { id: string; status: 'active' | 'inactive' }[],
+  productVariantId: string | undefined,
+) {
+  if (productVariantId) {
+    const found = variants.find((variant) => variant.id === productVariantId);
+    if (!found)
+      throw new AppError(
+        'VARIANT_NOT_FOUND',
+        'Variação não encontrada neste produto.',
+        HttpStatus.NOT_FOUND,
+        'productVariantId',
+      );
+    return found;
+  }
+  const active = variants.filter((variant) => variant.status === 'active');
+  if (active.length !== 1)
+    throw new AppError(
+      'VARIANT_REQUIRED',
+      'Este produto tem várias variações: escolha qual vai mudar de preço.',
+      HttpStatus.BAD_REQUEST,
+      'productVariantId',
+    );
+  return active[0];
 }
