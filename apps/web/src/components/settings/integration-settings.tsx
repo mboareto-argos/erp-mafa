@@ -18,10 +18,15 @@ const dateTime = (value: string) =>
 // manage_integrations. O segredo é mostrado uma única vez, logo após criar.
 export function IntegrationSettings({
   initialClients,
+  initialPublishReferences,
 }: {
   initialClients: IntegrationClient[];
+  initialPublishReferences: boolean;
 }) {
   const [clients, setClients] = useState(initialClients);
+  const [publishReferences, setPublishReferences] = useState(
+    initialPublishReferences,
+  );
   const [name, setName] = useState('Site MAFA Store');
   const [scopes, setScopes] = useState<string[]>(['catalog:read']);
   const [secret, setSecret] = useState<string>();
@@ -39,7 +44,7 @@ export function IntegrationSettings({
     setError(undefined);
     try {
       const response = await fetch(
-        `/api/settings/integrations/clients${path}`,
+        `/api/settings/integrations/${path.startsWith('settings') ? path : `clients${path}`}`,
         {
           method,
           headers: { 'Content-Type': 'application/json' },
@@ -81,6 +86,17 @@ export function IntegrationSettings({
       setClients((current) =>
         current.map((item) => (item.id === id ? revoked : item)),
       );
+  }
+
+  // ADR-0019, item 6: referências a marcas de terceiros só saem no site com
+  // esta liberação, que espera a validação jurídica.
+  async function toggleReferences(next: boolean) {
+    const saved = await call<{ publishOlfactoryReferences: boolean }>(
+      'settings',
+      'PATCH',
+      { publishOlfactoryReferences: next },
+    );
+    if (saved) setPublishReferences(saved.publishOlfactoryReferences);
   }
 
   async function copy() {
@@ -169,6 +185,32 @@ export function IntegrationSettings({
             {error}
           </p>
         )}
+      </section>
+      <section className="data-card settings-catalog-card">
+        <div className="data-card-heading">
+          <div>
+            <h2>O que o site mostra</h2>
+            <p>
+              O site recebe só produtos publicados e fichas olfativas aprovadas,
+              sem custo, margem, fornecedor nem estoque.
+            </p>
+          </div>
+        </div>
+        <label className="settings-check">
+          <input
+            type="checkbox"
+            checked={publishReferences}
+            disabled={pending}
+            onChange={(event) => toggleReferences(event.target.checked)}
+          />
+          <span>
+            <strong>Mostrar referências a outras marcas</strong>
+            <small>
+              Comparações com perfumes de outras marcas cadastradas nas fichas.
+              Ligue só depois da validação jurídica.
+            </small>
+          </span>
+        </label>
       </section>
       <section className="data-card settings-catalog-card">
         <div className="data-card-heading">

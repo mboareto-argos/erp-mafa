@@ -1,0 +1,62 @@
+name: Carga do catálogo (homologação)
+
+# Fase 2, PR-F (ADR-0019, item 5; decisão D8): carrega os 39 produtos do
+# protótipo do site numa empresa da homologação. Só manual e só no
+# environment homologacao; o script ainda recusa qualquer banco sem a marca de
+# homologação. Rode depois de o Release ter aplicado as migrations.
+# Sem empresa informada, o job lista as empresas do banco e para.
+on:
+  workflow_dispatch:
+    inputs:
+      company_id:
+        description: Id da empresa (deixe vazio para listar as empresas)
+        required: false
+        type: string
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  carga:
+    name: Carga do catálogo do protótipo
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: homologacao
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter @erp-mafa/api...
+
+      - name: Conferir o banco (ambiente e donos das tabelas)
+        env:
+          DIRECT_URL: ${{ secrets.DIRECT_URL }}
+        run: |
+          url="$(printf '%s' "$DIRECT_URL" | sed -E 's/([?&])schema=[^&]*(&|$)/\1/; s/[?&]$//')"
+          psql "$url" -q -v ON_ERROR_STOP=1 -v ambiente=homologacao -f scripts/release/check-database.sql
+
+      - name: Backup no Neon
+        if: inputs.company_id != ''
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+          NEON_BRANCH: ${{ vars.NEON_BRANCH }}
+          BACKUP_PREFIX: backup-carga-catalogo
+          RELEASE_SHA: ${{ github.sha }}
+        run: scripts/release/neon-backup.sh
+
+      - name: Carregar os 39 produtos
+        env:
+          DATABASE_URL: ${{ secrets.DIRECT_URL }}
+          DIRECT_URL: ${{ secrets.DIRECT_URL }}
+          COMPANY_ID: ${{ inputs.company_id }}
+        run: pnpm --filter @erp-mafa/api exec tsx scripts/catalog/load-prototype-catalog.ts --company "$COMPANY_ID"

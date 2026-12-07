@@ -1,0 +1,4407 @@
+{
+ "source": "apps/storefront/prototype (V18)",
+ "products": [
+  {
+   "key": "asad",
+   "type": "perfume",
+   "sku": "LAT-ASAD-100",
+   "name": "Asad",
+   "arabicName": "أسد",
+   "brand": "Lattafa",
+   "gender": "masculino",
+   "line": "asad",
+   "family": "ambarado",
+   "accords": [
+    {
+     "name": "Especiado quente",
+     "weight": 90
+    },
+    {
+     "name": "Âmbar",
+     "weight": 85
+    },
+    {
+     "name": "Baunilha",
+     "weight": 70
+    },
+    {
+     "name": "Tabaco",
+     "weight": 62
+    },
+    {
+     "name": "Café",
+     "weight": 45
+    }
+   ],
+   "notes": {
+    "saida": [
+     "Pimenta-preta",
+     "Abacaxi",
+     "Tabaco"
+    ],
+    "coracao": [
+     "Café",
+     "Íris",
+     "Patchouli"
+    ],
+    "fundo": [
+     "Âmbar",
+     "Baunilha",
+     "Benjoim",
+     "Ládano"
+    ]
+   },
+   "flatNotes": false,
+   "notesUndisclosed": false,
+   "axes": {
+    "doce": 6,
+    "fresco": 3,
+    "intenso": 9,
+    "sensual": 8,
+    "versatil": 6,
+    "amadeirado": 6,
+    "especiado": 9,
+    "floral": 1
+   },
+   "contexts": {
+    "quente": 25,
+    "frio": 95,
+    "primavera": 50,
+    "verao": 20,
+    "outono": 90,
+    "inverno": 98,
+    "trabalho": 45,
+    "encontro": 95,
+    "festa": 95,
+    "formal": 75,
+    "casual": 50,
+    "dia": 35,
+    "noite": 98
+   },
+   "fixation": 5,
+   "projection": 4,
+   "sensations": [
+    "presenca",
+    "misterio",
+    "energia"
+   ],
+   "tagline": "Pimenta quente sobre âmbar e baunilha.",
+   "story": "Entra como quem não pede licença. A pimenta abre o caminho, o café aprofunda e o âmbar fica na memória de quem passou perto.",
+   "persona": "Para quem tem presença e não precisa levantar a voz.",
+   "journey": [
+    "Pimenta e abacaxi: um impacto quente, com brilho de fruta.",
+    "O café aparece e a fragrância escurece, ficando mais séria.",
+    "Âmbar e baunilha colam na pele, como um couro morno."
+   ],
+   "ifItWere": [
+    "Couro escovado",
+    "22h",
+    "Um carro em silêncio, cidade acesa",
+    "Baixo e bateria lenta"
+   ],
+   "auraColors": [
+    "#8a5a2b",
+    "#4a2c1a",
+    "#b0692a"
+   ],
+   "references": [
+    {
+     "name": "Sauvage Elixir",
+     "brand": "Dior",
+     "comment": "Comparação frequente entre apreciadores pelo contraste entre especiarias e âmbar."
+    }
+   ],
+   "variants": [
+    {
+     "sku": "LAT-ASAD-100",
+     "type": "frasco",
+     "volumeMl": 100,
+     "price": 259.9
+    },
+    {
+     "sku": "LAT-ASAD-100-D5",
+     "type": "decant",
+     "volumeMl": 5,
+     "price": 30.9
+    },
+    {
+     "sku": "LAT-ASAD-100-D10",
+     "type": "decant",
+     "volumeMl": 10,
+     "price": 54.9
+    }
+   ]
+  },
+  {
+   "key": "asad-bourbon",
+   "type": "perfume",
+   "sku": "LAT-ASADB-100",
+   "name": "Asad Bourbon",
+   "arabicName": "أسد",
+   "brand": "Lattafa",
+   "gender": "masculino",
+   "line": "asad-bourbon",
+   "family": "ambarado",
+   "accords": [
+    {
+     "name": "Baunilha",
+     "weight": 92
+    },
+    {
+     "name": "Especiado quente",
+     "weight": 72
+    },
+    {
+     "name": "Cacau",
+     "weight": 66
+    },
+    {
+     "name": "Âmbar",
+     "weight": 64
+    },
+    {
+     "name": "Aromático",
+     "weight": 45
+    }
+   ],
+   "notes": {
+    "saida": [
+     "Pimenta-rosa",
+     "Lavanda",
+     "Ameixa mirabelle"
+    ],
+    "coracao": [
+     "Cacau",
+     "Davana",
+     "Noz-moscada"
+    ],
+    "fundo": [
+     "Baunilha Bourbon",
+     "Vetiver",
+     "Âmbar"
+    ]
+   },
+   "flatNotes": false,
+   "notesUndisclosed": false,
+   "axes": {
+    "doce": 8,
+    "fresco": 2,
+    "intenso": 8,
+    "sensual": 9,
+    "versatil": 5,
+    "amadeirado": 5,
+    "especiado": 8,
+    "floral": 1
+   },
+   "contexts": {
+    "quente": 20,
+    "frio": 96,
+    "primavera": 45,
+    "verao": 15,
+    "outono": 92,
+    "inverno": 98,
+    "trabalho": 35,
+    "encontro": 96,
+    "festa": 88,
+    "formal": 70,
+    "casual": 48,
+    "dia": 30,
+    "noite": 98
+   },
+   "fixation": 5,
+   "projection": 4,
+   "sensations": [
+    "misterio",
+    "conforto",
+    "luxo"
+   ],
+   "tagline": "Baunilha licorosa com cacau e especiarias.",
+   "story": "Uma poltrona, uma luz baixa e o último gole. O cacau deixa a baunilha adulta, e o vetiver impede que ela fique doce demais.",
+   "persona": "Para quem prefere conversas longas e luz baixa.",
+   "journey": [
+    "Lavanda e ameixa: aromático, com uma doçura de fruta madura.",
+    "Cacau e noz-moscada criam um calor de sobremesa amarga.",
+    "Baunilha Bourbon e âmbar, densos, sem pressa de ir embora."
+   ],
+   "ifItWere": [
+    "Veludo marrom",
+    "23h",
+    "Uma biblioteca com lareira",
+    "Saxofone"
+   ],
+   "auraColors": [
+    "#7a5a6a",
+    "#5a3320",
+    "#9a5a28"
+   ],
+   "references": [],
+   "variants": [
+    {
+     "sku": "LAT-ASADB-100",
+     "type": "frasco",
+     "volumeMl": 100,
+     "price": 279.9
+    },
+    {
+     "sku": "LAT-ASADB-100-D5",
+     "type": "decant",
+     "volumeMl": 5,
+     "price": 33.9
+    },
+    {
+     "sku": "LAT-ASADB-100-D10",
+     "type": "decant",
+     "volumeMl": 10,
+     "price": 58.9
+    }
+   ]
+  },
+  {
+   "key": "yara",
+   "type": "perfume",
+   "sku": "LAT-YARA-100",
+   "name": "Yara",
+   "arabicName": "يارا",
+   "brand": "Lattafa",
+   "gender": "feminino",
+   "line": "yara",
+   "family": "gourmand",
+   "accords": [
+    {
+     "name": "Doce",
+     "weight": 90
+    },
+    {
+     "name": "Baunilha",
+     "weight": 82
+    },
+    {
+     "name": "Tropical",
+     "weight": 70
+    },
+    {
+     "name": "Atalcado",
+     "weight": 66
+    },
+    {
+     "name": "Almiscarado",
+     "weight": 55
+    }
+   ],
+   "notes": {
+    "saida": [
+     "Orquídea",
+     "Heliotrópio",
+     "Tangerina"
+    ],
+    "coracao": [
+     "Acorde gourmand",
+     "Frutas tropicais"
+    ],
+    "fundo": [
+     "Baunilha",
+     "Almíscar",
+     "Sândalo"
+    ]
+   },
+   "flatNotes": false,
+   "notesUndisclosed": false,
+   "axes": {
+    "doce": 9,
+    "fresco": 4,
+    "intenso": 6,
+    "sensual": 6,
+    "versatil": 8,
+    "amadeirado": 2,
+    "especiado": 0,
+    "floral": 6
+   },
+   "contexts": {
+    "quente": 55,
+    "frio": 80,
+    "primavera": 90,
+    "verao": 55,
+    "outono": 85,
+    "inverno": 75,
+    "trabalho": 75,
+    "encontro": 80,
+    "festa": 70,
+    "formal": 55,
+    "casual": 95,
+    "dia": 92,
+    "noite": 70
+   },
+   "fixation": 4,
+   "projection": 3,
+   "sensations": [
+    "docura",
+    "conforto",
+    "frescor"
+   ],
+   "tagline": "Cremosa, frutada e macia como um abraço.",
+   "story": "Um milk-shake de frutas em dia de sol, servido em taça de cristal. Doce, sim, mas com uma maciez de pele recém-hidratada.",
+   "persona": "Para quem é gentil e deixa saudade.",
+   "journey": [
+    "Tangerina e flores: alegre e levemente atalcada.",
+    "O lado cremoso assume, com frutas tropicais ao fundo.",
+    "Baunilha e almíscar, macios, bem perto da pele."
+   ],
+   "ifItWere": [
+    "Cashmere rosa",
+    "16h",
+    "Uma tarde sem compromisso",
+    "Pop suave"
+   ],
+   "auraColors": [
+    "#d79a6a",
+    "#d58aa0",
+    "#c9a08a"
+   ],
+   "references": [],
+   "variants": [
+    {
+     "sku": "LAT-YARA-100",
+     "type": "frasco",
+     "volumeMl": 100,
+     "price": 249.9
+    },
+    {
+     "sku": "LAT-YARA-100-D5",
+     "type": "decant",
+     "volumeMl": 5,
+     "price": 29.9
+    },
+    {
+     "sku": "LAT-YARA-100-D10",
+     "type": "decant",
+     "volumeMl": 10,
+     "price": 51.9
+    }
+   ]
+  },
+  {
+   "key": "yara-elixir",
+   "type": "perfume",
+   "sku": "LAT-YARAE-100",
+   "name": "Yara Elixir",
+   "arabicName": "يارا",
+   "brand": "Lattafa",
+   "gender": "feminino",
+   "line": "yara-elixir",
+   "family": "gourmand",
+   "accords": [
+    {
+     "name": "Frutado",
+     "weight": 88
+    },
+    {
+     "name": "Doce",
+     "weight": 88
+    },
+    {
+     "name": "Caramelo",
+     "weight": 72
+    },
+    {
+     "name": "Baunilha",
+     "weight": 70
+    },
+    {
+     "name": "Floral branco",
+     "weight": 45
+    }
+   ],
+   "notes": {
+    "saida": [
+     "Morango tostado",
+     "Cassis"
+    ],
+    "coracao": [
+     "Jasmim",
+     "Flor de laranjeira"
+    ],
+    "fundo": [
+     "Baunilha",
+     "Caramelo",
+     "Âmbar",
+     "Almíscar"
+    ]
+   },
+   "flatNotes": false,
+   "notesUndisclosed": false,
+   "axes": {
+    "doce": 10,
+    "fresco": 3,
+    "intenso": 8,
+    "sensual": 8,
+    "versatil": 5,
+    "amadeirado": 1,
+    "especiado": 1,
+    "floral": 5
+   },
+   "contexts": {
+    "quente": 35,
+    "frio": 90,
+    "primavera": 75,
+    "verao": 35,
+    "outono": 85,
+    "inverno": 85,
+    "trabalho": 45,
+    "encontro": 92,
+    "festa": 92,
+    "formal": 55,
+    "casual": 75,
+    "dia": 60,
+    "noite": 92
+   },
+   "fixation": 5,
+   "projection": 4,
+   "sensations": [
+    "docura",
+    "presenca",
+    "misterio"
+   ],
+   "tagline": "Morango tostado, caramelo e flor branca.",
+   "story": "A doçura que cresce e passa batom. Morango suculento na entrada, caramelo quente na saída e um rastro que puxa conversa.",
+   "persona": "Para quem gosta de ser notada com um sorriso.",
+   "journey": [
+    "Morango com marshmallow e cassis: suculento na hora.",
+    "Flores brancas equilibram o açúcar.",
+    "Caramelo, baunilha e âmbar formam um fundo denso."
+   ],
+   "ifItWere": [
+    "Cetim",
+    "21h",
+    "Uma festa antes da meia-noite",
+    "R&B"
+   ],
+   "auraColors": [
+    "#c4414d",
+    "#d8a0a0",
+    "#b9742f"
+   ],
+   "references": [],
+   "variants": [
+    {
+     "sku": "LAT-YARAE-100",
+     "type": "frasco",
+     "volumeMl": 100,
+     "price": 269.9
+    },
+    {
+     "sku": "LAT-YARAE-100-D5",
+     "type": "decant",
+     "volumeMl": 5,
+     "price": 31.9
+    },
+    {
+     "sku": "LAT-YARAE-100-D10",
+     "type": "decant",
+     "volumeMl": 10,
+     "price": 56.9
+    }
+   ]
+  },
+  {
+   "key": "fakhar-black",
+   "type": "perfume",
+   "sku": "LAT-FAKB-100",
+   "name": "Fakhar Black",
+   "arabicName": "فخر",
+   "brand": "Lattafa",
+   "gender": "masculino",
+   "line": "fakhar-black",
+   "family": "aromatico",
+   "accords": [
+    {
+     "name": "Aromático",
+     "weight": 88
+    },
+    {
+     "name": "Fresco especiado",
+     "weight": 80
+    },
+    {
+     "name": "Frutado",
+     "weight": 60
+    },
+    {
+     "name": "Amadeirado",
+     "weight": 60
+    },
+    {
+     "name": "Lavanda",
+     "weight": 55
+    }
+   ],
+   "notes": {
+    "saida": [
+     "Maçã",
+     "Bergamota",
+     "Gengibre"
+    ],
+    "coracao": [
+     "Lavanda",
+     "Sálvia",
+     "Zimbro",
+     "Gerânio"
+    ],
+    "fundo": [
+     "Fava tonka",
+     "Cedro",
+     "Vetiver",
+     "Madeira de âmbar"
+    ]
+   },
+   "flatNotes": false,
+   "notesUndisclosed": false,
+   "axes": {
+    "doce": 4,
+    "fresco": 8,
+    "intenso": 6,
+    "sensual": 6,
+    "versatil": 10,
+    "amadeirado": 6,
+    "especiado": 5,
+    "floral": 2
+   },
+   "contexts": {
+    "quente": 85,
+    "frio": 60,
+    "primavera": 95,
+    "verao": 82,
+    "outono": 80,
+    "inverno": 60,
+    "trabalho": 98,
+    "encontro": 82,
+    "festa": 75,
+    "formal": 85,
+    "casual": 95,
+    "dia": 98,
+    "noite": 70
+   },
+   "fixation": 4,
+   "projection": 3,
+   "sensations": [
+    "energia",
+    "elegancia",
+    "frescor"
+   ],
+   "tagline": "Maçã, gengibre e lavanda. Limpo e seguro.",
+   "story": "A camisa branca da perfumaria. Fresco o bastante para as nove da manhã, firme o bastante para o jantar.",
+   "persona": "Para quem resolve e segue em frente.",
+   "journey": [
+    "Maçã e gengibre: crocante, energético.",
+    "Lavanda e sálvia trazem o ar de banho tomado.",
+    "Cedro e tonka deixam um fundo seco e confiável."
+   ],
+   "ifItWere": [
+    "Algodão engomado",
+    "9h",
+    "Uma reunião importante",
+    "Eletrônica leve"
+   ],
+   "auraColors": [
+    "#8f9a4a",
+    "#6f7392",
+    "#6a5a45"
+   ],
+   "references": [
+    {
+     "name": "Y Eau de Parfum",
+     "brand": "Yves Saint Laurent",
+     "comment": "Perfil próximo: maçã, gengibre e sálvia sobre madeiras."
+    }
+   ],
+   "variants": [
+    {
+     "sku": "LAT-FAKB-100",
+     "type": "frasco",
+     "volumeMl": 100,
+     "price": 239.9
+    },
+    {
+     "sku": "LAT-FAKB-100-D5",
+     "type": "decant",
+     "volumeMl": 5,
+     "price": 28.9
+    },
+    {
+     "sku": "LAT-FAKB-100-D10",
+     "type": "decant",
+     "volumeMl": 10,
+     "price": 49.9
+    }
+   ]
+  },
+  {
+   "key": "fakhar-gold",
+   "type": "perfume",
+   "sku": "LAT-FAKG-100",
+   "name": "Fakhar Gold",
+   "arabicName": "فخر",
+   "brand": "Lattafa",
+   "gender": "compartilhavel",
+   "line": "fakhar-gold",
+   "family": "floral",
+   "accords": [
+    {
+     "name": "Floral branco",
+     "weight": 84
+    },
+    {
+     "name": "Âmbar",
+     "weight": 78
+    },
+    {
+     "name": "Fresco especiado",
+     "weight": 60
+    },
+    {
+     "name": "Couro",
+     "weight": 48
+    },
+    {
+     "name": "Cítrico",
+     "weight": 45
+    }
+   ],
+   "notes": {
+    "saida": [
+     "Toranja",
+     "Cardamomo",
+     "Pimenta-rosa"
+    ],
+    "coracao": [
+     "Tuberosa",
+     "Notas solares",
+     "Artemísia"
+    ],
+    "fundo": [
+     "Âmbar",
+     "Cashmeran",
+     "Couro",
+     "Ládano"
+    ]
+   },
+   "flatNotes": false,
+   "notesUndisclosed": false,
+   "axes": {
+    "doce": 6,
+    "fresco": 5,
+    "intenso": 8,
+    "sensual": 8,
+    "versatil": 6,
+    "amadeirado": 5,
+    "especiado": 6,
+    "floral": 7
+   },
+   "contexts": {
+    "quente": 50,
+    "frio": 80,
+    "primavera": 80,
+    "verao": 45,
+    "outono": 85,
+    "inverno": 78,
+    "trabalho": 50,
+    "encontro": 90,
+    "festa": 95,
+    "formal": 92,
+    "casual": 50,
+    "dia": 55,
+    "noite": 95
+   },
+   "fixation": 5,
+   "projection": 4,
+   "sensations": [
+    "luxo",
+    "presenca",
+    "energia"
+   ],
+   "tagline": "Flor branca ao sol, âmbar e couro macio.",
+   "story": "Um salão dourado no fim da tarde. A tuberosa brilha, o âmbar aquece e o couro dá a última palavra.",
+   "persona": "Para quem se veste bem até para ir ali.",
+   "journey": [
+    "Toranja e cardamomo: cítrico com tempero.",
+    "A tuberosa abre, solar e cremosa.",
+    "Âmbar e couro macio, com ar de noite de gala."
+   ],
+   "ifItWere": [
+    "Seda dourada",
+    "19h",
+    "Uma cerimônia",
+    "Cordas"
+   ],
+   "auraColors": [
+    "#d98a5a",
+    "#d9b060",
+    "#8a5a2a"
+   ],
+   "references": [],
+   "variants": [
+    {
+     "sku": "LAT-FAKG-100",
+     "type": "frasco",
+     "volumeMl": 100,
+     "price": 259.9
+    },
+    {
+     "sku": "LAT-FAKG-100-D5",
+     "type": "decant",
+     "volumeMl": 5,
+     "price": 30.9
+    },
+    {
+     "sku": "LAT-FAKG-100-D10",
+     "type": "decant",
+     "volumeMl": 10,
+     "price": 54.9
+    }
+   ]
+  },
+  {
+   "key": "eclaire",
+   "type": "perfume",
+   "sku": "LAT-ECLA-100",
+   "name": "Eclaire",
+   "arabicName": "إكلير",
+   "brand": "Lattafa",
+   "gender": "feminino",
+   "line": "eclaire",
+   "family": "gourmand",
+   "accords": [
+    {
+     "name": "Caramelo",
+     "weight": 92
+    },
+    {
+     "name": "Lactônico",
+     "weight": 84
+    },
+    {
+     "name": "Baunilha",
+     "weight": 80
+    },
+    {
+     "name": "Mel",
+     "weight": 60
+    },
+    {
+     "name": "Floral branco",
+     "weight": 35
+    }
+   ],
+   "notes": {
+    "saida": [
+     "Caramelo",
+     "Leite",
+     "Açúcar"
+    ],
+    "coracao": [
+     "Mel",
+     "Flores brancas"
+    ],
+    "fundo": [
+     "Baunilha",
+     "Pralinê",
+     "Almíscar"
+    ]
+   },
+   "flatNotes": false,
+   "notesUndisclosed": false,
+   "axes": {
+    "doce": 10,
+    "fresco": 1,
+    "intenso": 7,
+    "sensual": 7,
+    "versatil": 6,
+    "amadeirado": 1,
+    "especiado": 1,
+    "floral": 3
+   },
+   "contexts": {
+    "quente": 25,
+    "frio": 95,
+    "primavera": 60,
+    "verao": 25,
+    "outono": 90,
+    "inverno": 95,
+    "trabalho": 65,
+    "encontro": 85,
+    "festa": 65,
+    "formal": 50,
+    "casual": 95,
+    "dia": 80,
+    "noite": 82
+   },
+   "fixation": 5,
+   "projection": 3,
+   "sensations": [
+    "conforto",
+    "docura",
+    "luxo"
+   ],
+   "tagline": "Caramelo, leite e mel. Uma confeitaria fina.",
+   "story": "A porta de uma confeitaria abre no inverno. Caramelo ainda quente, leite, mel, e aquela vontade de ficar mais um pouco.",
+   "persona": "Para quem é aconchego em pessoa.",
+   "journey": [
+    "Caramelo e leite: doce imediato e cremoso.",
+    "O mel engrossa e flores brancas arejam.",
+    "Baunilha e pralinê, quentes, grudados no casaco."
+   ],
+   "ifItWere": [
+    "Manta de lã",
+    "10h",
+    "Um café em dia frio",
+    "Piano"
+   ],
+   "auraColors": [
+    "#b9742f",
+    "#d9b27a",
+    "#a0714a"
+   ],
+   "references": [
+    {
+     "name": "Bianco Latte",
+     "brand": "Giardini di Toscana",
+     "comment": "Citado por apreciadores pela mesma ideia de leite com caramelo."
+    }
+   ],
+   "variants": [
+    {
+     "sku": "LAT-ECLA-100",
+     "type": "frasco",
+     "volumeMl": 100,
+     "price": 289.9
+    },
+    {
+     "sku": "LAT-ECLA-100-D5",
+     "type": "decant",
+     "volumeMl": 5,
+     "price": 34.9
+    },
+    {
+     "sku": "LAT-ECLA-100-D10",
+     "type": "decant",
+     "volumeMl": 10,
+     "price": 60.9
+    }
+   ]
+  },
+  {
+   "key": "sublime",
+   "type": "perfume",
+   "sku": "LAT-SUBL-100",
+   "name": "Badee Al Oud Sublime",
+   "arabicName": "بديع العود",
+   "brand": "Lattafa",
+   "gender": "compartilhavel",
+   "line": "sublime",
+   "family": "frutado",
+   "accords": [
+    {
+     "name": "Frutado",
+     "weight": 92
+    },
+    {
+     "name": "Doce",
+     "weight": 70
+    },
+    {
+     "name": "Rosa",
+     "weight": 58
+    },
+    {
+     "name": "Baunilha",
+     "weight": 48
+    },
+    {
+     "name": "Patchouli",
+     "weight": 45
+    }
+   ],
+   "notes": {
+    "saida": [
+     "Maçã vermelha",
+     "Lichia",
+     "Rosa"
+    ],
+    "coracao": [
+     "Ameixa",
+     "Jasmim"
+    ],
+    "fundo": [
+     "Baunilha",
+     "Musgo",
+     "Patchouli"
+    ]
+   },
+   "flatNotes": false,
+   "notesUndisclosed": false,
+   "axes": {
+    "doce": 7,
+    "fresco": 5,
+    "intenso": 8,
+    "sensual": 7,
+    "versatil": 7,
+    "amadeirado": 3,
+    "especiado": 1,
+    "floral": 6
+   },
+   "contexts": {
+    "quente": 55,
+    "frio": 82,
+    "primavera": 90,
+    "verao": 52,
+    "outono": 90,
+    "inverno": 78,
+    "trabalho": 60,
+    "encontro": 88,
+    "festa": 92,
+    "formal": 70,
+    "casual": 85,
+    "dia": 78,
+    "noite": 85
+   },
+   "fixation": 5,
+   "projection": 4,
+   "sensations": [
+    "presenca",
+    "docura",
+    "energia"
+   ],
+   "tagline": "Maçã vermelha suculenta com rosa e musgo.",
+   "story": "Uma maçã mordida no meio de um jardim de rosas. Vibrante e magnética, com um fundo de terra que segura o açúcar.",
+   "persona": "Para quem chega e muda o clima do lugar.",
+   "journey": [
+    "Maçã e lichia: uma mordida suculenta.",
+    "Ameixa e jasmim deixam a fruta mais escura.",
+    "Musgo e patchouli dão profundidade à baunilha."
+   ],
+   "ifItWere": [
+    "Veludo vermelho",
+    "20h",
+    "Um jardim iluminado",
+    "Disco"
+   ],
+   "auraColors": [
+    "#a82f34",
+    "#7a2f4a",
+    "#6a4a35"
+   ],
+   "references": [],
+   "variants": [
+    {
+     "sku": "LAT-SUBL-100",
+     "type": "frasco",
+     "volumeMl": 100,
+     "price": 249.9
+    },
+    {
+     "sku": "LAT-SUBL-100-D5",
+     "type": "decant",
+     "volumeMl": 5,
+     "price": 29.9
+    },
+    {
+     "sku": "LAT-SUBL-100-D10",
+     "type": "decant",
+     "volumeMl": 10,
+     "price": 51.9
+    }
+   ]
+  },
+  {
+   "key": "victoria",
+   "type": "perfume",
+   "sku": "LAT-VICT-100",
+   "name": "Victoria",
+   "arabicName": "فيكتوريا",
+   "brand": "Lattafa",
+   "gender": "feminino",
+   "line": "victoria",
+   "family": "citrico",
+   "accords": [
+    {
+     "name": "Cítrico",
+     "weight": 88
+    },
+    {
+     "name": "Doce",
+     "weight": 76
+    },
+    {
+     "name": "Baunilha",
+     "weight": 68
+    },
+    {
+     "name": "Floral branco",
+     "weight": 50
+    }
+   ],
+   "notes": {
+    "saida": [
+     "Torta de limão"
+    ],
+    "coracao": [
+     "Neroli"
+    ],
+    "fundo": [
+     "Baunilha"
+    ]
+   },
+   "flatNotes": false,
+   "notesUndisclosed": false,
+   "axes": {
+    "doce": 8,
+    "fresco": 7,
+    "intenso": 5,
+    "sensual": 4,
+    "versatil": 8,
+    "amadeirado": 1,
+    "especiado": 0,
+    "floral": 5
+   },
+   "contexts": {
+    "quente": 88,
+    "frio": 50,
+    "primavera": 96,
+    "verao": 90,
+    "outono": 65,
+    "inverno": 45,
+    "trabalho": 82,
+    "encontro": 70,
+    "festa": 70,
+    "formal": 60,
+    "casual": 95,
+    "dia": 98,
+    "noite": 55
+   },
+   "fixation": 3,
+   "projection": 3,
+   "sensations": [
+    "frescor",
+    "docura",
+    "elegancia"
+   ],
+   "tagline": "Torta de limão, neroli e baunilha.",
+   "story": "Uma mesa posta no jardim: limão siciliano, merengue e flor de laranjeira na brisa. Leve, sem deixar de ser gostoso.",
+   "persona": "Para quem leva o bom humor aonde vai.",
+   "journey": [
+    "Limão cremoso, com açúcar de merengue.",
+    "O neroli limpa e ilumina.",
+    "Baunilha suave, quase pele."
+   ],
+   "ifItWere": [
+    "Linho claro",
+    "11h",
+    "Uma varanda com brisa",
+    "Bossa nova"
+   ],
+   "auraColors": [
+    "#d8c24a",
+    "#cfc79a",
+    "#c9a878"
+   ],
+   "references": [],
+   "variants": [
+    {
+     "sku": "LAT-VICT-100",
+     "type": "frasco",
+     "volumeMl": 100,
+     "price": 299.9
+    },
+    {
+     "sku": "LAT-VICT-100-D5",
+     "type": "decant",
+     "volumeMl": 5,
+     "price": 35.9
+    }
+   ]
+  },
+  {
+   "key": "musamam",
+   "type": "perfume",
+   "sku": "LAT-MUSW-100",
+   "name": "Musamam White Intense",
+   "arabicName": "مسمم",
+   "brand": "Lattafa",
+   "gender": "compartilhavel",
+   "line": "musamam",
+   "family": "amadeirado",
+   "accords": [
+    {
+     "name": "Amadeirado",
+     "weight": 80
+    },
+    {
+     "name": "Coco",
+     "weight": 74
+    },
+    {
+     "name": "Cítrico",
+     "weight": 58
+    },
+    {
+     "name": "Floral amarelo",
+     "weight": 54
+    },
+    {
+     "name": "Âmbar",
+     "weight": 50
+    }
+   ],
+   "notes": {
+    "saida": [
+     "Bergamota",
+     "Laranja",
+     "Especiarias"
+    ],
+    "coracao": [
+     "Coco",
+     "Ylang-ylang",
+     "Ambroxan"
+    ],
+    "fundo": [
+     "Sândalo",
+     "Benjoim",
+     "Almíscar"
+    ]
+   },
+   "flatNotes": false,
+   "notesUndisclosed": false,
+   "axes": {
+    "doce": 6,
+    "fresco": 6,
+    "intenso": 6,
+    "sensual": 7,
+    "versatil": 8,
+    "amadeirado": 8,
+    "especiado": 4,
+    "floral": 5
+   },
+   "contexts": {
+    "quente": 85,
+    "frio": 60,
+    "primavera": 90,
+    "verao": 88,
+    "outono": 75,
+    "inverno": 50,
+    "trabalho": 70,
+    "encontro": 85,
+    "festa": 78,
+    "formal": 75,
+    "casual": 88,
+    "dia": 90,
+    "noite": 75
+   },
+   "fixation": 4,
+   "projection": 3,
+   "sensations": [
+    "luxo",
+    "frescor",
+    "elegancia"
+   ],
+   "tagline": "Sândalo cremoso, coco e flor amarela.",
+   "story": "Pele dourada depois da praia, camisa de seda por cima. Cremoso, solar e muito bem resolvido.",
+   "persona": "Para quem parece estar sempre de férias.",
+   "journey": [
+    "Bergamota e laranja, com tempero sutil.",
+    "Coco e ylang-ylang: sol sobre a pele.",
+    "Sândalo sedoso, limpo e elegante."
+   ],
+   "ifItWere": [
+    "Seda crua",
+    "17h",
+    "Um terraço à beira-mar",
+    "House melódico"
+   ],
+   "auraColors": [
+    "#d9a24a",
+    "#dcc48a",
+    "#b58a5c"
+   ],
+   "references": [],
+   "variants": [
+    {
+     "sku": "LAT-MUSW-100",
+     "type": "frasco",
+     "volumeMl": 100,
+     "price": 289.9
+    },
+    {
+     "sku": "LAT-MUSW-100-D5",
+     "type": "decant",
+     "volumeMl": 5,
+     "price": 34.9
+    },
+    {
+     "sku": "LAT-MUSW-100-D10",
+     "type": "decant",
+     "volumeMl": 10,
+     "price": 60.9
+    }
+   ]
+  },
+  {
+   "key": "wazeer",
+   "type": "perfume",
+   "sku": "LAT-WAZR-100",
+   "name": "Al Noble Wazeer",
+   "arabicName": "النبيل",
+   "brand": "Lattafa",
+   "gender": "compartilhavel",
+   "line": "wazeer",
+   "family": "gourmand",
+   "accords": [
+    {
+     "name": "Chocolate",
+     "weight": 80
+    },
+    {
+     "name": "Frutado",
+     "weight": 66
+    },
+    {
+     "name": "Amadeirado",
+     "weight": 64
+    },
+    {
+     "name": "Fresco verde",
+     "weight": 48
+    },
+    {
+     "name": "Âmbar",
+     "weight": 46
+    }
+   ],
+   "notes": {
+    "saida": [
+     "Hortelã",
+     "Laranja-amarga",
+     "Bergamota",
+     "Zimbro"
+    ],
+    "coracao": [
+     "Chocolate",
+     "Caramelo",
+     "Pera",
+     "Íris",
+     "Framboesa"
+    ],
+    "fundo": [
+     "Âmbar",
+     "Baunilha",
+     "Sândalo",
+     "Cedro",
+     "Vetiver"
+    ]
+   },
+   "flatNotes": false,
+   "notesUndisclosed": false,
+   "axes": {
+    "doce": 7,
+    "fresco": 5,
+    "intenso": 7,
+    "sensual": 7,
+    "versatil": 6,
+    "amadeirado": 7,
+    "especiado": 4,
+    "floral": 2
+   },
+   "contexts": {
+    "quente": 40,
+    "frio": 88,
+    "primavera": 70,
+    "verao": 35,
+    "outono": 96,
+    "inverno": 88,
+    "trabalho": 65,
+    "encontro": 88,
+    "festa": 78,
+    "formal": 85,
+    "casual": 70,
+    "dia": 62,
+    "noite": 88
+   },
+   "fixation": 5,
+   "projection": 3,
+   "sensations": [
+    "luxo",
+    "misterio",
+    "elegancia"
+   ],
+   "tagline": "Chocolate com hortelã e madeiras nobres.",
+   "story": "Um bombom fino servido depois do jantar. Hortelã e laranja na primeira mordida; madeira, pera e íris no que fica.",
+   "persona": "Para quem tem gosto próprio e não explica.",
+   "journey": [
+    "Hortelã e laranja-amarga, refrescante e incomum.",
+    "Chocolate e caramelo com um toque de framboesa.",
+    "Madeiras e âmbar, com acabamento elegante."
+   ],
+   "ifItWere": [
+    "Camurça",
+    "20h",
+    "Um clube privado",
+    "Jazz contemporâneo"
+   ],
+   "auraColors": [
+    "#5f8a6a",
+    "#5a3320",
+    "#8a5f37"
+   ],
+   "references": [],
+   "variants": [
+    {
+     "sku": "LAT-WAZR-100",
+     "type": "frasco",
+     "volumeMl": 100,
+     "price": 309.9
+    }
+   ]
+  },
+  {
+   "key": "salvo",
+   "type": "perfume",
+   "sku": "MAL-SALV-100",
+   "name": "Salvo",
+   "arabicName": null,
+   "brand": "Maison Alhambra",
+   "gender": "masculino",
+   "line": "salvo",
+   "family": "aromatico",
+   "accords": [
+    {
+     "name": "Cítrico",
+     "weight": 84
+    },
+    {
+     "name": "Fresco especiado",
+     "weight": 84
+    },
+    {
+     "name": "Âmbar",
+     "weight": 62
+    },
+    {
+     "name": "Aromático",
+     "weight": 58
+    },
+    {
+     "name": "Lavanda",
+     "weight": 42
+    }
+   ],
+   "notes": {
+    "saida": [
+     "Bergamota",
+     "Pimenta-preta"
+    ],
+    "coracao": [
+     "Pimenta de Sichuan",
+     "Lavanda",
+     "Gerânio"
+    ],
+    "fundo": [
+     "Ambroxan",
+     "Cedro",
+     "Ládano"
+    ]
+   },
+   "flatNotes": false,
+   "notesUndisclosed": false,
+   "axes": {
+    "doce": 3,
+    "fresco": 9,
+    "intenso": 7,
+    "sensual": 7,
+    "versatil": 9,
+    "amadeirado": 6,
+    "especiado": 7,
+    "floral": 1
+   },
+   "contexts": {
+    "quente": 92,
+    "frio": 55,
+    "primavera": 92,
+    "verao": 92,
+    "outono": 75,
+    "inverno": 52,
+    "trabalho": 92,
+    "encontro": 85,
+    "festa": 82,
+    "formal": 75,
+    "casual": 98,
+    "dia": 98,
+    "noite": 75
+   },
+   "fixation": 4,
+   "projection": 4,
+   "sensations": [
+    "energia",
+    "frescor",
+    "presenca"
+   ],
+   "tagline": "Bergamota e pimenta, com fundo limpo e potente.",
+   "story": "Vento de estrada e céu aberto. A bergamota corta o ar, a pimenta dá atitude e o âmbar limpo vai longe.",
+   "persona": "Para quem está sempre indo a algum lugar.",
+   "journey": [
+    "Bergamota e pimenta: frescor imediato, com garra.",
+    "Lavanda e pimenta de Sichuan vibram.",
+    "Ambroxan e cedro: limpo, mineral e duradouro."
+   ],
+   "ifItWere": [
+    "Jeans escuro",
+    "8h",
+    "Uma estrada pela manhã",
+    "Rock"
+   ],
+   "auraColors": [
+    "#8f9a52",
+    "#4a6a62",
+    "#5a6a68"
+   ],
+   "references": [
+    {
+     "name": "Sauvage Eau de Parfum",
+     "brand": "Dior",
+     "comment": "Perfil próximo: bergamota, pimenta, lavanda e ambroxan."
+    }
+   ],
+   "variants": [
+    {
+     "sku": "MAL-SALV-100",
+     "type": "frasco",
+     "volumeMl": 100,
+     "price": 179.9
+    },
+    {
+     "sku": "MAL-SALV-100-D5",
+     "type": "decant",
+     "volumeMl": 5,
+     "price": 21.9
+    },
+    {
+     "sku": "MAL-SALV-100-D10",
+     "type": "decant",
+     "volumeMl": 10,
+     "price": 37.9
+    }
+   ]
+  },
+  {
+   "key": "jardin-de-reve",
+   "type": "perfume",
+   "sku": "MAL-JARD-100",
+   "name": "Jardin de Rêve",
+   "arabicName": null,
+   "brand": "Maison Alhambra",
+   "gender": "feminino",
+   "line": "jardin-de-reve",
+   "family": "floral",
+   "accords": [
+    {
+     "name": "Floral branco",
+     "weight": 90
+    },
+    {
+     "name": "Frutado",
+     "weight": 66
+    },
+    {
+     "name": "Fresco",
+     "weight": 62
+    },
+    {
+     "name": "Almiscarado",
+     "weight": 48
+    }
+   ],
+   "notes": {
+    "saida": [
+     "Magnólia",
+     "Pera",
+     "Bergamota"
+    ],
+    "coracao": [
+     "Jasmim",
+     "Lírio-do-vale",
+     "Orquídea"
+    ],
+    "fundo": [
+     "Almíscar",
+     "Baunilha",
+     "Cedro"
+    ]
+   },
+   "flatNotes": false,
+   "notesUndisclosed": false,
+   "axes": {
+    "doce": 4,
+    "fresco": 8,
+    "intenso": 4,
+    "sensual": 5,
+    "versatil": 10,
+    "amadeirado": 3,
+    "especiado": 0,
+    "floral": 10
+   },
+   "contexts": {
+    "quente": 90,
+    "frio": 50,
+    "primavera": 98,
+    "verao": 90,
+    "outono": 65,
+    "inverno": 42,
+    "trabalho": 98,
+    "encontro": 70,
+    "festa": 55,
+    "formal": 90,
+    "casual": 92,
+    "dia": 98,
+    "noite": 50
+   },
+   "fixation": 3,
+   "projection": 2,
+   "sensations": [
+    "elegancia",
+    "frescor",
+    "luxo"
+   ],
+   "tagline": "Buquê branco, pera e ar de jardim.",
+   "story": "Janelas abertas e flores recém-cortadas sobre a mesa. Clássico, luminoso e fácil de amar.",
+   "persona": "Para quem é elegante sem esforço.",
+   "journey": [
+    "Pera e magnólia, orvalhadas.",
+    "Jasmim e lírio-do-vale, um buquê branco.",
+    "Almíscar limpo, com leve baunilha."
+   ],
+   "ifItWere": [
+    "Organza",
+    "10h",
+    "Um almoço ao ar livre",
+    "Violoncelo"
+   ],
+   "auraColors": [
+    "#c9c27a",
+    "#d8d2a8",
+    "#c9a88a"
+   ],
+   "references": [
+    {
+     "name": "J'adore",
+     "brand": "Dior",
+     "comment": "Perfil próximo: buquê branco e frutado, luminoso."
+    }
+   ],
+   "variants": [
+    {
+     "sku": "MAL-JARD-100",
+     "type": "frasco",
+     "volumeMl": 100,
+     "price": 169.9
+    },
+    {
+     "sku": "MAL-JARD-100-D5",
+     "type": "decant",
+     "volumeMl": 5,
+     "price": 19.9
+    },
+    {
+     "sku": "MAL-JARD-100-D10",
+     "type": "decant",
+     "volumeMl": 10,
+     "price": 35.9
+    }
+   ]
+  },
+  {
+   "key": "leonie",
+   "type": "perfume",
+   "sku": "MAL-LEON-100",
+   "name": "Léonie",
+   "arabicName": null,
+   "brand": "Maison Alhambra",
+   "gender": "feminino",
+   "line": "leonie",
+   "family": "floral",
+   "accords": [
+    {
+     "name": "Floral branco",
+     "weight": 82
+    },
+    {
+     "name": "Lavanda",
+     "weight": 76
+    },
+    {
+     "name": "Baunilha",
+     "weight": 66
+    },
+    {
+     "name": "Cítrico",
+     "weight": 54
+    },
+    {
+     "name": "Almiscarado",
+     "weight": 45
+    }
+   ],
+   "notes": {
+    "saida": [
+     "Lavanda",
+     "Mandarina",
+     "Groselha-preta"
+    ],
+    "coracao": [
+     "Flor de laranjeira",
+     "Jasmim"
+    ],
+    "fundo": [
+     "Baunilha",
+     "Cedro",
+     "Almíscar"
+    ]
+   },
+   "flatNotes": false,
+   "notesUndisclosed": false,
+   "axes": {
+    "doce": 6,
+    "fresco": 6,
+    "intenso": 7,
+    "sensual": 7,
+    "versatil": 9,
+    "amadeirado": 3,
+    "especiado": 1,
+    "floral": 8
+   },
+   "contexts": {
+    "quente": 68,
+    "frio": 75,
+    "primavera": 92,
+    "verao": 62,
+    "outono": 88,
+    "inverno": 72,
+    "trabalho": 96,
+    "encontro": 88,
+    "festa": 78,
+    "formal": 90,
+    "casual": 88,
+    "dia": 92,
+    "noite": 80
+   },
+   "fixation": 4,
+   "projection": 3,
+   "sensations": [
+    "elegancia",
+    "energia",
+    "presenca"
+   ],
+   "tagline": "Lavanda, flor de laranjeira e baunilha.",
+   "story": "Um blazer bem cortado sobre um vestido de festa. A lavanda traz firmeza, a flor de laranjeira traz luz.",
+   "persona": "Para quem decide e encanta na mesma frase.",
+   "journey": [
+    "Lavanda com mandarina: vibrante e segura.",
+    "Flor de laranjeira e jasmim tomam a cena.",
+    "Baunilha e almíscar, com leve madeira."
+   ],
+   "ifItWere": [
+    "Alfaiataria marfim",
+    "18h",
+    "Do escritório ao jantar",
+    "Soul"
+   ],
+   "auraColors": [
+    "#9a8fb0",
+    "#dcc08a",
+    "#b88a5a"
+   ],
+   "references": [
+    {
+     "name": "Libre",
+     "brand": "Yves Saint Laurent",
+     "comment": "Perfil próximo: lavanda e flor de laranjeira com baunilha."
+    }
+   ],
+   "variants": [
+    {
+     "sku": "MAL-LEON-100",
+     "type": "frasco",
+     "volumeMl": 100,
+     "price": 179.9
+    },
+    {
+     "sku": "MAL-LEON-100-D5",
+     "type": "decant",
+     "volumeMl": 5,
+     "price": 21.9
+    },
+    {
+     "sku": "MAL-LEON-100-D10",
+     "type": "decant",
+     "volumeMl": 10,
+     "price": 37.9
+    }
+   ]
+  },
+  {
+   "key": "liquid-brun",
+   "type": "perfume",
+   "sku": "FAV-LIQB-100",
+   "name": "Liquid Brun",
+   "arabicName": null,
+   "brand": "French Avenue",
+   "gender": "masculino",
+   "line": "liquid-brun",
+   "family": "gourmand",
+   "accords": [
+    {
+     "name": "Baunilha",
+     "weight": 94
+    },
+    {
+     "name": "Especiado quente",
+     "weight": 78
+    },
+    {
+     "name": "Pralinê",
+     "weight": 64
+    },
+    {
+     "name": "Floral branco",
+     "weight": 44
+    },
+    {
+     "name": "Amadeirado",
+     "weight": 40
+    }
+   ],
+   "notes": {
+    "saida": [
+     "Canela",
+     "Flor de laranjeira",
+     "Cardamomo",
+     "Bergamota"
+    ],
+    "coracao": [
+     "Baunilha Bourbon",
+     "Elemi"
+    ],
+    "fundo": [
+     "Pralinê",
+     "Almíscar",
+     "Ambroxan",
+     "Madeira de guaiaco"
+    ]
+   },
+   "flatNotes": false,
+   "notesUndisclosed": false,
+   "axes": {
+    "doce": 9,
+    "fresco": 4,
+    "intenso": 9,
+    "sensual": 9,
+    "versatil": 7,
+    "amadeirado": 4,
+    "especiado": 8,
+    "floral": 3
+   },
+   "contexts": {
+    "quente": 38,
+    "frio": 94,
+    "primavera": 65,
+    "verao": 30,
+    "outono": 96,
+    "inverno": 95,
+    "trabalho": 60,
+    "encontro": 98,
+    "festa": 94,
+    "formal": 90,
+    "casual": 65,
+    "dia": 50,
+    "noite": 98
+   },
+   "fixation": 5,
+   "projection": 4,
+   "sensations": [
+    "luxo",
+    "misterio",
+    "conforto"
+   ],
+   "tagline": "Baunilha Bourbon, canela e flor de laranjeira.",
+   "story": "A baunilha em traje de gala. Canela e cardamomo acendem, a flor de laranjeira ilumina e o pralinê fecha a noite.",
+   "persona": "Para quem entende que detalhe é tudo.",
+   "journey": [
+    "Canela e cardamomo com luz de flor de laranjeira.",
+    "A baunilha Bourbon se abre, cremosa e nobre.",
+    "Pralinê e madeira de guaiaco, quentes por horas."
+   ],
+   "ifItWere": [
+    "Cashmere caramelo",
+    "21h",
+    "Um jantar à luz de velas",
+    "Contrabaixo"
+   ],
+   "auraColors": [
+    "#97552b",
+    "#744622",
+    "#a06a3a"
+   ],
+   "references": [
+    {
+     "name": "Althaïr",
+     "brand": "Parfums de Marly",
+     "comment": "Comparação recorrente em lojas e bases especializadas."
+    }
+   ],
+   "variants": [
+    {
+     "sku": "FAV-LIQB-100",
+     "type": "frasco",
+     "volumeMl": 100,
+     "price": 379.9
+    },
+    {
+     "sku": "FAV-LIQB-100-D5",
+     "type": "decant",
+     "volumeMl": 5,
+     "price": 45.9
+    },
+    {
+     "sku": "FAV-LIQB-100-D10",
+     "type": "decant",
+     "volumeMl": 10,
+     "price": 79.9
+    }
+   ]
+  },
+  {
+   "key": "sabah-al-ward",
+   "type": "perfume",
+   "sku": "AWA-SABA-100",
+   "name": "Sabah Al Ward",
+   "arabicName": "صباح الورد",
+   "brand": "Al Wataniah",
+   "gender": "feminino",
+   "line": "sabah-al-ward",
+   "family": "ambarado",
+   "accords": [
+    {
+     "name": "Baunilha",
+     "weight": 80
+    },
+    {
+     "name": "Floral branco",
+     "weight": 76
+    },
+    {
+     "name": "Cacau",
+     "weight": 68
+    },
+    {
+     "name": "Especiado suave",
+     "weight": 44
+    },
+    {
+     "name": "Patchouli",
+     "weight": 42
+    }
+   ],
+   "notes": {
+    "saida": [
+     "Pimenta-rosa",
+     "Mandarina"
+    ],
+    "coracao": [
+     "Flor de laranjeira",
+     "Cacau",
+     "Jasmim"
+    ],
+    "fundo": [
+     "Baunilha",
+     "Fava tonka",
+     "Patchouli"
+    ]
+   },
+   "flatNotes": false,
+   "notesUndisclosed": false,
+   "axes": {
+    "doce": 8,
+    "fresco": 3,
+    "intenso": 8,
+    "sensual": 10,
+    "versatil": 5,
+    "amadeirado": 3,
+    "especiado": 4,
+    "floral": 6
+   },
+   "contexts": {
+    "quente": 28,
+    "frio": 94,
+    "primavera": 60,
+    "verao": 25,
+    "outono": 90,
+    "inverno": 94,
+    "trabalho": 38,
+    "encontro": 98,
+    "festa": 94,
+    "formal": 72,
+    "casual": 50,
+    "dia": 35,
+    "noite": 98
+   },
+   "fixation": 5,
+   "projection": 4,
+   "sensations": [
+    "misterio",
+    "docura",
+    "presenca"
+   ],
+   "tagline": "Cacau, jasmim e baunilha. Sedução à meia-luz.",
+   "story": "O nome quer dizer manhã de rosas, mas o perfume é da noite. Flores brancas mergulhadas em cacau e baunilha escura.",
+   "persona": "Para quem seduz com o olhar.",
+   "journey": [
+    "Pimenta-rosa e mandarina, faiscantes.",
+    "Jasmim e cacau: branco e escuro ao mesmo tempo.",
+    "Baunilha, tonka e patchouli, profundos."
+   ],
+   "ifItWere": [
+    "Renda preta",
+    "23h",
+    "Uma mesa no canto",
+    "Tango eletrônico"
+   ],
+   "auraColors": [
+    "#c96a5a",
+    "#8a2f45",
+    "#5d3a30"
+   ],
+   "references": [],
+   "variants": [
+    {
+     "sku": "AWA-SABA-100",
+     "type": "frasco",
+     "volumeMl": 100,
+     "price": 190
+    },
+    {
+     "sku": "AWA-SABA-100-D5",
+     "type": "decant",
+     "volumeMl": 5,
+     "price": 22.9
+    },
+    {
+     "sku": "AWA-SABA-100-D10",
+     "type": "decant",
+     "volumeMl": 10,
+     "price": 39.9
+    }
+   ]
+  },
+  {
+   "key": "durrat",
+   "type": "perfume",
+   "sku": "AWA-DURR-85",
+   "name": "Durrat Al Aroos",
+   "arabicName": "درة العروس",
+   "brand": "Al Wataniah",
+   "gender": "feminino",
+   "line": "durrat",
+   "family": "amadeirado",
+   "accords": [
+    {
+     "name": "Baunilha",
+     "weight": 82
+    },
+    {
+     "name": "Atalcado",
+     "weight": 70
+    },
+    {
+     "name": "Amadeirado",
+     "weight": 62
+    },
+    {
+     "name": "Almiscarado",
+     "weight": 58
+    },
+    {
+     "name": "Âmbar",
+     "weight": 50
+    }
+   ],
+   "notes": {
+    "saida": [
+     "Orquídea"
+    ],
+    "coracao": [
+     "Baunilha",
+     "Cumaru"
+    ],
+    "fundo": [
+     "Almíscar",
+     "Sândalo",
+     "Âmbar"
+    ]
+   },
+   "flatNotes": false,
+   "notesUndisclosed": false,
+   "axes": {
+    "doce": 7,
+    "fresco": 3,
+    "intenso": 5,
+    "sensual": 7,
+    "versatil": 8,
+    "amadeirado": 6,
+    "especiado": 2,
+    "floral": 5
+   },
+   "contexts": {
+    "quente": 50,
+    "frio": 85,
+    "primavera": 80,
+    "verao": 45,
+    "outono": 90,
+    "inverno": 85,
+    "trabalho": 90,
+    "encontro": 82,
+    "festa": 55,
+    "formal": 88,
+    "casual": 88,
+    "dia": 82,
+    "noite": 75
+   },
+   "fixation": 4,
+   "projection": 2,
+   "sensations": [
+    "conforto",
+    "elegancia",
+    "luxo"
+   ],
+   "tagline": "Baunilha macia, sândalo e pele limpa.",
+   "story": "A pérola da noiva, em tradução livre. Íntimo e delicado: baunilha e madeira clara que só quem abraça percebe por inteiro.",
+   "persona": "Para quem prefere a intimidade ao palco.",
+   "journey": [
+    "Orquídea cremosa, quase silenciosa.",
+    "Baunilha e cumaru aquecem.",
+    "Sândalo e almíscar viram uma segunda pele."
+   ],
+   "ifItWere": [
+    "Seda pérola",
+    "7h",
+    "Um quarto claro",
+    "Harpa"
+   ],
+   "auraColors": [
+    "#d9a9b0",
+    "#c9a07a",
+    "#b99a7a"
+   ],
+   "references": [],
+   "variants": [
+    {
+     "sku": "AWA-DURR-85",
+     "type": "frasco",
+     "volumeMl": 85,
+     "price": 190
+    },
+    {
+     "sku": "AWA-DURR-85-D5",
+     "type": "decant",
+     "volumeMl": 5,
+     "price": 22.9
+    }
+   ]
+  },
+  {
+   "key": "shagaf",
+   "type": "perfume",
+   "sku": "AWA-SHAG-100",
+   "name": "Shagaf Al Ward",
+   "arabicName": "شغف الورد",
+   "brand": "Al Wataniah",
+   "gender": "feminino",
+   "line": "shagaf",
+   "family": "floral",
+   "accords": [
+    {
+     "name": "Floral branco",
+     "weight": 92
+    },
+    {
+     "name": "Rosa",
+     "weight": 76
+    },
+    {
+     "name": "Âmbar",
+     "weight": 56
+    },
+    {
+     "name": "Amadeirado",
+     "weight": 46
+    }
+   ],
+   "notes": {
+    "saida": [
+     "Jasmim",
+     "Osmanthus",
+     "Rosa de maio"
+    ],
+    "coracao": [
+     "Tuberosa",
+     "Narciso"
+    ],
+    "fundo": [
+     "Âmbar",
+     "Cedro"
+    ]
+   },
+   "flatNotes": false,
+   "notesUndisclosed": false,
+   "axes": {
+    "doce": 5,
+    "fresco": 5,
+    "intenso": 7,
+    "sensual": 8,
+    "versatil": 6,
+    "amadeirado": 4,
+    "especiado": 1,
+    "floral": 10
+   },
+   "contexts": {
+    "quente": 60,
+    "frio": 70,
+    "primavera": 95,
+    "verao": 55,
+    "outono": 82,
+    "inverno": 62,
+    "trabalho": 70,
+    "encontro": 90,
+    "festa": 75,
+    "formal": 96,
+    "casual": 62,
+    "dia": 78,
+    "noite": 82
+   },
+   "fixation": 4,
+   "projection": 3,
+   "sensations": [
+    "elegancia",
+    "luxo",
+    "misterio"
+   ],
+   "tagline": "Rosa, jasmim e tuberosa em buquê intenso.",
+   "story": "Paixão pelas rosas, em tradução livre. Um buquê opulento, do tipo que chega antes do cartão.",
+   "persona": "Para quem vive o romance sem economia.",
+   "journey": [
+    "Rosa, jasmim e osmanthus, com ar de damasco.",
+    "Tuberosa e narciso, opulentos.",
+    "Âmbar e cedro sustentam as flores."
+   ],
+   "ifItWere": [
+    "Tafetá",
+    "19h",
+    "Um camarim cheio de flores",
+    "Ópera"
+   ],
+   "auraColors": [
+    "#d08a8f",
+    "#d9c0a0",
+    "#a5713f"
+   ],
+   "references": [],
+   "variants": [
+    {
+     "sku": "AWA-SHAG-100",
+     "type": "frasco",
+     "volumeMl": 100,
+     "price": 190
+    },
+    {
+     "sku": "AWA-SHAG-100-D5",
+     "type": "decant",
+     "volumeMl": 5,
+     "price": 22.9
+    },
+    {
+     "sku": "AWA-SHAG-100-D10",
+     "type": "decant",
+     "volumeMl": 10,
+     "price": 39.9
+    }
+   ]
+  },
+  {
+   "key": "bs-angham",
+   "type": "splash",
+   "sku": "LAT-BS-ANGH",
+   "name": "Angham",
+   "arabicName": "أنغام",
+   "brand": "Lattafa",
+   "gender": "compartilhavel",
+   "line": "bs-angham",
+   "family": "gourmand",
+   "accords": [
+    {
+     "name": "Especiado suave",
+     "weight": 70
+    },
+    {
+     "name": "Pralinê",
+     "weight": 66
+    },
+    {
+     "name": "Lavanda",
+     "weight": 58
+    },
+    {
+     "name": "Baunilha",
+     "weight": 56
+    }
+   ],
+   "notes": {
+    "saida": [
+     "Gengibre",
+     "Mandarina",
+     "Pimenta-rosa"
+    ],
+    "coracao": [
+     "Lavanda",
+     "Pralinê",
+     "Cacau",
+     "Jasmim"
+    ],
+    "fundo": [
+     "Baunilha",
+     "Âmbar",
+     "Almíscar"
+    ]
+   },
+   "flatNotes": false,
+   "notesUndisclosed": false,
+   "axes": {
+    "doce": 7,
+    "fresco": 5,
+    "intenso": 5,
+    "sensual": 6,
+    "versatil": 8,
+    "amadeirado": 4,
+    "especiado": 5,
+    "floral": 4
+   },
+   "contexts": {
+    "quente": 55,
+    "frio": 85,
+    "primavera": 80,
+    "verao": 50,
+    "outono": 88,
+    "inverno": 82,
+    "trabalho": 70,
+    "encontro": 78,
+    "festa": 65,
+    "formal": 50,
+    "casual": 92,
+    "dia": 70,
+    "noite": 80
+   },
+   "fixation": 3,
+   "projection": 2,
+   "sensations": [
+    "conforto",
+    "elegancia",
+    "docura"
+   ],
+   "tagline": "Gengibre e lavanda sobre pralinê e cacau.",
+   "story": "Uma névoa macia para o corpo e o cabelo. Começa luminosa com gengibre e mandarina e termina num abraço de pralinê.",
+   "persona": "Para quem gosta de cheiro bom o dia inteiro, sem exagero.",
+   "journey": [
+    "Gengibre e mandarina: um brilho leve.",
+    "Lavanda, pralinê e cacau aquecem.",
+    "Baunilha e almíscar ficam perto da pele."
+   ],
+   "ifItWere": [
+    "Tricô",
+    "15h",
+    "Uma sala com sol de inverno",
+    "Violão"
+   ],
+   "auraColors": [
+    "#c9a15c",
+    "#a06a3a",
+    "#c9a878"
+   ],
+   "references": [],
+   "variants": [
+    {
+     "sku": "LAT-BS-ANGH",
+     "type": "splash",
+     "volumeMl": 200,
+     "price": 129.9
+    }
+   ]
+  },
+  {
+   "key": "bs-mayar",
+   "type": "splash",
+   "sku": "LAT-BS-MAYR",
+   "name": "Mayar Natural Intense",
+   "arabicName": "ميار",
+   "brand": "Lattafa",
+   "gender": "feminino",
+   "line": "bs-mayar",
+   "family": "frutado",
+   "accords": [
+    {
+     "name": "Aquático",
+     "weight": 80
+    },
+    {
+     "name": "Frutado",
+     "weight": 74
+    },
+    {
+     "name": "Floral branco",
+     "weight": 58
+    },
+    {
+     "name": "Almiscarado",
+     "weight": 50
+    }
+   ],
+   "notes": {
+    "saida": [
+     "Figo",
+     "Tangerina",
+     "Água de coco",
+     "Melão"
+    ],
+    "coracao": [
+     "Lírio-d’água",
+     "Jasmim",
+     "Lótus"
+    ],
+    "fundo": [
+     "Baunilha",
+     "Sândalo",
+     "Ambroxan",
+     "Almíscar"
+    ]
+   },
+   "flatNotes": false,
+   "notesUndisclosed": false,
+   "axes": {
+    "doce": 5,
+    "fresco": 9,
+    "intenso": 3,
+    "sensual": 4,
+    "versatil": 9,
+    "amadeirado": 3,
+    "especiado": 0,
+    "floral": 6
+   },
+   "contexts": {
+    "quente": 96,
+    "frio": 35,
+    "primavera": 90,
+    "verao": 98,
+    "outono": 55,
+    "inverno": 30,
+    "trabalho": 85,
+    "encontro": 60,
+    "festa": 55,
+    "formal": 40,
+    "casual": 96,
+    "dia": 96,
+    "noite": 40
+   },
+   "fixation": 2,
+   "projection": 2,
+   "sensations": [
+    "frescor",
+    "energia",
+    "docura"
+   ],
+   "tagline": "Água de coco, melão e flores aquáticas.",
+   "story": "Pele molhada de mar e uma fruta gelada na mão. Uma névoa para refrescar entre um compromisso e outro.",
+   "persona": "Para quem sente calor e quer se sentir limpo o dia todo.",
+   "journey": [
+    "Coco, melão e figo: gelado e suculento.",
+    "Lótus e lírio-d’água, limpos.",
+    "Sândalo e almíscar suaves."
+   ],
+   "ifItWere": [
+    "Linho branco",
+    "13h",
+    "Uma piscina à sombra",
+    "Bossa nova"
+   ],
+   "auraColors": [
+    "#5fb0a8",
+    "#a9d1c6",
+    "#c9b89a"
+   ],
+   "references": [],
+   "variants": [
+    {
+     "sku": "LAT-BS-MAYR",
+     "type": "splash",
+     "volumeMl": 200,
+     "price": 129.9
+    }
+   ]
+  },
+  {
+   "key": "bs-layan",
+   "type": "splash",
+   "sku": "LAT-BS-LAYN",
+   "name": "Layan",
+   "arabicName": "ليان",
+   "brand": "Lattafa",
+   "gender": "feminino",
+   "line": "bs-layan",
+   "family": "floral",
+   "accords": [],
+   "notes": {
+    "saida": [],
+    "coracao": [],
+    "fundo": []
+   },
+   "flatNotes": false,
+   "notesUndisclosed": true,
+   "axes": {
+    "doce": 6,
+    "fresco": 6,
+    "intenso": 3,
+    "sensual": 4,
+    "versatil": 8,
+    "amadeirado": 2,
+    "especiado": 0,
+    "floral": 8
+   },
+   "contexts": {
+    "quente": 80,
+    "frio": 60,
+    "primavera": 92,
+    "verao": 78,
+    "outono": 70,
+    "inverno": 55,
+    "trabalho": 80,
+    "encontro": 70,
+    "festa": 60,
+    "formal": 50,
+    "casual": 92,
+    "dia": 90,
+    "noite": 60
+   },
+   "fixation": 2,
+   "projection": 2,
+   "sensations": [
+    "docura",
+    "elegancia"
+   ],
+   "tagline": "Névoa rosada e delicada.",
+   "story": "Uma névoa leve para o corpo, da linha de perfume mists da Lattafa.",
+   "persona": "Para quem gosta de um cheiro delicado e fácil de usar.",
+   "journey": [
+    "",
+    "",
+    ""
+   ],
+   "ifItWere": [
+    "Algodão",
+    "10h",
+    "Um quarto claro",
+    "Piano"
+   ],
+   "auraColors": [
+    "#d79ab0",
+    "#e6b8c6",
+    "#c9a8a8"
+   ],
+   "references": [],
+   "variants": [
+    {
+     "sku": "LAT-BS-LAYN",
+     "type": "splash",
+     "volumeMl": 200,
+     "price": 129.9
+    }
+   ]
+  },
+  {
+   "key": "bs-sehr",
+   "type": "splash",
+   "sku": "LAT-BS-SEHR",
+   "name": "Sehr",
+   "arabicName": "سحر",
+   "brand": "Lattafa",
+   "gender": "compartilhavel",
+   "line": "bs-sehr",
+   "family": "ambarado",
+   "accords": [],
+   "notes": {
+    "saida": [],
+    "coracao": [],
+    "fundo": []
+   },
+   "flatNotes": false,
+   "notesUndisclosed": true,
+   "axes": {
+    "doce": 5,
+    "fresco": 4,
+    "intenso": 5,
+    "sensual": 6,
+    "versatil": 7,
+    "amadeirado": 5,
+    "especiado": 4,
+    "floral": 3
+   },
+   "contexts": {
+    "quente": 50,
+    "frio": 80,
+    "primavera": 70,
+    "verao": 45,
+    "outono": 85,
+    "inverno": 80,
+    "trabalho": 70,
+    "encontro": 80,
+    "festa": 70,
+    "formal": 60,
+    "casual": 85,
+    "dia": 60,
+    "noite": 85
+   },
+   "fixation": 2,
+   "projection": 2,
+   "sensations": [
+    "misterio",
+    "luxo"
+   ],
+   "tagline": "Névoa de frasco escuro, da mesma linha.",
+   "story": "Da linha de perfume mists da Lattafa. A curadoria ainda está confirmando a composição.",
+   "persona": "Para quem prefere tons escuros.",
+   "journey": [
+    "",
+    "",
+    ""
+   ],
+   "ifItWere": [
+    "Lã fria",
+    "20h",
+    "Um salão à meia-luz",
+    "Cordas"
+   ],
+   "auraColors": [
+    "#6a6a6a",
+    "#4a4038",
+    "#8a7a6a"
+   ],
+   "references": [],
+   "variants": [
+    {
+     "sku": "LAT-BS-SEHR",
+     "type": "splash",
+     "volumeMl": 200,
+     "price": 129.9
+    }
+   ]
+  },
+  {
+   "key": "bs-fakhar-rose",
+   "type": "splash",
+   "sku": "LAT-BS-FAKR",
+   "name": "Fakhar Rose",
+   "arabicName": "فخر",
+   "brand": "Lattafa",
+   "gender": "feminino",
+   "line": "fakhar-rose",
+   "family": "floral",
+   "accords": [
+    {
+     "name": "Floral branco",
+     "weight": 88
+    },
+    {
+     "name": "Frutado",
+     "weight": 58
+    },
+    {
+     "name": "Almiscarado",
+     "weight": 54
+    }
+   ],
+   "notes": {
+    "saida": [
+     "Romã",
+     "Lírio",
+     "Aldeídos"
+    ],
+    "coracao": [
+     "Tuberosa",
+     "Jasmim",
+     "Gardênia",
+     "Peônia",
+     "Rosa"
+    ],
+    "fundo": [
+     "Baunilha",
+     "Almíscar",
+     "Ambroxan",
+     "Sândalo"
+    ]
+   },
+   "flatNotes": false,
+   "notesUndisclosed": false,
+   "axes": {
+    "doce": 6,
+    "fresco": 6,
+    "intenso": 5,
+    "sensual": 6,
+    "versatil": 9,
+    "amadeirado": 3,
+    "especiado": 0,
+    "floral": 10
+   },
+   "contexts": {
+    "quente": 80,
+    "frio": 60,
+    "primavera": 95,
+    "verao": 78,
+    "outono": 72,
+    "inverno": 58,
+    "trabalho": 90,
+    "encontro": 75,
+    "festa": 60,
+    "formal": 70,
+    "casual": 92,
+    "dia": 92,
+    "noite": 60
+   },
+   "fixation": 2,
+   "projection": 2,
+   "sensations": [
+    "elegancia",
+    "docura",
+    "frescor"
+   ],
+   "tagline": "Buquê branco com romã e pele limpa.",
+   "story": "A versão em névoa do Fakhar Rose: um buquê branco e luminoso que refresca e perfuma de leve.",
+   "persona": "Para quem ama flores e reaplica sem culpa.",
+   "journey": [
+    "Romã e aldeídos: limpo e brilhante.",
+    "Tuberosa, jasmim e rosa em buquê.",
+    "Almíscar e sândalo, macios."
+   ],
+   "ifItWere": [
+    "Seda branca",
+    "11h",
+    "Um casamento no jardim",
+    "Harpa"
+   ],
+   "auraColors": [
+    "#e0a99a",
+    "#efe2cf",
+    "#c9b39a"
+   ],
+   "references": [],
+   "variants": [
+    {
+     "sku": "LAT-BS-FAKR",
+     "type": "splash",
+     "volumeMl": 200,
+     "price": 129.9
+    }
+   ]
+  },
+  {
+   "key": "ps-asad",
+   "type": "spray",
+   "sku": "LAT-PS-ASAD",
+   "name": "Asad",
+   "arabicName": "أسد",
+   "brand": "Lattafa",
+   "gender": "masculino",
+   "line": "asad",
+   "family": "ambarado",
+   "accords": [
+    {
+     "name": "Especiado quente",
+     "weight": 90
+    },
+    {
+     "name": "Âmbar",
+     "weight": 85
+    },
+    {
+     "name": "Baunilha",
+     "weight": 70
+    },
+    {
+     "name": "Tabaco",
+     "weight": 62
+    },
+    {
+     "name": "Café",
+     "weight": 45
+    }
+   ],
+   "notes": {
+    "saida": [
+     "Pimenta-preta",
+     "Abacaxi",
+     "Tabaco"
+    ],
+    "coracao": [
+     "Café",
+     "Íris",
+     "Patchouli"
+    ],
+    "fundo": [
+     "Âmbar",
+     "Baunilha",
+     "Benjoim",
+     "Ládano"
+    ]
+   },
+   "flatNotes": false,
+   "notesUndisclosed": false,
+   "axes": {
+    "doce": 6,
+    "fresco": 3,
+    "intenso": 6,
+    "sensual": 8,
+    "versatil": 6,
+    "amadeirado": 6,
+    "especiado": 9,
+    "floral": 1
+   },
+   "contexts": {
+    "quente": 25,
+    "frio": 95,
+    "primavera": 50,
+    "verao": 20,
+    "outono": 90,
+    "inverno": 98,
+    "trabalho": 45,
+    "encontro": 95,
+    "festa": 95,
+    "formal": 75,
+    "casual": 50,
+    "dia": 35,
+    "noite": 98
+   },
+   "fixation": 4,
+   "projection": 3,
+   "sensations": [
+    "presenca",
+    "misterio",
+    "energia"
+   ],
+   "tagline": "Pimenta quente sobre âmbar e baunilha.",
+   "story": "A mesma linha olfativa de Asad, em spray corporal: mais leve e fácil de reaplicar ao longo do dia.",
+   "persona": "Para quem tem presença e não precisa levantar a voz.",
+   "journey": [
+    "Pimenta e abacaxi: um impacto quente, com brilho de fruta.",
+    "O café aparece e a fragrância escurece, ficando mais séria.",
+    "Âmbar e baunilha colam na pele, como um couro morno."
+   ],
+   "ifItWere": [
+    "Couro escovado",
+    "22h",
+    "Um carro em silêncio, cidade acesa",
+    "Baixo e bateria lenta"
+   ],
+   "auraColors": [
+    "#8a5a2b",
+    "#4a2c1a",
+    "#b0692a"
+   ],
+   "references": [],
+   "variants": [
+    {
+     "sku": "LAT-PS-ASAD",
+     "type": "spray",
+     "volumeMl": 200,
+     "price": 79.9
+    }
+   ]
+  },
+  {
+   "key": "ps-asad-bourbon",
+   "type": "spray",
+   "sku": "LAT-PS-ASDB",
+   "name": "Asad Bourbon",
+   "arabicName": "أسد",
+   "brand": "Lattafa",
+   "gender": "masculino",
+   "line": "asad-bourbon",
+   "family": "ambarado",
+   "accords": [
+    {
+     "name": "Baunilha",
+     "weight": 92
+    },
+    {
+     "name": "Especiado quente",
+     "weight": 72
+    },
+    {
+     "name": "Cacau",
+     "weight": 66
+    },
+    {
+     "name": "Âmbar",
+     "weight": 64
+    },
+    {
+     "name": "Aromático",
+     "weight": 45
+    }
+   ],
+   "notes": {
+    "saida": [
+     "Pimenta-rosa",
+     "Lavanda",
+     "Ameixa mirabelle"
+    ],
+    "coracao": [
+     "Cacau",
+     "Davana",
+     "Noz-moscada"
+    ],
+    "fundo": [
+     "Baunilha Bourbon",
+     "Vetiver",
+     "Âmbar"
+    ]
+   },
+   "flatNotes": false,
+   "notesUndisclosed": false,
+   "axes": {
+    "doce": 8,
+    "fresco": 2,
+    "intenso": 5,
+    "sensual": 9,
+    "versatil": 5,
+    "amadeirado": 5,
+    "especiado": 8,
+    "floral": 1
+   },
+   "contexts": {
+    "quente": 20,
+    "frio": 96,
+    "primavera": 45,
+    "verao": 15,
+    "outono": 92,
+    "inverno": 98,
+    "trabalho": 35,
+    "encontro": 96,
+    "festa": 88,
+    "formal": 70,
+    "casual": 48,
+    "dia": 30,
+    "noite": 98
+   },
+   "fixation": 4,
+   "projection": 3,
+   "sensations": [
+    "misterio",
+    "conforto",
+    "luxo"
+   ],
+   "tagline": "Baunilha licorosa com cacau e especiarias.",
+   "story": "A mesma linha olfativa de Asad Bourbon, em spray corporal: mais leve e fácil de reaplicar ao longo do dia.",
+   "persona": "Para quem prefere conversas longas e luz baixa.",
+   "journey": [
+    "Lavanda e ameixa: aromático, com uma doçura de fruta madura.",
+    "Cacau e noz-moscada criam um calor de sobremesa amarga.",
+    "Baunilha Bourbon e âmbar, densos, sem pressa de ir embora."
+   ],
+   "ifItWere": [
+    "Veludo marrom",
+    "23h",
+    "Uma biblioteca com lareira",
+    "Saxofone"
+   ],
+   "auraColors": [
+    "#7a5a6a",
+    "#5a3320",
+    "#9a5a28"
+   ],
+   "references": [],
+   "variants": [
+    {
+     "sku": "LAT-PS-ASDB",
+     "type": "spray",
+     "volumeMl": 200,
+     "price": 84.9
+    }
+   ]
+  },
+  {
+   "key": "ps-eclaire",
+   "type": "spray",
+   "sku": "LAT-PS-ECLA",
+   "name": "Eclaire",
+   "arabicName": "إكلير",
+   "brand": "Lattafa",
+   "gender": "feminino",
+   "line": "eclaire",
+   "family": "gourmand",
+   "accords": [
+    {
+     "name": "Caramelo",
+     "weight": 92
+    },
+    {
+     "name": "Lactônico",
+     "weight": 84
+    },
+    {
+     "name": "Baunilha",
+     "weight": 80
+    },
+    {
+     "name": "Mel",
+     "weight": 60
+    },
+    {
+     "name": "Floral branco",
+     "weight": 35
+    }
+   ],
+   "notes": {
+    "saida": [
+     "Caramelo",
+     "Leite",
+     "Açúcar"
+    ],
+    "coracao": [
+     "Mel",
+     "Flores brancas"
+    ],
+    "fundo": [
+     "Baunilha",
+     "Pralinê",
+     "Almíscar"
+    ]
+   },
+   "flatNotes": false,
+   "notesUndisclosed": false,
+   "axes": {
+    "doce": 10,
+    "fresco": 1,
+    "intenso": 4,
+    "sensual": 7,
+    "versatil": 6,
+    "amadeirado": 1,
+    "especiado": 1,
+    "floral": 3
+   },
+   "contexts": {
+    "quente": 25,
+    "frio": 95,
+    "primavera": 60,
+    "verao": 25,
+    "outono": 90,
+    "inverno": 95,
+    "trabalho": 65,
+    "encontro": 85,
+    "festa": 65,
+    "formal": 50,
+    "casual": 95,
+    "dia": 80,
+    "noite": 82
+   },
+   "fixation": 4,
+   "projection": 2,
+   "sensations": [
+    "conforto",
+    "docura",
+    "luxo"
+   ],
+   "tagline": "Caramelo, leite e mel. Uma confeitaria fina.",
+   "story": "A mesma linha olfativa de Eclaire, em spray corporal: mais leve e fácil de reaplicar ao longo do dia.",
+   "persona": "Para quem é aconchego em pessoa.",
+   "journey": [
+    "Caramelo e leite: doce imediato e cremoso.",
+    "O mel engrossa e flores brancas arejam.",
+    "Baunilha e pralinê, quentes, grudados no casaco."
+   ],
+   "ifItWere": [
+    "Manta de lã",
+    "10h",
+    "Um café em dia frio",
+    "Piano"
+   ],
+   "auraColors": [
+    "#b9742f",
+    "#d9b27a",
+    "#a0714a"
+   ],
+   "references": [],
+   "variants": [
+    {
+     "sku": "LAT-PS-ECLA",
+     "type": "spray",
+     "volumeMl": 200,
+     "price": 84.9
+    }
+   ]
+  },
+  {
+   "key": "ps-fakhar",
+   "type": "spray",
+   "sku": "LAT-PS-FAKB",
+   "name": "Fakhar",
+   "arabicName": "فخر",
+   "brand": "Lattafa",
+   "gender": "masculino",
+   "line": "fakhar-black",
+   "family": "aromatico",
+   "accords": [
+    {
+     "name": "Aromático",
+     "weight": 88
+    },
+    {
+     "name": "Fresco especiado",
+     "weight": 80
+    },
+    {
+     "name": "Frutado",
+     "weight": 60
+    },
+    {
+     "name": "Amadeirado",
+     "weight": 60
+    },
+    {
+     "name": "Lavanda",
+     "weight": 55
+    }
+   ],
+   "notes": {
+    "saida": [
+     "Maçã",
+     "Bergamota",
+     "Gengibre"
+    ],
+    "coracao": [
+     "Lavanda",
+     "Sálvia",
+     "Zimbro",
+     "Gerânio"
+    ],
+    "fundo": [
+     "Fava tonka",
+     "Cedro",
+     "Vetiver",
+     "Madeira de âmbar"
+    ]
+   },
+   "flatNotes": false,
+   "notesUndisclosed": false,
+   "axes": {
+    "doce": 4,
+    "fresco": 8,
+    "intenso": 3,
+    "sensual": 6,
+    "versatil": 10,
+    "amadeirado": 6,
+    "especiado": 5,
+    "floral": 2
+   },
+   "contexts": {
+    "quente": 85,
+    "frio": 60,
+    "primavera": 95,
+    "verao": 82,
+    "outono": 80,
+    "inverno": 60,
+    "trabalho": 98,
+    "encontro": 82,
+    "festa": 75,
+    "formal": 85,
+    "casual": 95,
+    "dia": 98,
+    "noite": 70
+   },
+   "fixation": 4,
+   "projection": 2,
+   "sensations": [
+    "energia",
+    "elegancia",
+    "frescor"
+   ],
+   "tagline": "Maçã, gengibre e lavanda. Limpo e seguro.",
+   "story": "A mesma linha olfativa de Fakhar Black, em spray corporal: mais leve e fácil de reaplicar ao longo do dia.",
+   "persona": "Para quem resolve e segue em frente.",
+   "journey": [
+    "Maçã e gengibre: crocante, energético.",
+    "Lavanda e sálvia trazem o ar de banho tomado.",
+    "Cedro e tonka deixam um fundo seco e confiável."
+   ],
+   "ifItWere": [
+    "Algodão engomado",
+    "9h",
+    "Uma reunião importante",
+    "Eletrônica leve"
+   ],
+   "auraColors": [
+    "#8f9a4a",
+    "#6f7392",
+    "#6a5a45"
+   ],
+   "references": [],
+   "variants": [
+    {
+     "sku": "LAT-PS-FAKB",
+     "type": "spray",
+     "volumeMl": 200,
+     "price": 79.9
+    }
+   ]
+  },
+  {
+   "key": "ps-fakhar-rose",
+   "type": "spray",
+   "sku": "LAT-PS-FAKR",
+   "name": "Fakhar Rose",
+   "arabicName": "فخر",
+   "brand": "Lattafa",
+   "gender": "feminino",
+   "line": "fakhar-rose",
+   "family": "floral",
+   "accords": [
+    {
+     "name": "Floral branco",
+     "weight": 88
+    },
+    {
+     "name": "Frutado",
+     "weight": 58
+    },
+    {
+     "name": "Almiscarado",
+     "weight": 54
+    }
+   ],
+   "notes": {
+    "saida": [
+     "Romã",
+     "Lírio",
+     "Aldeídos"
+    ],
+    "coracao": [
+     "Tuberosa",
+     "Jasmim",
+     "Gardênia",
+     "Peônia",
+     "Rosa"
+    ],
+    "fundo": [
+     "Baunilha",
+     "Almíscar",
+     "Ambroxan",
+     "Sândalo"
+    ]
+   },
+   "flatNotes": false,
+   "notesUndisclosed": false,
+   "axes": {
+    "doce": 6,
+    "fresco": 6,
+    "intenso": 2,
+    "sensual": 6,
+    "versatil": 9,
+    "amadeirado": 3,
+    "especiado": 0,
+    "floral": 10
+   },
+   "contexts": {
+    "quente": 80,
+    "frio": 60,
+    "primavera": 95,
+    "verao": 78,
+    "outono": 72,
+    "inverno": 58,
+    "trabalho": 90,
+    "encontro": 75,
+    "festa": 60,
+    "formal": 70,
+    "casual": 92,
+    "dia": 92,
+    "noite": 60
+   },
+   "fixation": 2,
+   "projection": 1,
+   "sensations": [
+    "elegancia",
+    "docura",
+    "frescor"
+   ],
+   "tagline": "Buquê branco com romã e pele limpa.",
+   "story": "A mesma linha olfativa de Fakhar Rose, em spray corporal: mais leve e fácil de reaplicar ao longo do dia.",
+   "persona": "Para quem ama flores e reaplica sem culpa.",
+   "journey": [
+    "Romã e aldeídos: limpo e brilhante.",
+    "Tuberosa, jasmim e rosa em buquê.",
+    "Almíscar e sândalo, macios."
+   ],
+   "ifItWere": [
+    "Seda branca",
+    "11h",
+    "Um casamento no jardim",
+    "Harpa"
+   ],
+   "auraColors": [
+    "#e0a99a",
+    "#efe2cf",
+    "#c9b39a"
+   ],
+   "references": [],
+   "variants": [
+    {
+     "sku": "LAT-PS-FAKR",
+     "type": "spray",
+     "volumeMl": 200,
+     "price": 79.9
+    }
+   ]
+  },
+  {
+   "key": "ps-salvo",
+   "type": "spray",
+   "sku": "MAL-PS-SALV",
+   "name": "Salvo",
+   "arabicName": null,
+   "brand": "Maison Alhambra",
+   "gender": "masculino",
+   "line": "salvo",
+   "family": "aromatico",
+   "accords": [
+    {
+     "name": "Cítrico",
+     "weight": 84
+    },
+    {
+     "name": "Fresco especiado",
+     "weight": 84
+    },
+    {
+     "name": "Âmbar",
+     "weight": 62
+    },
+    {
+     "name": "Aromático",
+     "weight": 58
+    },
+    {
+     "name": "Lavanda",
+     "weight": 42
+    }
+   ],
+   "notes": {
+    "saida": [
+     "Bergamota",
+     "Pimenta-preta"
+    ],
+    "coracao": [
+     "Pimenta de Sichuan",
+     "Lavanda",
+     "Gerânio"
+    ],
+    "fundo": [
+     "Ambroxan",
+     "Cedro",
+     "Ládano"
+    ]
+   },
+   "flatNotes": false,
+   "notesUndisclosed": false,
+   "axes": {
+    "doce": 3,
+    "fresco": 9,
+    "intenso": 4,
+    "sensual": 7,
+    "versatil": 9,
+    "amadeirado": 6,
+    "especiado": 7,
+    "floral": 1
+   },
+   "contexts": {
+    "quente": 92,
+    "frio": 55,
+    "primavera": 92,
+    "verao": 92,
+    "outono": 75,
+    "inverno": 52,
+    "trabalho": 92,
+    "encontro": 85,
+    "festa": 82,
+    "formal": 75,
+    "casual": 98,
+    "dia": 98,
+    "noite": 75
+   },
+   "fixation": 4,
+   "projection": 3,
+   "sensations": [
+    "energia",
+    "frescor",
+    "presenca"
+   ],
+   "tagline": "Bergamota e pimenta, com fundo limpo e potente.",
+   "story": "A mesma linha olfativa de Salvo, em spray corporal: mais leve e fácil de reaplicar ao longo do dia.",
+   "persona": "Para quem está sempre indo a algum lugar.",
+   "journey": [
+    "Bergamota e pimenta: frescor imediato, com garra.",
+    "Lavanda e pimenta de Sichuan vibram.",
+    "Ambroxan e cedro: limpo, mineral e duradouro."
+   ],
+   "ifItWere": [
+    "Jeans escuro",
+    "8h",
+    "Uma estrada pela manhã",
+    "Rock"
+   ],
+   "auraColors": [
+    "#8f9a52",
+    "#4a6a62",
+    "#5a6a68"
+   ],
+   "references": [],
+   "variants": [
+    {
+     "sku": "MAL-PS-SALV",
+     "type": "spray",
+     "volumeMl": 200,
+     "price": 74.9
+    }
+   ]
+  },
+  {
+   "key": "ps-sublime",
+   "type": "spray",
+   "sku": "LAT-PS-SUBL",
+   "name": "Sublime",
+   "arabicName": "بديع العود",
+   "brand": "Lattafa",
+   "gender": "compartilhavel",
+   "line": "sublime",
+   "family": "frutado",
+   "accords": [
+    {
+     "name": "Frutado",
+     "weight": 92
+    },
+    {
+     "name": "Doce",
+     "weight": 70
+    },
+    {
+     "name": "Rosa",
+     "weight": 58
+    },
+    {
+     "name": "Baunilha",
+     "weight": 48
+    },
+    {
+     "name": "Patchouli",
+     "weight": 45
+    }
+   ],
+   "notes": {
+    "saida": [
+     "Maçã vermelha",
+     "Lichia",
+     "Rosa"
+    ],
+    "coracao": [
+     "Ameixa",
+     "Jasmim"
+    ],
+    "fundo": [
+     "Baunilha",
+     "Musgo",
+     "Patchouli"
+    ]
+   },
+   "flatNotes": false,
+   "notesUndisclosed": false,
+   "axes": {
+    "doce": 7,
+    "fresco": 5,
+    "intenso": 5,
+    "sensual": 7,
+    "versatil": 7,
+    "amadeirado": 3,
+    "especiado": 1,
+    "floral": 6
+   },
+   "contexts": {
+    "quente": 55,
+    "frio": 82,
+    "primavera": 90,
+    "verao": 52,
+    "outono": 90,
+    "inverno": 78,
+    "trabalho": 60,
+    "encontro": 88,
+    "festa": 92,
+    "formal": 70,
+    "casual": 85,
+    "dia": 78,
+    "noite": 85
+   },
+   "fixation": 4,
+   "projection": 3,
+   "sensations": [
+    "presenca",
+    "docura",
+    "energia"
+   ],
+   "tagline": "Maçã vermelha suculenta com rosa e musgo.",
+   "story": "A mesma linha olfativa de Badee Al Oud Sublime, em spray corporal: mais leve e fácil de reaplicar ao longo do dia.",
+   "persona": "Para quem chega e muda o clima do lugar.",
+   "journey": [
+    "Maçã e lichia: uma mordida suculenta.",
+    "Ameixa e jasmim deixam a fruta mais escura.",
+    "Musgo e patchouli dão profundidade à baunilha."
+   ],
+   "ifItWere": [
+    "Veludo vermelho",
+    "20h",
+    "Um jardim iluminado",
+    "Disco"
+   ],
+   "auraColors": [
+    "#a82f34",
+    "#7a2f4a",
+    "#6a4a35"
+   ],
+   "references": [],
+   "variants": [
+    {
+     "sku": "LAT-PS-SUBL",
+     "type": "spray",
+     "volumeMl": 200,
+     "price": 79.9
+    }
+   ]
+  },
+  {
+   "key": "ps-yara",
+   "type": "spray",
+   "sku": "LAT-PS-YARA",
+   "name": "Yara",
+   "arabicName": "يارا",
+   "brand": "Lattafa",
+   "gender": "feminino",
+   "line": "yara",
+   "family": "gourmand",
+   "accords": [
+    {
+     "name": "Doce",
+     "weight": 90
+    },
+    {
+     "name": "Baunilha",
+     "weight": 82
+    },
+    {
+     "name": "Tropical",
+     "weight": 70
+    },
+    {
+     "name": "Atalcado",
+     "weight": 66
+    },
+    {
+     "name": "Almiscarado",
+     "weight": 55
+    }
+   ],
+   "notes": {
+    "saida": [
+     "Orquídea",
+     "Heliotrópio",
+     "Tangerina"
+    ],
+    "coracao": [
+     "Acorde gourmand",
+     "Frutas tropicais"
+    ],
+    "fundo": [
+     "Baunilha",
+     "Almíscar",
+     "Sândalo"
+    ]
+   },
+   "flatNotes": false,
+   "notesUndisclosed": false,
+   "axes": {
+    "doce": 9,
+    "fresco": 4,
+    "intenso": 3,
+    "sensual": 6,
+    "versatil": 8,
+    "amadeirado": 2,
+    "especiado": 0,
+    "floral": 6
+   },
+   "contexts": {
+    "quente": 55,
+    "frio": 80,
+    "primavera": 90,
+    "verao": 55,
+    "outono": 85,
+    "inverno": 75,
+    "trabalho": 75,
+    "encontro": 80,
+    "festa": 70,
+    "formal": 55,
+    "casual": 95,
+    "dia": 92,
+    "noite": 70
+   },
+   "fixation": 4,
+   "projection": 2,
+   "sensations": [
+    "docura",
+    "conforto",
+    "frescor"
+   ],
+   "tagline": "Cremosa, frutada e macia como um abraço.",
+   "story": "A mesma linha olfativa de Yara, em spray corporal: mais leve e fácil de reaplicar ao longo do dia.",
+   "persona": "Para quem é gentil e deixa saudade.",
+   "journey": [
+    "Tangerina e flores: alegre e levemente atalcada.",
+    "O lado cremoso assume, com frutas tropicais ao fundo.",
+    "Baunilha e almíscar, macios, bem perto da pele."
+   ],
+   "ifItWere": [
+    "Cashmere rosa",
+    "16h",
+    "Uma tarde sem compromisso",
+    "Pop suave"
+   ],
+   "auraColors": [
+    "#d79a6a",
+    "#d58aa0",
+    "#c9a08a"
+   ],
+   "references": [],
+   "variants": [
+    {
+     "sku": "LAT-PS-YARA",
+     "type": "spray",
+     "volumeMl": 200,
+     "price": 79.9
+    }
+   ]
+  },
+  {
+   "key": "bbw-butterfly",
+   "type": "splash",
+   "sku": "BBW-FFM-BTFL",
+   "name": "Butterfly",
+   "arabicName": null,
+   "brand": "Bath & Body Works",
+   "gender": "feminino",
+   "line": "bbw-butterfly",
+   "family": "frutado",
+   "accords": [
+    {
+     "name": "Frutado",
+     "weight": 84
+    },
+    {
+     "name": "Atalcado",
+     "weight": 64
+    },
+    {
+     "name": "Baunilha",
+     "weight": 58
+    }
+   ],
+   "notes": {
+    "saida": [
+     "Framboesa",
+     "Íris",
+     "Baunilha"
+    ],
+    "coracao": [],
+    "fundo": []
+   },
+   "flatNotes": true,
+   "notesUndisclosed": false,
+   "axes": {
+    "doce": 7,
+    "fresco": 6,
+    "intenso": 3,
+    "sensual": 4,
+    "versatil": 9,
+    "amadeirado": 1,
+    "especiado": 0,
+    "floral": 6
+   },
+   "contexts": {
+    "quente": 85,
+    "frio": 55,
+    "primavera": 95,
+    "verao": 85,
+    "outono": 65,
+    "inverno": 50,
+    "trabalho": 82,
+    "encontro": 70,
+    "festa": 65,
+    "formal": 45,
+    "casual": 96,
+    "dia": 95,
+    "noite": 55
+   },
+   "fixation": 2,
+   "projection": 2,
+   "sensations": [
+    "docura",
+    "frescor",
+    "energia"
+   ],
+   "tagline": "Framboesa, íris e uma baunilha leve.",
+   "story": "Fine fragrance mist da Bath & Body Works: framboesa suculenta, íris atalcada e baunilha arejada. Leve e alegre.",
+   "persona": "Para quem gosta de um cheiro doce e jovem.",
+   "journey": [
+    "Framboesa: suculenta e alegre.",
+    "A íris deixa tudo mais macio.",
+    "Baunilha leve na pele."
+   ],
+   "ifItWere": [
+    "Tule lilás",
+    "16h",
+    "Um parque na primavera",
+    "Pop"
+   ],
+   "auraColors": [
+    "#b8324f",
+    "#9d93b8",
+    "#e2cfa8"
+   ],
+   "references": [],
+   "variants": [
+    {
+     "sku": "BBW-FFM-BTFL",
+     "type": "splash",
+     "volumeMl": 236,
+     "price": 139.9
+    }
+   ]
+  },
+  {
+   "key": "bbw-into-the-night",
+   "type": "splash",
+   "sku": "BBW-FFM-INTN",
+   "name": "Into the Night",
+   "arabicName": null,
+   "brand": "Bath & Body Works",
+   "gender": "feminino",
+   "line": "bbw-into-the-night",
+   "family": "ambarado",
+   "accords": [
+    {
+     "name": "Frutado escuro",
+     "weight": 78
+    },
+    {
+     "name": "Rosa",
+     "weight": 62
+    },
+    {
+     "name": "Âmbar",
+     "weight": 60
+    },
+    {
+     "name": "Patchouli",
+     "weight": 50
+    }
+   ],
+   "notes": {
+    "saida": [
+     "Pomelo rosa",
+     "Amora silvestre",
+     "Framboesa negra"
+    ],
+    "coracao": [
+     "Rosa turca",
+     "Jasmim"
+    ],
+    "fundo": [
+     "Patchouli",
+     "Baunilha",
+     "Almíscar moca",
+     "Âmbar"
+    ]
+   },
+   "flatNotes": false,
+   "notesUndisclosed": false,
+   "axes": {
+    "doce": 7,
+    "fresco": 3,
+    "intenso": 6,
+    "sensual": 8,
+    "versatil": 6,
+    "amadeirado": 4,
+    "especiado": 2,
+    "floral": 6
+   },
+   "contexts": {
+    "quente": 35,
+    "frio": 92,
+    "primavera": 62,
+    "verao": 30,
+    "outono": 90,
+    "inverno": 92,
+    "trabalho": 40,
+    "encontro": 95,
+    "festa": 90,
+    "formal": 60,
+    "casual": 60,
+    "dia": 30,
+    "noite": 98
+   },
+   "fixation": 3,
+   "projection": 2,
+   "sensations": [
+    "misterio",
+    "docura",
+    "presenca"
+   ],
+   "tagline": "Frutas escuras, rosa e âmbar.",
+   "story": "Fine fragrance mist da Bath & Body Works. Frutas escuras com açúcar, rosa turca e um fundo de âmbar e almíscar com toque de café.",
+   "persona": "Para quem gosta da noite e de um doce misterioso.",
+   "journey": [
+    "Pomelo e frutas escuras açucaradas.",
+    "Rosa turca e jasmim, aveludados.",
+    "Patchouli, âmbar e almíscar moca."
+   ],
+   "ifItWere": [
+    "Veludo preto",
+    "22h",
+    "Um terraço sob estrelas",
+    "R&B"
+   ],
+   "auraColors": [
+    "#5a2140",
+    "#9e2e48",
+    "#8a5a2b"
+   ],
+   "references": [],
+   "variants": [
+    {
+     "sku": "BBW-FFM-INTN",
+     "type": "splash",
+     "volumeMl": 236,
+     "price": 139.9
+    }
+   ]
+  },
+  {
+   "key": "vs-bombshell-mist",
+   "type": "splash",
+   "sku": "VS-MIST-BOMB",
+   "name": "Bombshell",
+   "arabicName": null,
+   "brand": "Victoria's Secret",
+   "gender": "feminino",
+   "line": "bombshell",
+   "family": "floral",
+   "accords": [
+    {
+     "name": "Floral",
+     "weight": 86
+    },
+    {
+     "name": "Frutado",
+     "weight": 62
+    },
+    {
+     "name": "Baunilha",
+     "weight": 48
+    }
+   ],
+   "notes": {
+    "saida": [
+     "Peônia",
+     "Orquídea baunilha"
+    ],
+    "coracao": [],
+    "fundo": []
+   },
+   "flatNotes": true,
+   "notesUndisclosed": false,
+   "axes": {
+    "doce": 6,
+    "fresco": 6,
+    "intenso": 4,
+    "sensual": 5,
+    "versatil": 9,
+    "amadeirado": 1,
+    "especiado": 0,
+    "floral": 9
+   },
+   "contexts": {
+    "quente": 85,
+    "frio": 60,
+    "primavera": 96,
+    "verao": 85,
+    "outono": 68,
+    "inverno": 52,
+    "trabalho": 85,
+    "encontro": 78,
+    "festa": 72,
+    "formal": 55,
+    "casual": 95,
+    "dia": 95,
+    "noite": 60
+   },
+   "fixation": 2,
+   "projection": 2,
+   "sensations": [
+    "energia",
+    "elegancia",
+    "docura"
+   ],
+   "tagline": "Peônia e orquídea baunilha, solares.",
+   "story": "A névoa da linha Bombshell: floral, solar e confiante, construída em torno da peônia e da orquídea baunilha.",
+   "persona": "Para quem entra rindo e sai lembrada.",
+   "journey": [
+    "Peônia fresca e brilhante.",
+    "A orquídea baunilha amacia.",
+    "Fica um floral leve na pele."
+   ],
+   "ifItWere": [
+    "Seda estampada",
+    "14h",
+    "Um rooftop de dia",
+    "Pop"
+   ],
+   "auraColors": [
+    "#e3a3b4",
+    "#e2cfa8",
+    "#d9b59a"
+   ],
+   "references": [],
+   "variants": [
+    {
+     "sku": "VS-MIST-BOMB",
+     "type": "splash",
+     "volumeMl": 250,
+     "price": 159.9
+    }
+   ]
+  },
+  {
+   "key": "vs-pure-seduction-mist",
+   "type": "splash",
+   "sku": "VS-MIST-PURE",
+   "name": "Pure Seduction",
+   "arabicName": null,
+   "brand": "Victoria's Secret",
+   "gender": "feminino",
+   "line": "vs-pure-seduction-mist",
+   "family": "frutado",
+   "accords": [
+    {
+     "name": "Frutado",
+     "weight": 88
+    },
+    {
+     "name": "Floral",
+     "weight": 58
+    },
+    {
+     "name": "Doce",
+     "weight": 56
+    }
+   ],
+   "notes": {
+    "saida": [
+     "Ameixa vermelha",
+     "Frésia",
+     "Melão"
+    ],
+    "coracao": [],
+    "fundo": []
+   },
+   "flatNotes": true,
+   "notesUndisclosed": false,
+   "axes": {
+    "doce": 8,
+    "fresco": 6,
+    "intenso": 4,
+    "sensual": 6,
+    "versatil": 8,
+    "amadeirado": 1,
+    "especiado": 0,
+    "floral": 6
+   },
+   "contexts": {
+    "quente": 85,
+    "frio": 55,
+    "primavera": 92,
+    "verao": 85,
+    "outono": 68,
+    "inverno": 52,
+    "trabalho": 72,
+    "encontro": 85,
+    "festa": 80,
+    "formal": 45,
+    "casual": 92,
+    "dia": 85,
+    "noite": 70
+   },
+   "fixation": 2,
+   "projection": 2,
+   "sensations": [
+    "docura",
+    "misterio"
+   ],
+   "tagline": "Ameixa vermelha e frésia.",
+   "story": "Clássica da Victoria’s Secret: ameixa vermelha suculenta com frésia e melão.",
+   "persona": "Para quem gosta de doce frutado e marcante na medida.",
+   "journey": [
+    "Ameixa e melão, suculentos.",
+    "A frésia areja.",
+    "Fica um doce frutado leve."
+   ],
+   "ifItWere": [
+    "Cetim vermelho",
+    "19h",
+    "Uma festa de aniversário",
+    "Pop dançante"
+   ],
+   "auraColors": [
+    "#8a2c40",
+    "#e9e0f0",
+    "#c9d17a"
+   ],
+   "references": [],
+   "variants": [
+    {
+     "sku": "VS-MIST-PURE",
+     "type": "splash",
+     "volumeMl": 250,
+     "price": 149.9
+    }
+   ]
+  },
+  {
+   "key": "vs-bare-vanilla-mist",
+   "type": "splash",
+   "sku": "VS-MIST-BARE",
+   "name": "Bare Vanilla",
+   "arabicName": null,
+   "brand": "Victoria's Secret",
+   "gender": "feminino",
+   "line": "bare-vanilla",
+   "family": "gourmand",
+   "accords": [
+    {
+     "name": "Baunilha",
+     "weight": 90
+    },
+    {
+     "name": "Doce",
+     "weight": 72
+    },
+    {
+     "name": "Almiscarado",
+     "weight": 52
+    }
+   ],
+   "notes": {
+    "saida": [
+     "Bergamota",
+     "Flor de macieira"
+    ],
+    "coracao": [
+     "Orquídea",
+     "Açúcar"
+    ],
+    "fundo": [
+     "Baunilha",
+     "Almíscar"
+    ]
+   },
+   "flatNotes": false,
+   "notesUndisclosed": false,
+   "axes": {
+    "doce": 9,
+    "fresco": 3,
+    "intenso": 4,
+    "sensual": 7,
+    "versatil": 8,
+    "amadeirado": 2,
+    "especiado": 0,
+    "floral": 3
+   },
+   "contexts": {
+    "quente": 55,
+    "frio": 90,
+    "primavera": 75,
+    "verao": 50,
+    "outono": 88,
+    "inverno": 90,
+    "trabalho": 80,
+    "encontro": 85,
+    "festa": 60,
+    "formal": 50,
+    "casual": 95,
+    "dia": 80,
+    "noite": 80
+   },
+   "fixation": 2,
+   "projection": 2,
+   "sensations": [
+    "conforto",
+    "docura"
+   ],
+   "tagline": "Baunilha macia e açúcar.",
+   "story": "A baunilha mais fácil de usar: macia, doce e próxima da pele.",
+   "persona": "Para quem tem a baunilha como assinatura.",
+   "journey": [
+    "Bergamota e flor de macieira, leves.",
+    "Orquídea e açúcar.",
+    "Baunilha e almíscar, macios."
+   ],
+   "ifItWere": [
+    "Moletom",
+    "9h",
+    "Uma cozinha de manhã",
+    "Lo-fi"
+   ],
+   "auraColors": [
+    "#d9b27a",
+    "#e8d9b8",
+    "#c9a878"
+   ],
+   "references": [],
+   "variants": [
+    {
+     "sku": "VS-MIST-BARE",
+     "type": "splash",
+     "volumeMl": 250,
+     "price": 159.9
+    }
+   ]
+  },
+  {
+   "key": "vs-bombshell-locao",
+   "type": "locao",
+   "sku": "VS-LOC-BOMB",
+   "name": "Bombshell",
+   "arabicName": null,
+   "brand": "Victoria's Secret",
+   "gender": "feminino",
+   "line": "bombshell",
+   "family": "floral",
+   "accords": [
+    {
+     "name": "Floral",
+     "weight": 86
+    },
+    {
+     "name": "Frutado",
+     "weight": 62
+    },
+    {
+     "name": "Baunilha",
+     "weight": 48
+    }
+   ],
+   "notes": {
+    "saida": [
+     "Peônia",
+     "Orquídea baunilha"
+    ],
+    "coracao": [],
+    "fundo": []
+   },
+   "flatNotes": true,
+   "notesUndisclosed": false,
+   "axes": {
+    "doce": 6,
+    "fresco": 6,
+    "intenso": 1,
+    "sensual": 5,
+    "versatil": 9,
+    "amadeirado": 1,
+    "especiado": 0,
+    "floral": 9
+   },
+   "contexts": {
+    "quente": 85,
+    "frio": 60,
+    "primavera": 96,
+    "verao": 85,
+    "outono": 68,
+    "inverno": 52,
+    "trabalho": 85,
+    "encontro": 78,
+    "festa": 72,
+    "formal": 55,
+    "casual": 95,
+    "dia": 95,
+    "noite": 60
+   },
+   "fixation": 2,
+   "projection": 1,
+   "sensations": [
+    "energia",
+    "elegancia",
+    "docura"
+   ],
+   "tagline": "Peônia e orquídea baunilha, solares, em loção hidratante.",
+   "story": "A fragrância de Bombshell em uma loção que hidrata e perfuma de leve. Use após o banho, antes do perfume ou do splash.",
+   "persona": "Para quem entra rindo e sai lembrada.",
+   "journey": [
+    "Peônia fresca e brilhante.",
+    "A orquídea baunilha amacia.",
+    "Fica um floral leve na pele."
+   ],
+   "ifItWere": [
+    "Seda estampada",
+    "14h",
+    "Um rooftop de dia",
+    "Pop"
+   ],
+   "auraColors": [
+    "#e3a3b4",
+    "#e2cfa8",
+    "#d9b59a"
+   ],
+   "references": [],
+   "variants": [
+    {
+     "sku": "VS-LOC-BOMB",
+     "type": "locao",
+     "volumeMl": 236,
+     "price": 129.9
+    }
+   ]
+  },
+  {
+   "key": "vs-bare-vanilla-locao",
+   "type": "locao",
+   "sku": "VS-LOC-BARE",
+   "name": "Bare Vanilla",
+   "arabicName": null,
+   "brand": "Victoria's Secret",
+   "gender": "feminino",
+   "line": "bare-vanilla",
+   "family": "gourmand",
+   "accords": [
+    {
+     "name": "Baunilha",
+     "weight": 90
+    },
+    {
+     "name": "Doce",
+     "weight": 72
+    },
+    {
+     "name": "Almiscarado",
+     "weight": 52
+    }
+   ],
+   "notes": {
+    "saida": [
+     "Bergamota",
+     "Flor de macieira"
+    ],
+    "coracao": [
+     "Orquídea",
+     "Açúcar"
+    ],
+    "fundo": [
+     "Baunilha",
+     "Almíscar"
+    ]
+   },
+   "flatNotes": false,
+   "notesUndisclosed": false,
+   "axes": {
+    "doce": 9,
+    "fresco": 3,
+    "intenso": 1,
+    "sensual": 7,
+    "versatil": 8,
+    "amadeirado": 2,
+    "especiado": 0,
+    "floral": 3
+   },
+   "contexts": {
+    "quente": 55,
+    "frio": 90,
+    "primavera": 75,
+    "verao": 50,
+    "outono": 88,
+    "inverno": 90,
+    "trabalho": 80,
+    "encontro": 85,
+    "festa": 60,
+    "formal": 50,
+    "casual": 95,
+    "dia": 80,
+    "noite": 80
+   },
+   "fixation": 2,
+   "projection": 1,
+   "sensations": [
+    "conforto",
+    "docura"
+   ],
+   "tagline": "Baunilha macia e açúcar, em loção hidratante.",
+   "story": "A fragrância de Bare Vanilla em uma loção que hidrata e perfuma de leve. Use após o banho, antes do perfume ou do splash.",
+   "persona": "Para quem tem a baunilha como assinatura.",
+   "journey": [
+    "Bergamota e flor de macieira, leves.",
+    "Orquídea e açúcar.",
+    "Baunilha e almíscar, macios."
+   ],
+   "ifItWere": [
+    "Moletom",
+    "9h",
+    "Uma cozinha de manhã",
+    "Lo-fi"
+   ],
+   "auraColors": [
+    "#d9b27a",
+    "#e8d9b8",
+    "#c9a878"
+   ],
+   "references": [],
+   "variants": [
+    {
+     "sku": "VS-LOC-BARE",
+     "type": "locao",
+     "volumeMl": 236,
+     "price": 129.9
+    }
+   ]
+  },
+  {
+   "key": "locao-yara",
+   "type": "locao",
+   "sku": "AAZ-LOC-YARA",
+   "name": "Yara",
+   "arabicName": "يارا",
+   "brand": "Ard Al Zaafaran",
+   "gender": "feminino",
+   "line": "yara",
+   "family": "gourmand",
+   "accords": [
+    {
+     "name": "Doce",
+     "weight": 90
+    },
+    {
+     "name": "Baunilha",
+     "weight": 82
+    },
+    {
+     "name": "Tropical",
+     "weight": 70
+    },
+    {
+     "name": "Atalcado",
+     "weight": 66
+    },
+    {
+     "name": "Almiscarado",
+     "weight": 55
+    }
+   ],
+   "notes": {
+    "saida": [
+     "Orquídea",
+     "Heliotrópio",
+     "Tangerina"
+    ],
+    "coracao": [
+     "Acorde gourmand",
+     "Frutas tropicais"
+    ],
+    "fundo": [
+     "Baunilha",
+     "Almíscar",
+     "Sândalo"
+    ]
+   },
+   "flatNotes": false,
+   "notesUndisclosed": false,
+   "axes": {
+    "doce": 9,
+    "fresco": 4,
+    "intenso": 2,
+    "sensual": 6,
+    "versatil": 8,
+    "amadeirado": 2,
+    "especiado": 0,
+    "floral": 6
+   },
+   "contexts": {
+    "quente": 55,
+    "frio": 80,
+    "primavera": 90,
+    "verao": 55,
+    "outono": 85,
+    "inverno": 75,
+    "trabalho": 75,
+    "encontro": 80,
+    "festa": 70,
+    "formal": 55,
+    "casual": 95,
+    "dia": 92,
+    "noite": 70
+   },
+   "fixation": 2,
+   "projection": 1,
+   "sensations": [
+    "docura",
+    "conforto",
+    "frescor"
+   ],
+   "tagline": "Cremosa, frutada e macia como um abraço, em loção hidratante.",
+   "story": "A fragrância de Yara em uma loção que hidrata e perfuma de leve. Use após o banho, antes do perfume ou do splash.",
+   "persona": "Para quem é gentil e deixa saudade.",
+   "journey": [
+    "Tangerina e flores: alegre e levemente atalcada.",
+    "O lado cremoso assume, com frutas tropicais ao fundo.",
+    "Baunilha e almíscar, macios, bem perto da pele."
+   ],
+   "ifItWere": [
+    "Cashmere rosa",
+    "16h",
+    "Uma tarde sem compromisso",
+    "Pop suave"
+   ],
+   "auraColors": [
+    "#d79a6a",
+    "#d58aa0",
+    "#c9a08a"
+   ],
+   "references": [],
+   "variants": [
+    {
+     "sku": "AAZ-LOC-YARA",
+     "type": "locao",
+     "volumeMl": 45,
+     "price": 59.9
+    }
+   ]
+  }
+ ]
+}

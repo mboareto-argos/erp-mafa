@@ -11,6 +11,7 @@ const allowed = [
   /^catalog\/(categories|brands)\/[0-9a-f-]{36}(?:\/(?:deactivate|reactivate))?$/,
   /^integrations\/clients$/,
   /^integrations\/clients\/[0-9a-f-]{36}\/revoke$/,
+  /^integrations\/settings$/,
 ];
 
 type SettingsContext = { params: Promise<{ path: string[] }> };
