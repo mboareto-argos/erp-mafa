@@ -71,6 +71,7 @@ por definição (ver comentário no schema.prisma).
 | allocation_method | text | `proportional_value` ou `proportional_quantity` |
 | default_min_stock | numeric(14,3)? | política prospectiva para novos produtos |
 | discount_limit | numeric(5,2)? | percentual máximo configurado pela empresa |
+| publish_olfactory_references | boolean | default `false`. Fase 2, PR-F (ADR-0019, item 6): libera as referências a marcas de terceiros das fichas aprovadas no canal. Começa desligada até a validação jurídica; muda só por `PATCH /integrations/settings` (`manage_integrations`, só o proprietário), com auditoria `company.channel_settings_updated`. Migration `20261209120000_channel_reference_release` |
 | status | enum(active, inactive) | |
 | created_at / updated_at / deleted_at | timestamptz | |
 
@@ -1034,6 +1035,19 @@ sem o segredo.
 `manage_integrations` (só o proprietário, D9). Rotas de canal em `/storefront/*` com
 `IntegrationAuthGuard`: escopo por rota (403 sem ele), `Idempotency-Key` obrigatório nas rotas
 com efeito e limite por credencial (`RATE_LIMIT_CHANNEL_PER_CREDENTIAL`, padrão 600/min).
+
+**Catálogo do canal (Fase 2, PR-F; escopo `catalog:read`):**
+- `GET /storefront/catalog/products`: produtos ativos, publicados no site, com slug e
+  descrição curta; variações ativas, não tiradas do site e com preço maior que zero. Preço do
+  site = o próprio da variação, senão o da loja (ADR-0018). Família só com ficha aprovada.
+- `GET /storefront/catalog/products/:slug`: o mesmo, mais descrição longa, fotos e a ficha
+  olfativa **só aprovada**. Referências a marcas de terceiros só com
+  `companies.publish_olfactory_references` ligado; senão, lista vazia. 404 igual para
+  inexistente, não publicado ou slug fora do formato.
+- Respostas por lista fechada: as consultas usam `select` campo a campo e a resposta é
+  validada pelos esquemas `strict` de `@erp-mafa/storefront-contracts`. Nunca saem custo,
+  margem, fornecedor nem saldo de estoque (D10: disponibilidade por estado só na Fase 3).
+  O teste `storefront-catalog-tenant` percorre todas as chaves das respostas do canal.
 
 ### `sale_payments`
 Criado só na confirmação — imutável dali em diante (sem `updated_at`, mesma lógica de

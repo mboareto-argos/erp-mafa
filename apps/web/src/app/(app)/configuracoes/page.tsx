@@ -40,43 +40,53 @@ export default async function SettingsPage({
   const active = validTabs.some((item) => item.id === tab)
     ? tab
     : validTabs[0]?.id;
-  const [categories, brands, company, team, policies, integrations] =
-    await Promise.all([
-      active === 'catalog'
-        ? (backendAuthenticatedRequest('/catalog/categories') as Promise<
-            CatalogSetting[]
-          >)
-        : Promise.resolve([]),
-      active === 'catalog'
-        ? (backendAuthenticatedRequest('/catalog/brands') as Promise<
-            CatalogSetting[]
-          >)
-        : Promise.resolve([]),
-      active === 'company'
-        ? (backendAuthenticatedRequest('/company') as Promise<Company>)
-        : Promise.resolve(undefined),
-      active === 'team'
-        ? (backendAuthenticatedRequest('/users') as Promise<Team>)
-        : Promise.resolve(undefined),
-      active === 'company'
-        ? (backendAuthenticatedRequest(
-            '/company/profit-distribution',
-          ) as Promise<
-            Array<{
-              effectiveFrom: string;
-              reinvestmentRate: string;
-              proLaboreRate: string;
-              reserveRate: string;
-              marketingRate: string;
-            }>
-          >)
-        : Promise.resolve([]),
-      active === 'integrations'
-        ? (backendAuthenticatedRequest('/integrations/clients') as Promise<
-            IntegrationClient[]
-          >)
-        : Promise.resolve([]),
-    ]);
+  const [
+    categories,
+    brands,
+    company,
+    team,
+    policies,
+    integrations,
+    channelSettings,
+  ] = await Promise.all([
+    active === 'catalog'
+      ? (backendAuthenticatedRequest('/catalog/categories') as Promise<
+          CatalogSetting[]
+        >)
+      : Promise.resolve([]),
+    active === 'catalog'
+      ? (backendAuthenticatedRequest('/catalog/brands') as Promise<
+          CatalogSetting[]
+        >)
+      : Promise.resolve([]),
+    active === 'company'
+      ? (backendAuthenticatedRequest('/company') as Promise<Company>)
+      : Promise.resolve(undefined),
+    active === 'team'
+      ? (backendAuthenticatedRequest('/users') as Promise<Team>)
+      : Promise.resolve(undefined),
+    active === 'company'
+      ? (backendAuthenticatedRequest('/company/profit-distribution') as Promise<
+          Array<{
+            effectiveFrom: string;
+            reinvestmentRate: string;
+            proLaboreRate: string;
+            reserveRate: string;
+            marketingRate: string;
+          }>
+        >)
+      : Promise.resolve([]),
+    active === 'integrations'
+      ? (backendAuthenticatedRequest('/integrations/clients') as Promise<
+          IntegrationClient[]
+        >)
+      : Promise.resolve([]),
+    active === 'integrations'
+      ? (backendAuthenticatedRequest('/integrations/settings') as Promise<{
+          publishOlfactoryReferences: boolean;
+        }>)
+      : Promise.resolve(undefined),
+  ]);
   return (
     <main className="page-content">
       <div className="page-heading">
@@ -129,7 +139,12 @@ export default async function SettingsPage({
         />
       )}
       {active === 'integrations' && (
-        <IntegrationSettings initialClients={integrations} />
+        <IntegrationSettings
+          initialClients={integrations}
+          initialPublishReferences={
+            channelSettings?.publishOlfactoryReferences ?? false
+          }
+        />
       )}
     </main>
   );
