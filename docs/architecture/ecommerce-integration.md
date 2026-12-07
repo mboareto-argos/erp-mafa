@@ -505,7 +505,7 @@ no ciclo descrito no início deste documento.
 | --- | --- | --- | --- |
 | 0 | Validação final dos ADRs e do planejamento | Revisão, P1, ADR-0015 a 0017 | Concluída (01/12/2026) |
 | 1 | Fundação do e-commerce e integridade do ERP | S1, S2, trava de estoque (N1), `confirmed_at` (N2), homologação, esqueleto de `apps/storefront` | Concluída (07/12/2026) |
-| 2 | Catálogo e inteligência olfativa | C1, C2, O1, preço por canal, ADR-0018 | Em andamento (plano aprovado em 07/12/2026) |
+| 2 | Catálogo e inteligência olfativa | C1, C2, O1, preço por canal, ADR-0018 | Concluída (07/12/2026) |
 | 3 | Preços, disponibilidade e pedidos | C3, N3, D1, D2, E1, validação de preço, reserva por item e expiração | Não iniciada |
 | 4 | Gateway de pagamentos | G1, G2, R1 | Não iniciada |
 | 5 | Integração com o e-commerce | X1 | Não iniciada |
@@ -623,7 +623,8 @@ no ciclo descrito no início deste documento.
 
 ### Plano da Fase 2 (aprovado em 07/12/2026)
 
-O proprietário aprovou o plano e as decisões abaixo ("Aprovo tudo", 07/12/2026).
+O proprietário aprovou o plano e as decisões abaixo ("Aprovo tudo", 07/12/2026). Concluída em
+07/12/2026 (seção 9).
 
 **Entregas, em seis PRs:**
 - **A:** ADR-0018 e ADR-0019.
@@ -692,15 +693,26 @@ A Fase 1 foi concluída em 07/12/2026: código na `main` (PRs #19 a #26), migrat
 aplicados em produção, homologação no ar com dados anonimizados e o site respondendo
 `erp: ok` e `banco: ok` no diagnóstico, em homologação e em produção.
 
-Ficou para as fases seguintes, como previsto no ADR-0008 e na seção 6:
-- reserva com expiração e reserva por item (N1, Fase 3);
-- validação de preço, limite de desconto e taxa real por pagamento (N2, Fase 3);
-- escopos `orders:*` e `payments:write` só existem no contrato; as rotas chegam nas Fases 3
-  e 4.
+A Fase 2 foi concluída em 07/12/2026: código na `main` (PRs #28, #29 e #31 a #34, com o
+pipeline de release do #30), migrations aplicadas primeiro em homologação e depois em
+produção pelo Release, com backup no Neon antes de cada uma, e a carga dos 39 produtos do
+protótipo feita na homologação (39 produtos inativos, 32 decants e 39 fichas em revisão).
 
-A próxima etapa é a **análise da Fase 2** (catálogo e inteligência olfativa). Antes dela,
-o proprietário decide se o preço do site é igual ou diferente do da loja (seção 8), e a
-curadoria envia as listas de famílias, ocasiões, sensações e escalas.
+Ficou para depois, de propósito:
+- **publicar no site:** subir as fotos e a curadoria revisar e aprovar as fichas; até lá,
+  as rotas do canal devolvem um catálogo vazio;
+- **referências a marcas de terceiros:** a liberação existe e está desligada; só liga
+  depois da validação jurídica (seção 8);
+- **perda do fracionamento:** o custo fica registrado na operação e entra na DRE quando o
+  contador definir a conta (D5);
+- **carga em produção:** antes, casar os SKUs do protótipo com os da MAFA. Na homologação,
+  nenhum SKU coincidiu, então os produtos que já existiam não foram enriquecidos e alguns
+  aparecem duas vezes (o real, ativo, e o do protótipo, inativo);
+- disponibilidade por estado (K2), promoções e preço de referência de 30 dias (C3): Fase 3.
+
+A próxima etapa é a **análise da Fase 3** (preços, disponibilidade e pedidos). Antes dela,
+o contador responde sobre o gatilho da receita e o adiantamento (seção 8, bloqueia N3) e
+o proprietário informa o custo logístico estimado por pedido (bloqueia C3).
 
 ## Fontes consultadas (gateways)
 - InfinitePay: [documentação do Checkout](https://www.infinitepay.io/checkout-documentacao),
