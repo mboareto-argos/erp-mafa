@@ -1,0 +1,625 @@
+'use client';
+
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { FormEvent, useState } from 'react';
+import { Plus, ShoppingBag, ShoppingCart } from 'lucide-react';
+import { CurrencyInput } from '@/components/ui/currency-input';
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { SelectField } from '@/components/ui/select-field';
+import {
+  VARIANT_TYPE_LABEL,
+  variantLabel,
+  type VariantType,
+} from '@/lib/catalog';
+import { formatCents, toCents } from '@/lib/money';
+import { cn } from '@/lib/utils';
+
+export type PanelVariant = {
+  id: string;
+  skuVariant: string;
+  barcode?: string | null;
+  type?: VariantType | null;
+  volumeMl?: string | null;
+  status?: 'active' | 'inactive';
+  prices?: { salePrice: string; costPrice?: string }[];
+  sitePrice?: { salePrice: string } | null;
+};
+
+type Props = {
+  productId: string;
+  productName: string;
+  productSku: string;
+  productActive: boolean;
+  variants: PanelVariant[];
+  stock: Record<string, number> | null;
+  canManage: boolean;
+  canSell: boolean;
+  canBuy: boolean;
+};
+
+const TYPES = Object.entries(VARIANT_TYPE_LABEL) as [VariantType, string][];
+
+// Fase 2 (ADR-0009, ADR-0018, ADR-0019): cada variação tem SKU, código de
+// barras, preço da loja, preço do site opcional, custo e estoque próprios.
+// O custo só é lido: ele vem dos recebimentos (DS-FORM-004).
+export function VariantsPanel({
+  productId,
+  productName,
+  productSku,
+  productActive,
+  variants,
+  stock,
+  canManage,
+  canSell,
+  canBuy,
+}: Props) {
+  const [dialog, setDialog] = useState<
+    | { kind: 'create' }
+    | { kind: 'edit'; variant: PanelVariant }
+    | { kind: 'price'; variant: PanelVariant }
+    | { kind: 'status'; variant: PanelVariant }
+    | null
+  >(null);
+  const close = () => setDialog(null);
+  const untyped = variants.some((variant) => !variant.type);
+
+  return (
+    <section
+      aria-labelledby="variants-title"
+      className="grid gap-3 rounded-lg border border-neutral-100 bg-neutral-0 p-4 sm:p-6"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 id="variants-title" className="text-lg font-semibold">
+            Variações
+          </h2>
+          <p className="text-sm text-neutral-500">
+            Frasco, decant e outros tamanhos, cada um com preço e estoque
+            próprios.
+          </p>
+        </div>
+        {canManage && (
+          <button
+            type="button"
+            className="button button-secondary compact-button"
+            onClick={() => setDialog({ kind: 'create' })}
+          >
+            <Plus className="size-4" aria-hidden="true" />
+            Nova variação
+          </button>
+        )}
+      </div>
+
+      <ul className="grid gap-2">
+        {variants.map((variant) => {
+          const price = variant.prices?.[0];
+          const inactive = variant.status === 'inactive';
+          const quantity = stock ? (stock[variant.id] ?? 0) : null;
+          return (
+            <li
+              key={variant.id}
+              className={cn(
+                'grid gap-2 rounded-md border border-neutral-100 p-3 sm:grid-cols-[minmax(0,1fr)_auto]',
+                inactive && 'bg-neutral-25',
+              )}
+            >
+              <div className="grid gap-1">
+                <p className="font-semibold text-neutral-900">
+                  {variantLabel(variant) ?? 'Padrão (sem tipo)'}
+                  {inactive && (
+                    <span className="ml-2 rounded-sm bg-neutral-50 px-2 py-0.5 text-xs font-semibold text-neutral-700">
+                      Inativa
+                    </span>
+                  )}
+                </p>
+                <p className="font-mono text-xs text-neutral-500">
+                  {variant.skuVariant}
+                  {variant.barcode ? ` · ${variant.barcode}` : ''}
+                </p>
+                <dl className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                  <div>
+                    <dt className="inline text-neutral-500">Loja: </dt>
+                    <dd className="inline font-semibold tabular-nums">
+                      {price ? formatCents(toCents(price.salePrice)) : '—'}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="inline text-neutral-500">Site: </dt>
+                    <dd className="inline tabular-nums">
+                      {variant.sitePrice
+                        ? formatCents(toCents(variant.sitePrice.salePrice))
+                        : 'igual à loja'}
+                    </dd>
+                  </div>
+                  {price?.costPrice !== undefined && (
+                    <div>
+                      <dt className="inline text-neutral-500">Custo: </dt>
+                      <dd className="inline tabular-nums">
+                        {formatCents(toCents(price.costPrice))}
+                      </dd>
+                    </div>
+                  )}
+                  {quantity !== null && (
+                    <div>
+                      <dt className="inline text-neutral-500">Estoque: </dt>
+                      <dd className="inline tabular-nums">{quantity}</dd>
+                    </div>
+                  )}
+                </dl>
+              </div>
+              <div className="flex flex-wrap items-start gap-2 sm:justify-end">
+                {productActive && !inactive && canSell && (
+                  <Link
+                    className="button button-tertiary compact-button"
+                    href={`/vendas/nova?adicionar=${variant.id}`}
+                    aria-label={`Vender ${variantLabel(variant) ?? productName}`}
+                  >
+                    <ShoppingCart className="size-4" aria-hidden="true" />
+                    Vender
+                  </Link>
+                )}
+                {productActive && !inactive && canBuy && (
+                  <Link
+                    className="button button-tertiary compact-button"
+                    href={`/compras/nova?adicionar=${variant.id}`}
+                    aria-label={`Comprar ${variantLabel(variant) ?? productName}`}
+                  >
+                    <ShoppingBag className="size-4" aria-hidden="true" />
+                    Comprar
+                  </Link>
+                )}
+                {canManage && (
+                  <>
+                    <button
+                      type="button"
+                      className="button button-tertiary compact-button"
+                      onClick={() => setDialog({ kind: 'price', variant })}
+                    >
+                      Preço
+                    </button>
+                    <button
+                      type="button"
+                      className="button button-tertiary compact-button"
+                      onClick={() => setDialog({ kind: 'edit', variant })}
+                    >
+                      Editar
+                    </button>
+                    {(inactive || variants.length > 1) && (
+                      <button
+                        type="button"
+                        className="button button-tertiary compact-button"
+                        onClick={() => setDialog({ kind: 'status', variant })}
+                      >
+                        {inactive ? 'Reativar' : 'Inativar'}
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+
+      {canManage && (
+        <>
+          <VariantFormDialog
+            open={dialog?.kind === 'create' || dialog?.kind === 'edit'}
+            onClose={close}
+            productId={productId}
+            productSku={productSku}
+            variant={dialog?.kind === 'edit' ? dialog.variant : undefined}
+            blockedByUntyped={dialog?.kind === 'create' && untyped}
+          />
+          {dialog?.kind === 'price' && (
+            <VariantPriceDialog
+              productId={productId}
+              variant={dialog.variant}
+              onClose={close}
+            />
+          )}
+          {dialog?.kind === 'status' && (
+            <VariantStatusDialog
+              productId={productId}
+              variant={dialog.variant}
+              onClose={close}
+            />
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+async function send(url: string, method: string, body?: unknown) {
+  const response = await fetch(url, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const result = (await response.json().catch(() => ({}))) as {
+    message?: string;
+  };
+  if (!response.ok)
+    throw new Error(result.message ?? 'Não foi possível salvar.');
+  return result;
+}
+
+function useSubmit(onDone: () => void) {
+  const router = useRouter();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string>();
+  async function run(action: () => Promise<unknown>) {
+    setPending(true);
+    setError(undefined);
+    try {
+      await action();
+      onDone();
+      router.refresh();
+    } catch (caught) {
+      setError(
+        caught instanceof Error ? caught.message : 'Não foi possível salvar.',
+      );
+    } finally {
+      setPending(false);
+    }
+  }
+  return { pending, error, run };
+}
+
+const number = (value: FormDataEntryValue | null) =>
+  Number(value?.toString().replace(',', '.'));
+
+function VariantFormDialog({
+  open,
+  onClose,
+  productId,
+  productSku,
+  variant,
+  blockedByUntyped,
+}: {
+  open: boolean;
+  onClose: () => void;
+  productId: string;
+  productSku: string;
+  variant?: PanelVariant;
+  blockedByUntyped: boolean;
+}) {
+  const { pending, error, run } = useSubmit(onClose);
+  const editing = Boolean(variant);
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const barcode = form.get('barcode')?.toString().trim() ?? '';
+    const body = {
+      skuVariant: form.get('skuVariant')?.toString().trim(),
+      type: form.get('type')?.toString(),
+      volumeMl: number(form.get('volumeMl')),
+      barcode: barcode || (editing ? null : undefined),
+      ...(editing
+        ? {}
+        : form.get('salePrice')
+          ? { salePrice: number(form.get('salePrice')) }
+          : {}),
+    };
+    void run(() =>
+      editing
+        ? send(
+            `/api/catalog/products/${productId}/variants/${variant!.id}`,
+            'PATCH',
+            body,
+          )
+        : send(`/api/catalog/products/${productId}/variants`, 'POST', body),
+    );
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
+      <DialogContent>
+        <div className="dialog-heading">
+          <div>
+            <DialogTitle>
+              {editing ? 'Editar variação' : 'Nova variação'}
+            </DialogTitle>
+            <DialogDescription>
+              {blockedByUntyped
+                ? 'Antes, defina o tipo e o volume da variação atual em "Editar".'
+                : 'O custo não é digitado: começa em zero e vem das compras recebidas.'}
+            </DialogDescription>
+          </div>
+          <DialogClose className="dialog-close" aria-label="Fechar">
+            ×
+          </DialogClose>
+        </div>
+        <form
+          key={variant?.id ?? 'new'}
+          className="dialog-form"
+          onSubmit={submit}
+          noValidate
+        >
+          <SelectField
+            label="Tipo"
+            name="type"
+            required
+            defaultValue={variant?.type ?? (editing ? 'frasco' : 'decant')}
+          >
+            {TYPES.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </SelectField>
+          <div className="field">
+            <label htmlFor="variant-volume">Volume (ml)</label>
+            <input
+              id="variant-volume"
+              name="volumeMl"
+              inputMode="decimal"
+              required
+              defaultValue={variant?.volumeMl ? Number(variant.volumeMl) : ''}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="variant-sku">SKU da variação</label>
+            <input
+              id="variant-sku"
+              name="skuVariant"
+              required
+              maxLength={60}
+              defaultValue={variant?.skuVariant ?? `${productSku}-`}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="variant-barcode">Código de barras (opcional)</label>
+            <input
+              id="variant-barcode"
+              name="barcode"
+              maxLength={128}
+              defaultValue={variant?.barcode ?? ''}
+            />
+          </div>
+          {!editing && (
+            <CurrencyInput
+              label="Preço de venda na loja (opcional)"
+              name="salePrice"
+              min={0.01}
+            />
+          )}
+          {error && (
+            <p className="form-error" role="alert">
+              {error}
+            </p>
+          )}
+          <div className="dialog-actions">
+            <DialogClose asChild>
+              <button className="button button-secondary" type="button">
+                Cancelar
+              </button>
+            </DialogClose>
+            <button
+              className="button button-primary compact-button"
+              type="submit"
+              disabled={pending || blockedByUntyped}
+            >
+              {pending ? 'Salvando…' : 'Salvar'}
+            </button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function VariantPriceDialog({
+  productId,
+  variant,
+  onClose,
+}: {
+  productId: string;
+  variant: PanelVariant;
+  onClose: () => void;
+}) {
+  const { pending, error, run } = useSubmit(onClose);
+  const [channel, setChannel] = useState<'loja' | 'site'>('loja');
+  const label = variantLabel(variant) ?? 'esta variação';
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    void run(() =>
+      send(`/api/catalog/products/${productId}/reprice`, 'POST', {
+        productVariantId: variant.id,
+        salePrice: number(form.get('salePrice')),
+        reason: form.get('reason'),
+        ...(channel === 'site' ? { channel: 'site' } : {}),
+      }),
+    );
+  }
+
+  return (
+    <Dialog open onOpenChange={(next) => !next && onClose()}>
+      <DialogContent>
+        <div className="dialog-heading">
+          <div>
+            <DialogTitle>Preço · {label}</DialogTitle>
+            <DialogDescription>
+              O preço da loja vale também para o site, a menos que você defina
+              um preço só do site. O custo não muda.
+            </DialogDescription>
+          </div>
+          <DialogClose className="dialog-close" aria-label="Fechar">
+            ×
+          </DialogClose>
+        </div>
+        <form className="dialog-form" onSubmit={submit} noValidate>
+          <fieldset className="grid gap-2">
+            <legend className="mb-1 text-sm font-semibold text-neutral-700">
+              Qual preço
+            </legend>
+            {(
+              [
+                ['loja', 'Loja', 'Vale para a loja e para o site.'],
+                ['site', 'Só no site', 'A loja continua com o preço dela.'],
+              ] as const
+            ).map(([option, title, hint]) => (
+              <label
+                key={option}
+                className={cn(
+                  'flex cursor-pointer gap-3 rounded-md border p-3',
+                  channel === option
+                    ? 'border-brand-accent bg-brand-accent-subtle'
+                    : 'border-neutral-200',
+                )}
+              >
+                <input
+                  type="radio"
+                  name="channel"
+                  value={option}
+                  checked={channel === option}
+                  onChange={() => setChannel(option)}
+                  className="mt-1 accent-brand-accent"
+                />
+                <span>
+                  <strong className="block text-sm font-semibold text-neutral-900">
+                    {title}
+                  </strong>
+                  <span className="text-xs text-neutral-500">{hint}</span>
+                </span>
+              </label>
+            ))}
+          </fieldset>
+          <CurrencyInput
+            key={channel}
+            label="Novo preço"
+            name="salePrice"
+            required
+            min={0.01}
+            defaultValue={
+              channel === 'site'
+                ? (variant.sitePrice?.salePrice ??
+                  variant.prices?.[0]?.salePrice)
+                : variant.prices?.[0]?.salePrice
+            }
+          />
+          <div className="field">
+            <label htmlFor="variant-reason">Motivo da alteração</label>
+            <textarea
+              id="variant-reason"
+              name="reason"
+              required
+              maxLength={500}
+              placeholder="Ex.: ajuste de margem"
+            />
+          </div>
+          {variant.sitePrice && (
+            <button
+              type="button"
+              className="button button-tertiary compact-button justify-self-start"
+              disabled={pending}
+              onClick={() =>
+                void run(() =>
+                  send(
+                    `/api/catalog/products/${productId}/variants/${variant.id}/site-price`,
+                    'DELETE',
+                  ),
+                )
+              }
+            >
+              Usar o preço da loja no site
+            </button>
+          )}
+          {error && (
+            <p className="form-error" role="alert">
+              {error}
+            </p>
+          )}
+          <div className="dialog-actions">
+            <DialogClose asChild>
+              <button className="button button-secondary" type="button">
+                Cancelar
+              </button>
+            </DialogClose>
+            <button
+              className="button button-primary compact-button"
+              type="submit"
+              disabled={pending}
+            >
+              {pending ? 'Salvando…' : 'Salvar preço'}
+            </button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function VariantStatusDialog({
+  productId,
+  variant,
+  onClose,
+}: {
+  productId: string;
+  variant: PanelVariant;
+  onClose: () => void;
+}) {
+  const { pending, error, run } = useSubmit(onClose);
+  const deactivating = variant.status !== 'inactive';
+  const label = variantLabel(variant) ?? 'esta variação';
+  return (
+    <Dialog open onOpenChange={(next) => !next && onClose()}>
+      <DialogContent>
+        <div className="dialog-heading">
+          <div>
+            <DialogTitle>
+              {deactivating ? 'Inativar' : 'Reativar'} {label}
+            </DialogTitle>
+            <DialogDescription>
+              {deactivating
+                ? 'A variação sai de vendas, compras e kits. Estoque e histórico continuam.'
+                : 'A variação volta a aparecer em vendas, compras e kits.'}
+            </DialogDescription>
+          </div>
+          <DialogClose className="dialog-close" aria-label="Fechar">
+            ×
+          </DialogClose>
+        </div>
+        {error && (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="dialog-actions">
+          <DialogClose asChild>
+            <button className="button button-secondary" type="button">
+              Cancelar
+            </button>
+          </DialogClose>
+          <button
+            className="button button-primary compact-button"
+            type="button"
+            disabled={pending}
+            onClick={() =>
+              void run(() =>
+                send(
+                  `/api/catalog/products/${productId}/variants/${variant.id}`,
+                  'PATCH',
+                  { action: deactivating ? 'deactivate' : 'activate' },
+                ),
+              )
+            }
+          >
+            {pending ? 'Salvando…' : deactivating ? 'Inativar' : 'Reativar'}
+          </button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

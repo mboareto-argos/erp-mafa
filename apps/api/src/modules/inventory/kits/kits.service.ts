@@ -6,6 +6,11 @@ import { AuditService } from '../../audit/audit.service';
 import { CurrentTenantContext } from '../../tenancy/jwt-payload.interface';
 import { InventoryService } from '../inventory.service';
 import { KitAssemblyDto, SetKitDto } from './dto/kit.schema';
+import {
+  currentUnitCost,
+  LATEST_STORE_PRICE,
+  latestStorePrice,
+} from '../../catalog/products/variant-pricing';
 
 type Db = Prisma.TransactionClient | PrismaService;
 
@@ -16,19 +21,8 @@ export type KitComponentSnapshot = {
   unitCost: string;
 };
 
-// Custo atual (custo médio móvel) de uma variação: última linha do histórico
-// de preço do produto — mesma fonte que a venda usa para congelar o CMV.
-export async function currentUnitCost(
-  db: Db,
-  companyId: string,
-  productId: string,
-): Promise<Prisma.Decimal> {
-  const lastPrice = await db.productPrice.findFirst({
-    where: { companyId, productId, deletedAt: null },
-    orderBy: { effectiveFrom: 'desc' },
-  });
-  return new Prisma.Decimal(lastPrice?.costPrice ?? 0);
-}
+// Custo por variação (Fase 2, D3): ver catalog/products/variant-pricing.ts.
+export { currentUnitCost };
 
 // Composição atual do kit com o custo de cada peça agora (BR §10.3, regra 12:
 // custo do kit = soma dos custos das peças no momento).
@@ -39,7 +33,6 @@ export async function snapshotKitComponents(
 ): Promise<KitComponentSnapshot[]> {
   const components = await db.productKitComponent.findMany({
     where: { companyId, kitProductId, deletedAt: null },
-    include: { componentVariant: { select: { productId: true } } },
     orderBy: { createdAt: 'asc' },
   });
   if (components.length === 0)
@@ -54,7 +47,7 @@ export async function snapshotKitComponents(
     const cost = await currentUnitCost(
       db,
       companyId,
-      component.componentVariant.productId,
+      component.componentVariantId,
     );
     snapshot.push({
       productVariantId: component.componentVariantId,
@@ -95,36 +88,28 @@ export class KitsService {
       include: {
         componentVariant: {
           include: {
-            product: {
-              include: {
-                prices: {
-                  where: { deletedAt: null },
-                  orderBy: { effectiveFrom: 'desc' },
-                  take: 1,
-                },
-              },
-            },
+            prices: LATEST_STORE_PRICE,
+            product: true,
             stockBalances: { where: { companyId } },
           },
         },
       },
       orderBy: { createdAt: 'asc' },
     });
-    const kitPrice = await this.prisma.productPrice.findFirst({
-      where: { companyId, productId, deletedAt: null },
-      orderBy: { effectiveFrom: 'desc' },
-    });
     const kitVariant = await this.prisma.productVariant.findFirst({
       where: { companyId, productId, deletedAt: null },
       include: { stockBalances: { where: { companyId } } },
     });
+    const kitPrice = kitVariant
+      ? await latestStorePrice(this.prisma, companyId, kitVariant.id)
+      : null;
 
     let piecesCost = new Prisma.Decimal(0);
     let piecesPrice = new Prisma.Decimal(0);
     let canAssemble: number | null = null;
     const pieces = components.map((component) => {
       const variant = component.componentVariant;
-      const price = variant.product.prices[0];
+      const price = variant.prices[0];
       const cost = new Prisma.Decimal(price?.costPrice ?? 0);
       const salePrice = new Prisma.Decimal(price?.salePrice ?? 0);
       const available = new Prisma.Decimal(
@@ -189,6 +174,7 @@ export class KitsService {
           companyId,
           id: { in: [...merged.keys()] },
           deletedAt: null,
+          status: 'active',
           product: { deletedAt: null, status: 'active' },
         },
         include: { product: { select: { id: true, kitMode: true } } },
@@ -391,7 +377,7 @@ export class KitsService {
           { available: balance.toString(), requested: quantity.toString() },
         );
       const snapshot = await snapshotKitComponents(tx, companyId, productId);
-      const unitCost = await currentUnitCost(tx, companyId, productId);
+      const unitCost = await currentUnitCost(tx, companyId, kitVariant.id);
 
       const assembly = await tx.kitAssembly.create({
         data: {

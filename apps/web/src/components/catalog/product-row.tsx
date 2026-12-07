@@ -30,7 +30,11 @@ export type ProductListItem = {
   minStock: string | null;
   category: { id: string; name: string } | null;
   brand: { id: string; name: string } | null;
-  variants: Array<{ id: string; skuVariant: string | null }>;
+  variants: Array<{
+    id: string;
+    skuVariant: string | null;
+    type?: string | null;
+  }>;
   prices: Array<{
     id: string;
     salePrice: string;
@@ -538,6 +542,9 @@ export function ProductRow({
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [repriceOpen, setRepriceOpen] = useState(false);
   const [statusOpen, setStatusOpen] = useState(false);
+  const hasVariants =
+    product.variants.length > 1 ||
+    product.variants.some((variant) => variant.type);
 
   return (
     <tr>
@@ -605,7 +612,8 @@ export function ProductRow({
                 </Link>
               </DropdownMenuItem>
             )}
-            {canManage && (
+            {/* Com variações, o preço é de cada uma: reprecifica na página do produto. */}
+            {canManage && !hasVariants && (
               <DropdownMenuItem
                 className="dropdown-item edit"
                 onSelect={() => setRepriceOpen(true)}

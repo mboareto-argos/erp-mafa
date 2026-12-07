@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import { NewPurchaseFlow } from '@/components/purchasing/new-purchase/new-purchase-flow';
-import type { CatalogProduct } from '@/lib/catalog';
+import { sellableItems, type CatalogProduct } from '@/lib/catalog';
 import { payingAccountLabel } from '@/lib/financial-accounts';
 import { backendAuthenticatedRequest, getSession } from '@/lib/session';
 
@@ -38,7 +38,7 @@ export default async function NewPurchasePage({
   const canPay = permissions.includes('manage_payables');
 
   const { rascunho, adicionar } = await searchParams;
-  const [products, suppliers, accounts, draft] = await Promise.all([
+  const [catalog, suppliers, accounts, draft] = await Promise.all([
     backendAuthenticatedRequest('/catalog/products') as Promise<
       CatalogProduct[]
     >,
@@ -56,6 +56,8 @@ export default async function NewPurchasePage({
         )
       : Promise.resolve(null),
   ]);
+  // Fase 2: um item por variação ativa.
+  const products = sellableItems(catalog);
   const editableDraft = draft && draft.status === 'draft' ? draft : null;
 
   return (

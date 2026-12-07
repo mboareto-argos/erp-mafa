@@ -474,6 +474,28 @@ enum ProductStatus {
   inactive
 }
 
+// Tipo da variação (ADR-0019, D4): lista fixa, porque muda regra de negócio
+// (o fracionamento do ADR-0006 só aceita frasco como origem e decant como
+// destino). Variações antigas, criadas antes da Fase 2, ficam sem tipo.
+enum VariantType {
+  frasco
+  decant
+  splash
+  spray
+  locao
+}
+
+enum VariantStatus {
+  active
+  inactive
+}
+
+// Canal de um preço (ADR-0018, D1). Sem canal, o preço vale para todos os
+// canais (é o preço da loja). Com canal, sobrepõe o preço da loja só nele.
+enum PriceChannel {
+  site
+}
+
 model Product {
   id         String          @id @default(uuid()) @db.Uuid
   companyId  String          @map("company_id") @db.Uuid
@@ -515,18 +537,25 @@ model Product {
 }
 
 model ProductVariant {
-  id         String    @id @default(uuid()) @db.Uuid
-  companyId  String    @map("company_id") @db.Uuid
-  productId  String    @map("product_id") @db.Uuid
-  skuVariant String    @map("sku_variant")
+  id         String        @id @default(uuid()) @db.Uuid
+  companyId  String        @map("company_id") @db.Uuid
+  productId  String        @map("product_id") @db.Uuid
+  skuVariant String        @map("sku_variant")
   // Código de barras (EAN/UPC/QR) da variação — BR §10.3: único na empresa
   // quando informado. Opcional: produtos antigos não têm.
   barcode    String?
   attributes Json
-  createdAt  DateTime  @default(now()) @map("created_at")
-  updatedAt  DateTime  @updatedAt @map("updated_at")
-  createdBy  String?   @map("created_by") @db.Uuid
-  deletedAt  DateTime? @map("deleted_at")
+  // Atributos estruturados (ADR-0009, item 3; ADR-0019, D4). Obrigatórios em
+  // variação criada pela Fase 2; nulos na variação implícita antiga.
+  type       VariantType?
+  volumeMl   Decimal?      @map("volume_ml") @db.Decimal(10, 2)
+  // Inativar nunca apaga (RN 10.3.3): a variação inativa sai de venda, compra
+  // e kit, mas o estoque e o histórico continuam.
+  status     VariantStatus @default(active)
+  createdAt  DateTime      @default(now()) @map("created_at")
+  updatedAt  DateTime      @updatedAt @map("updated_at")
+  createdBy  String?       @map("created_by") @db.Uuid
+  deletedAt  DateTime?     @map("deleted_at")
 
   company              Company               @relation(fields: [companyId], references: [id])
   product              Product               @relation(fields: [productId], references: [id])
@@ -554,18 +583,21 @@ model ProductVariant {
 // diretamente pelo usuario (regra DS-FORM-004) — a UI nunca expõe este campo
 // como input livre.
 model ProductPrice {
-  id               String    @id @default(uuid()) @db.Uuid
-  companyId        String    @map("company_id") @db.Uuid
-  productId        String    @map("product_id") @db.Uuid
-  productVariantId String?   @map("product_variant_id") @db.Uuid
-  costPrice        Decimal   @map("cost_price") @db.Decimal(14, 4)
-  salePrice        Decimal   @map("sale_price") @db.Decimal(14, 2)
-  margin           Decimal?  @db.Decimal(7, 4)
-  effectiveFrom    DateTime  @map("effective_from")
-  createdAt        DateTime  @default(now()) @map("created_at")
-  updatedAt        DateTime  @updatedAt @map("updated_at")
-  createdBy        String?   @map("created_by") @db.Uuid
-  deletedAt        DateTime? @map("deleted_at")
+  id               String        @id @default(uuid()) @db.Uuid
+  companyId        String        @map("company_id") @db.Uuid
+  productId        String        @map("product_id") @db.Uuid
+  productVariantId String?       @map("product_variant_id") @db.Uuid
+  costPrice        Decimal       @map("cost_price") @db.Decimal(14, 4)
+  salePrice        Decimal       @map("sale_price") @db.Decimal(14, 2)
+  margin           Decimal?      @db.Decimal(7, 4)
+  // ADR-0018: nulo = preço da loja (vale para todos os canais) e fonte do
+  // custo; `site` = preço próprio do site. O custo nunca depende do canal.
+  channel          PriceChannel?
+  effectiveFrom    DateTime      @map("effective_from")
+  createdAt        DateTime      @default(now()) @map("created_at")
+  updatedAt        DateTime      @updatedAt @map("updated_at")
+  createdBy        String?       @map("created_by") @db.Uuid
+  deletedAt        DateTime?     @map("deleted_at")
 
   company        Company         @relation(fields: [companyId], references: [id])
   product        Product         @relation(fields: [productId], references: [id])
@@ -573,6 +605,7 @@ model ProductPrice {
   createdByUser  User?           @relation("ProductPriceCreatedBy", fields: [createdBy], references: [id])
 
   @@index([companyId, productId, effectiveFrom])
+  @@index([companyId, productVariantId, effectiveFrom])
   @@map("product_prices")
 }
 
