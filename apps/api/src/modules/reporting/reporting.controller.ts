@@ -97,6 +97,13 @@ export class ReportingController {
     return this.reporting.getInventoryValueReport(tenant.companyId);
   }
 
+  // Fase 3, PR-E: pedidos pagos a entregar (obrigações de entrega).
+  @Get('obligations')
+  @RequirePermission('view_reports')
+  obligations(@CurrentTenant() tenant: CurrentTenantContext) {
+    return this.reporting.getObligations(tenant.companyId);
+  }
+
   @Get('dre')
   @RequirePermission('view_reports')
   dre(

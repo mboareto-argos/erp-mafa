@@ -11,6 +11,7 @@ import { ConfirmSaleDto } from './dto/confirm-sale.schema';
 import { ReturnSaleDto } from './dto/return-sale.schema';
 import { ReceivablesService } from '../receivables/receivables.service';
 import { ReceiptsService } from './receipts/receipts.service';
+import { CustomerAdvancesService } from './advances/customer-advances.service';
 import { type PageRequest, skipTake } from '../../common/pagination/pagination';
 import {
   calculateSaleTotals,
@@ -73,6 +74,7 @@ export class SalesService {
     private readonly audit: AuditService,
     private readonly receivables: ReceivablesService,
     private readonly receipts: ReceiptsService,
+    private readonly advances: CustomerAdvancesService,
   ) {}
 
   // Rascunho — RN 10.10.1: nao altera estoque nem custo.
@@ -388,11 +390,19 @@ export class SalesService {
     ]);
     const wasReserved = sale.status === 'reserved';
 
+    // Fase 3, PR-E (ADR-0021, item 2): o adiantamento pago antes quita a
+    // venda primeiro, sem nova entrada de caixa. Venda sem adiantamento (a
+    // presencial) segue exatamente como antes.
+    const advanceAmount = Prisma.Decimal.min(
+      await this.advances.balance(this.prisma, sale.id),
+      sale.total,
+    );
     const paymentsTotal = dto.payments.reduce(
       (sum, payment) => sum.add(payment.amount),
       new Prisma.Decimal(0),
     );
-    if (paymentsTotal.greaterThan(sale.total)) {
+    const dueTotal = new Prisma.Decimal(sale.total).sub(advanceAmount);
+    if (paymentsTotal.greaterThan(dueTotal)) {
       throw new AppError(
         'PAYMENT_AMOUNT_MISMATCH',
         'A soma dos pagamentos não pode superar o total da venda.',
@@ -400,11 +410,12 @@ export class SalesService {
         'payments',
         {
           total: sale.total.toString(),
+          advanceAmount: advanceAmount.toString(),
           paymentsTotal: paymentsTotal.toString(),
         },
       );
     }
-    const futureAmount = new Prisma.Decimal(sale.total).sub(paymentsTotal);
+    const futureAmount = dueTotal.sub(paymentsTotal);
     if (futureAmount.greaterThan(0) && !dto.installmentPlan)
       throw new AppError(
         'PAYMENT_AMOUNT_MISMATCH',
@@ -560,6 +571,14 @@ export class SalesService {
         });
       }
 
+      if (advanceAmount.greaterThan(0))
+        await this.advances.consume(tx, {
+          companyId: tenant.companyId,
+          saleId,
+          upTo: advanceAmount,
+          createdBy: tenant.userId,
+        });
+
       for (const [index, payment] of dto.payments.entries()) {
         const method = paymentMethods[index]!;
         const amount = new Prisma.Decimal(payment.amount);
@@ -641,6 +660,7 @@ export class SalesService {
           total: confirmedSale.total.toString(),
           cmv: cmv.toString(),
           immediateAmount: paymentsTotal.toString(),
+          advanceAmount: advanceAmount.toString(),
           futureAmount: futureAmount.toString(),
         },
       });
@@ -653,7 +673,12 @@ export class SalesService {
   // RN 10.10.20: venda nunca e' apagada apos confirmacao — cancelamento e'
   // um novo estado. Confirmada, estorna o estoque ainda nao devolvido
   // (RN 10.10.15).
-  async cancel(tenant: CurrentTenantContext, id: string) {
+  async cancel(
+    tenant: CurrentTenantContext,
+    id: string,
+    // Fase 3, PR-E: motivo e comprovante do reembolso, quando houver.
+    options: { reason?: string; reference?: string } = {},
+  ) {
     await this.lockSale(tenant.companyId, id);
     const sale = await this.findByStatus(tenant.companyId, id, [
       'draft',
@@ -670,6 +695,19 @@ export class SalesService {
             createdBy: tenant.userId,
           });
         }
+        // Fase 3, PR-E (ADR-0014): pago antes da venda, o cancelamento
+        // devolve todo o adiantamento, sem receita a estornar.
+        const open = await this.advances.balance(tx, sale.id);
+        if (open.greaterThan(0))
+          await this.advances.refund(tx, {
+            companyId: tenant.companyId,
+            saleId: sale.id,
+            amount: open,
+            afterSale: false,
+            reason: options.reason ?? 'Cancelamento da venda',
+            reference: options.reference,
+            createdBy: tenant.userId,
+          });
         const cancelled = await tx.sale.update({
           where: { id: sale.id },
           data: { status: 'cancelled' },
@@ -720,6 +758,19 @@ export class SalesService {
           });
         }
       }
+
+      // Quitada por adiantamento: devolve ao cliente o que foi consumido.
+      const consumed = await this.advances.refundableConsumed(tx, sale.id);
+      if (consumed.greaterThan(0))
+        await this.advances.refund(tx, {
+          companyId: tenant.companyId,
+          saleId: sale.id,
+          amount: consumed,
+          afterSale: true,
+          reason: options.reason ?? 'Cancelamento da venda',
+          reference: options.reference,
+          createdBy: tenant.userId,
+        });
 
       await this.reconcileFinancialReduction(
         tx,
@@ -988,6 +1039,22 @@ export class SalesService {
       reduction = reduction.sub(applied);
     }
     if (reduction.lessThanOrEqualTo(0)) return;
+    // Fase 3, PR-E: a parte quitada por adiantamento volta como reembolso
+    // (origem `customer_refund`), antes do caixa dos outros pagamentos.
+    const consumed = await this.advances.refundableConsumed(tx, saleId);
+    if (consumed.greaterThan(0)) {
+      const refunded = Prisma.Decimal.min(consumed, reduction);
+      await this.advances.refund(tx, {
+        companyId: tenant.companyId,
+        saleId,
+        amount: refunded,
+        afterSale: true,
+        reason: description,
+        createdBy: tenant.userId,
+      });
+      reduction = reduction.sub(refunded);
+      if (reduction.lessThanOrEqualTo(0)) return;
+    }
     const incoming = await tx.financialTransaction.findFirst({
       where: {
         companyId: tenant.companyId,

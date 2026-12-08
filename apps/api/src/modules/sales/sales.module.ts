@@ -9,6 +9,7 @@ import { ReceiptsService } from './receipts/receipts.service';
 import { PublicReceiptsController } from './receipts/public-receipts.controller';
 import { CatalogModule } from '../catalog/catalog.module';
 import { SiteSalesService } from './site/site-sales.service';
+import { CustomerAdvancesService } from './advances/customer-advances.service';
 
 @Module({
   imports: [
@@ -19,7 +20,12 @@ import { SiteSalesService } from './site/site-sales.service';
     CatalogModule,
   ],
   controllers: [SalesController, PublicReceiptsController],
-  providers: [SalesService, ReceiptsService, SiteSalesService],
-  exports: [SiteSalesService],
+  providers: [
+    SalesService,
+    ReceiptsService,
+    SiteSalesService,
+    CustomerAdvancesService,
+  ],
+  exports: [SiteSalesService, CustomerAdvancesService, SalesService],
 })
 export class SalesModule {}

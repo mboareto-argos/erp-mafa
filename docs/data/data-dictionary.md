@@ -741,7 +741,7 @@ Operação sobre um frasco aberto. Registro imutável: desfazer cria uma linha `
 | volume_ml | numeric(10,2) | volume tirado do frasco (decants + perda); negativo na reversão |
 | loss_ml / loss_reason | numeric(10,2) / text? | perda informada a cada operação; motivo obrigatório se `loss_ml > 0`; CHECK `>= 0` |
 | unit_cost | numeric(14,4)? | custo de cada decant = custo por ml × `decant_ml` + embalagens; entra no custo médio do decant |
-| loss_cost | numeric(14,4) | custo por ml × `loss_ml`; registrado, ainda não lançado na DRE |
+| loss_cost | numeric(14,4) | custo por ml × `loss_ml`. Fase 3, PR-E (ADR-0021, item 4): entra na DRE do mês da operação, na linha "Perdas no fracionamento" (`fractioningLosses`), abaixo do CMV; a reversão não devolve a perda |
 | packaging | jsonb | `[{productVariantId, unitCost}]`: embalagens (outros produtos de estoque, não kit), 1 por decant |
 | reversed_id | uuid? FK → fractionings | na linha `reversal`, a operação desfeita; CHECK obriga o vínculo quando `type = reversal` |
 | created_at / created_by | — | sem `updated_at` |
@@ -1202,7 +1202,7 @@ Documento de Negócio). Convenção de sinal: `amount` positivo em `type=in`, ne
 | financial_account_id | uuid FK → financial_accounts | |
 | type | enum(in, out, transfer, adjustment) | |
 | amount | numeric(14,2) | com sinal |
-| origin_type | enum(sale_payment, sale_return, receivable_payment, payable_payment, expense, transfer, adjustment, opening_balance, balance_adjustment, owner_contribution) | `opening_balance` (saldo inicial, uma vez por conta), `balance_adjustment` (conferência com o banco) e `owner_contribution` (aporte) são `type = adjustment` e não entram na DRE — BR §10.13 regras 8–10 |
+| origin_type | enum(sale_payment, sale_return, receivable_payment, payable_payment, expense, transfer, adjustment, opening_balance, balance_adjustment, owner_contribution, customer_advance, customer_refund) | `opening_balance` (saldo inicial, uma vez por conta), `balance_adjustment` (conferência com o banco) e `owner_contribution` (aporte) são `type = adjustment` e não entram na DRE — BR §10.13 regras 8–10. `customer_advance` (entrada do pagamento antecipado, líquida da tarifa) e `customer_refund` (saída do reembolso), Fase 3 PR-E (ADR-0021): nem receita nem despesa; `origin_id` aponta para `customer_advance_movements` |
 | origin_id | uuid | referência polimórfica |
 | description | text? | |
 | occurred_at | timestamptz | |
@@ -1349,6 +1349,47 @@ lucro operacional; quando o resultado é negativo, a base distribuível é zero.
 
 As tabelas novas de inventário/distribuição têm RLS forçada para `erp_mafa_app`, usando
 `app.current_company_id`, como as demais tabelas operacionais.
+
+### `customer_advances` / `customer_advance_movements`
+Fase 3, PR-E (ADR-0021, itens 2 e 3; ADR-0014; plano da integração, seção 4): adiantamento do
+cliente, um por venda. Migration `20261213120000_customer_advances`, RLS com `FORCE` nas duas.
+
+`customer_advances`:
+
+| Coluna | Tipo | Regras |
+| --- | --- | --- |
+| id | uuid | PK |
+| company_id | uuid | FK `companies` |
+| sale_id | uuid | FK `sales`, único (1:1) |
+| balance | numeric(14,2) | saldo em aberto = obrigação de entrega; `CHECK` ≥ 0; toda baixa é `UPDATE` condicional |
+| created_at / updated_at | timestamp | |
+
+`customer_advance_movements` (imutável: o papel da aplicação só lê e insere):
+
+| Coluna | Tipo | Regras |
+| --- | --- | --- |
+| id | uuid | PK |
+| company_id | uuid | FK `companies` |
+| customer_advance_id | uuid | FK `customer_advances` |
+| type | enum `CustomerAdvanceMovementType` | `credit` (pagamento recebido antes da venda, soma ao saldo), `consume` (confirmação da venda, sem caixa), `refund` (reembolso antes da confirmação, reduz o saldo), `refund_after_sale` (devolve o valor consumido no cancelamento ou na devolução de venda confirmada) |
+| amount | numeric(14,2) | `CHECK` > 0 |
+| fee_amount | numeric(14,2) | tarifa do provedor no crédito; despesa do período da aprovação (DRE `paymentFees` por `occurred_at`); `CHECK` 0 ≤ tarifa ≤ valor |
+| financial_account_id | uuid? | conta em que o dinheiro entrou (crédito) ou de onde saiu (reembolso) |
+| payment_method_id | uuid? | forma usada no crédito |
+| reason / reference | text? | motivo do reembolso e identificador ou comprovante do provedor (ADR-0014) |
+| occurred_at / created_at / created_by | timestamp / uuid | |
+
+Efeitos: o crédito lança no caixa o valor líquido da tarifa (origem `customer_advance`) e tira
+a validade da reserva da venda (ADR-0022, item 3). `SalesService.confirm` consome o saldo antes
+dos pagamentos informados; a venda quitada por adiantamento não tem `sale_payments`. O
+cancelamento antes da confirmação reembolsa todo o saldo; o de venda confirmada, o consumido;
+a devolução reembolsa primeiro a parte consumida. Saída de caixa de origem `customer_refund`
+na conta do crédito. Auditoria: `customer_advance.credited`, `customer_advance.refunded`.
+
+**API:** `GET /reporting/obligations` (`view_reports`): total, faixas de idade (até 7, 8 a 15,
+16 a 30 e mais de 30 dias desde o primeiro pagamento) e a lista por venda. O dashboard ganha
+`deliveryObligations` ao lado de `cashBalance` (`view_cash_flow`). O registro do pagamento e do
+reembolso pela equipe ganha rota no PR-F (tela Pedidos).
 
 ## Infraestrutura
 
