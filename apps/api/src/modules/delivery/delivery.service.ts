@@ -38,6 +38,8 @@ export class DeliveryService {
           deliveryMinDays: true,
           deliveryMaxDays: true,
           logisticsCostEstimate: true,
+          siteReservationMinutes: true,
+          siteMaxPerOrder: true,
         },
       }),
       client.deliveryArea.findMany({
@@ -50,6 +52,8 @@ export class DeliveryService {
       minDays: company.deliveryMinDays,
       maxDays: company.deliveryMaxDays,
       logisticsCost: company.logisticsCostEstimate.toString(),
+      reservationMinutes: company.siteReservationMinutes,
+      maxPerOrder: company.siteMaxPerOrder,
       areas,
     };
   }
@@ -64,6 +68,8 @@ export class DeliveryService {
           deliveryMinDays: dto.minDays,
           deliveryMaxDays: dto.maxDays,
           logisticsCostEstimate: new Prisma.Decimal(dto.logisticsCost),
+          siteReservationMinutes: dto.reservationMinutes,
+          siteMaxPerOrder: dto.maxPerOrder,
         },
       });
       await tx.deliveryArea.deleteMany({ where: { companyId } });

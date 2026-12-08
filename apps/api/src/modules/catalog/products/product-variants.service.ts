@@ -137,6 +137,7 @@ export class ProductVariantsService {
           barcode: dto.barcode,
           type: dto.type,
           volumeMl: dto.volumeMl,
+          acceptsBackorder: dto.acceptsBackorder,
         },
       });
       await this.audit.record(tx, {
@@ -348,12 +349,14 @@ function snapshot(variant: {
   barcode: string | null;
   type: string | null;
   volumeMl: Prisma.Decimal | null;
+  acceptsBackorder: boolean;
 }) {
   return {
     skuVariant: variant.skuVariant,
     barcode: variant.barcode,
     type: variant.type,
     volumeMl: variant.volumeMl?.toString() ?? null,
+    acceptsBackorder: variant.acceptsBackorder,
   };
 }
 

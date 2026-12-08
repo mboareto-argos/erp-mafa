@@ -24,6 +24,7 @@ export const VARIANT_SELECT = {
   type: true,
   volumeMl: true,
   status: true,
+  acceptsBackorder: true,
   prices: LATEST_STORE_PRICE,
 } satisfies Prisma.ProductVariantSelect;
 

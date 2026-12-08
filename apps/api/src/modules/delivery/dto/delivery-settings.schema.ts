@@ -42,6 +42,10 @@ export const deliverySettingsSchema = z
           ),
       ),
     areas: z.array(areaSchema).max(200),
+    // Fase 3, PR-D (D13, D14): validade da reserva do pedido não pago e
+    // limite por variação em cada pedido. Ausentes, ficam como estão.
+    reservationMinutes: z.number().int().min(5).max(1440).optional(),
+    maxPerOrder: z.number().int().min(1).max(99).optional(),
   })
   .strict()
   .refine((dto) => dto.maxDays >= dto.minDays, {

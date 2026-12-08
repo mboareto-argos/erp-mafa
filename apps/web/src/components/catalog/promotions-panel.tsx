@@ -22,9 +22,12 @@ import { send, useSubmit } from './catalog-submit';
 
 type VariantOption = { id: string; label: string };
 
+// Fuso fixo: o servidor (UTC) e o navegador precisam mostrar o mesmo
+// horário, senão a página não hidrata.
 const dateTime = new Intl.DateTimeFormat('pt-BR', {
   dateStyle: 'short',
   timeStyle: 'short',
+  timeZone: 'America/Sao_Paulo',
 });
 
 // Fase 3, PR-C (ADR-0018, itens 2 e 3): promoção do site por variação, com
