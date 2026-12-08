@@ -47,10 +47,11 @@ atendidos.**
 | Fase 0 | [ADR-0015](decisions/0015-localizacao-do-ecommerce.md) | E-commerce em `apps/storefront`, com deploy, banco e domínio próprios | Aceito |
 | Fase 0 | [ADR-0016](decisions/0016-ambientes-migrations-e-observabilidade.md) | Ambientes, migrations e observabilidade | Aceito; plano Pro e domínio da API confirmados |
 | Fase 0 | [ADR-0017](decisions/0017-conta-do-consumidor-e-lgpd.md) | Conta do consumidor e LGPD | Aceito; textos e retenção dependem do jurídico |
-| Fase 2 | [ADR-0018](decisions/0018-preco-por-canal-promocoes-e-momentos.md) | Preço por canal, promoções com período e Momentos | Aceito; preço por canal na Fase 2, promoções e Momentos na Fase 3 |
+| Fase 2 | [ADR-0018](decisions/0018-preco-por-canal-promocoes-e-momentos.md) | Preço por canal, promoções com período e Momentos | Aceito; preço por canal na Fase 2, promoções na Fase 3, Momentos na Fase 5 (D11) |
 | Fase 2 | [ADR-0019](decisions/0019-conteudo-editorial-e-variacoes-do-catalogo.md) | Conteúdo editorial, tipos de variação e carga inicial | Aceito; publicação de referências depende do jurídico |
 | Operação | [ADR-0020](decisions/0020-pipeline-de-release.md) | Pipeline de release: homologação automática e produção com aprovação | Aceito |
 | Fase 3 | [ADR-0021](decisions/0021-regras-contabeis-gerenciais.md) | Regras contábeis gerenciais: receita, adiantamento e perda do fracionamento | Aceito; nota fiscal fora |
+| Fase 3 | [ADR-0022](decisions/0022-modelagem-do-pedido-online.md) | Modelagem do pedido online, reserva por item e disponibilidade | Aceito |
 
 A numeração segue a convenção do repositório (`NNNN-titulo.md`, a partir do último ADR
 existente, ADR-0004). Os ADR-0001 a 0004 não foram editados. Os ADR-0005, 0007, 0008, 0009,
@@ -507,7 +508,7 @@ no ciclo descrito no início deste documento.
 | 0 | Validação final dos ADRs e do planejamento | Revisão, P1, ADR-0015 a 0017 | Concluída (01/12/2026) |
 | 1 | Fundação do e-commerce e integridade do ERP | S1, S2, trava de estoque (N1), `confirmed_at` (N2), homologação, esqueleto de `apps/storefront` | Concluída (07/12/2026) |
 | 2 | Catálogo e inteligência olfativa | C1, C2, O1, preço por canal, ADR-0018 | Concluída (07/12/2026) |
-| 3 | Preços, disponibilidade e pedidos | C3, N3, D1, D2, E1, validação de preço, reserva por item e expiração | Não iniciada |
+| 3 | Preços, disponibilidade e pedidos | C3, N3, D1, D2, E1, validação de preço, reserva por item e expiração | Em andamento (plano aprovado em 08/12/2026) |
 | 4 | Gateway de pagamentos | G1, G2, R1 | Não iniciada |
 | 5 | Integração com o e-commerce | X1 | Não iniciada |
 | 6 | Testes, homologação e piloto | T1, L1 | Não iniciada |
@@ -657,6 +658,56 @@ Ordem: A, depois B, depois C e D em paralelo, depois E e F.
 no Neon. Na montagem da homologação, uma tabela tinha dono diferente do papel da
 `DIRECT_URL`.
 
+### Plano da Fase 3 (aprovado em 08/12/2026)
+
+O proprietário aprovou o plano e as decisões abaixo ("Aprovo tudo", 08/12/2026).
+
+**Entregas, em oito PRs:**
+- **A:** ADR-0022 (modelagem do pedido online, reserva por item e disponibilidade) e este
+  plano.
+- **B:** entrega: área atendida por faixas de CEP, prazo de 5 a 10 dias úteis, custo
+  logístico estimado nas configurações, consulta de CEP pelo canal e margem do site com o
+  custo logístico.
+- **C:** promoções com período por variação e canal, sem sobreposição; preço de referência
+  dos últimos 30 dias calculado pelo ERP; o canal recebe só o preço final e a referência.
+- **D:** canal `site` na venda; preço recalculado no pedido do site e divergente recusado;
+  reserva por item com validade e expiração preguiçosa; disponibilidade só por estado e
+  limite por pedido; marcação "aceita encomenda" por variação.
+- **E:** adiantamento do cliente e seus movimentos; origens de caixa `customer_advance` e
+  `customer_refund`; confirmação quitada por adiantamento; cancelamento com reembolso
+  (ADR-0014); relatório de obrigações; linha "Perdas no fracionamento" na DRE (ADR-0021).
+- **F:** pedido online (ADR-0022): criação, consulta e cancelamento pelo canal; tela Pedidos
+  no ERP com `preparing`, `shipped` e `delivered`; registro manual de pagamento recebido.
+- **G:** encomenda: vínculo do item do pedido com a compra, reserva do recebimento para o
+  pedido e prazo máximo destacado nas obrigações.
+- **H:** outbox na mesma transação, despachante pelo Vercel Cron, webhooks assinados,
+  eventos de pedido e catálogo, tela de eventos falhos e limpeza das reservas vencidas.
+
+Ordem: A; depois B, C e D, que podem andar em paralelo; depois E, F, e por fim G e H.
+
+**Decisões:**
+
+| # | Decisão | Onde fica registrada |
+| --- | --- | --- |
+| D11 | Momentos do site ficam para a Fase 5. A Fase 3 entrega só promoção com período e preço de referência | este plano (adia o item 4 do ADR-0018) |
+| D12 | Preço recalculado e validado só no pedido do site; a venda presencial continua com preço livre | ADR-0022 |
+| D13 | Reserva do pedido não pago vale 30 minutos, configurável | ADR-0022 |
+| D14 | Limite de 3 unidades por variação em cada pedido do site, configurável | ADR-0022 |
+| D15 | Área atendida: Santo André, São Bernardo do Campo, São Caetano do Sul, Diadema, Mauá, Ribeirão Pires e Rio Grande da Serra | este plano (ADR-0011) |
+| D16 | Número do pedido sequencial por empresa, a partir de 1001 | ADR-0022 |
+| D17 | Até o gateway (Fase 4), a equipe registra no ERP o pagamento recebido, e o pedido passa a `paid` | ADR-0022 |
+| D18 | Pedido misto (disponível e por encomenda) é um pedido só, com reserva por item | ADR-0022 |
+| D19 | Encomenda com prazo máximo de 15 dias úteis; vencida, a equipe pode cancelar com reembolso integral | ADR-0022 |
+| D20 | O custo logístico estimado (R$ 15,00) entra só na margem do preço do site; a margem da loja não muda | este plano (ADR-0011) |
+| D21 | Eventos vão para o endereço de webhook configurado na credencial do canal; o recebimento no site é da Fase 5 | este plano (ADR-0013) |
+| D22 | O job agendado exige o segredo `CRON_SECRET` no projeto Vercel da API, cadastrado pelo proprietário | este plano (ADR-0016) |
+
+**Riscos:**
+- O PR-E muda o financeiro: a suíte atual de vendas, caixa e DRE precisa passar sem mudar
+  expectativas.
+- Vendas `site` em rascunho ou reservadas por dias aparecem nas telas de venda e precisam de
+  filtro.
+
 ## 7. Riscos arquiteturais ainda não resolvidos
 1. **Pedido misto:** a reserva atual é da venda inteira. Ainda falta decidir entre reserva
    por item e divisão do pedido.
@@ -713,10 +764,10 @@ Ficou para depois, de propósito:
   aparecem duas vezes (o real, ativo, e o do protótipo, inativo);
 - disponibilidade por estado (K2), promoções e preço de referência de 30 dias (C3): Fase 3.
 
-A próxima etapa é a **análise da Fase 3** (preços, disponibilidade e pedidos). O gatilho da
-receita e o adiantamento foram definidos no ADR-0021 (08/12/2026), o que destrava N3. Em
-08/12/2026 o proprietário também decidiu vender sem nota fiscal, só com recibo, e informou
-o custo logístico (R$ 15,00 por pedido como valor inicial), o que destrava C3.
+O gatilho da receita e o adiantamento foram definidos no ADR-0021 (08/12/2026). No mesmo
+dia o proprietário decidiu vender sem nota fiscal, só com recibo, informou o custo logístico
+(R$ 15,00 por pedido como valor inicial) e aprovou o plano da Fase 3 (seção 6, "Plano da
+Fase 3"), que está em andamento.
 
 ## Fontes consultadas (gateways)
 - InfinitePay: [documentação do Checkout](https://www.infinitepay.io/checkout-documentacao),
