@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { AppError } from '../../../common/errors/app-error';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { AuditService } from '../../audit/audit.service';
+import { OutboxService } from '../../events/outbox.service';
 import type { CurrentTenantContext } from '../../tenancy/jwt-payload.interface';
 import {
   finalSitePrice,
@@ -40,6 +41,7 @@ export class PromotionsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly outbox: OutboxService,
   ) {}
 
   /** Histórico de preço e promoções do site, por variação. */
@@ -200,9 +202,13 @@ export class PromotionsService {
           endsAt: dto.endsAt,
           reason: dto.reason || null,
           createdBy: tenant.userId,
+          // Começa já: o aviso sai agora; agendada, o job avisa no início.
+          startNotifiedAt: startsAt <= now ? now : null,
         },
         select: PROMOTION_SELECT,
       });
+      if (startsAt <= now)
+        await this.outbox.catalogChanged(tx, companyId, [productId]);
       await this.audit.record(tx, {
         companyId,
         userId: tenant.userId,
@@ -252,6 +258,9 @@ export class PromotionsService {
         data: { cancelledAt: now, cancelledBy: tenant.userId },
         select: PROMOTION_SELECT,
       });
+      // Só muda o site se já estava valendo.
+      if (promotion.startsAt <= now)
+        await this.outbox.catalogChanged(tx, companyId, [productId]);
       await this.audit.record(tx, {
         companyId,
         userId: tenant.userId,

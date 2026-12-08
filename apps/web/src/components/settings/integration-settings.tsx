@@ -5,13 +5,19 @@ import { AppIcon } from '@/components/layout/app-icon';
 import {
   INTEGRATION_SCOPES,
   scopeLabel,
-  type IntegrationClient,
+  type IntegrationClientWithWebhook,
+  type OutboxEventPage,
 } from '@/lib/integrations';
+import { IntegrationEvents } from './integration-events';
+
+type IntegrationClient = IntegrationClientWithWebhook;
 
 const dateTime = (value: string) =>
   new Intl.DateTimeFormat('pt-BR', {
     dateStyle: 'short',
     timeStyle: 'short',
+    // Fuso da loja: servidor e navegador formatam igual (sem erro de hidratação).
+    timeZone: 'America/Sao_Paulo',
   }).format(new Date(value));
 
 // Aba "Integrações" (ADR-0008; Fase 1, PR-D). Só aparece para quem tem
@@ -19,9 +25,11 @@ const dateTime = (value: string) =>
 export function IntegrationSettings({
   initialClients,
   initialPublishReferences,
+  initialEvents,
 }: {
   initialClients: IntegrationClient[];
   initialPublishReferences: boolean;
+  initialEvents?: OutboxEventPage;
 }) {
   const [clients, setClients] = useState(initialClients);
   const [publishReferences, setPublishReferences] = useState(
@@ -32,12 +40,18 @@ export function IntegrationSettings({
   const [secret, setSecret] = useState<string>();
   const [copied, setCopied] = useState(false);
   const [confirming, setConfirming] = useState<string>();
+  // Webhook (D21): credencial em edição, endereço digitado e segredo novo,
+  // mostrado uma vez.
+  const [editingWebhook, setEditingWebhook] = useState<string>();
+  const [webhookUrl, setWebhookUrl] = useState('');
+  const [webhookSecret, setWebhookSecret] = useState<string>();
+  const [removingWebhook, setRemovingWebhook] = useState<string>();
   const [error, setError] = useState<string>();
   const [pending, setPending] = useState(false);
 
   async function call<T>(
     path: string,
-    method: 'POST' | 'PATCH',
+    method: 'POST' | 'PATCH' | 'PUT' | 'DELETE',
     body?: object,
   ) {
     setPending(true);
@@ -48,7 +62,7 @@ export function IntegrationSettings({
         {
           method,
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body ?? {}),
+          body: method === 'DELETE' ? undefined : JSON.stringify(body ?? {}),
         },
       );
       const payload = (await response.json()) as T & { message?: string };
@@ -88,6 +102,32 @@ export function IntegrationSettings({
       );
   }
 
+  async function saveWebhook(event: React.FormEvent, id: string) {
+    event.preventDefault();
+    const saved = await call<IntegrationClient & { webhookSecret: string }>(
+      `/${id}/webhook`,
+      'PUT',
+      { url: webhookUrl },
+    );
+    if (!saved) return;
+    const { webhookSecret: generated, ...client } = saved;
+    setClients((current) =>
+      current.map((item) => (item.id === id ? client : item)),
+    );
+    setEditingWebhook(undefined);
+    setWebhookSecret(generated);
+    setCopied(false);
+  }
+
+  async function removeWebhook(id: string) {
+    const saved = await call<IntegrationClient>(`/${id}/webhook`, 'DELETE');
+    setRemovingWebhook(undefined);
+    if (saved)
+      setClients((current) =>
+        current.map((item) => (item.id === id ? saved : item)),
+      );
+  }
+
   // ADR-0019, item 6: referências a marcas de terceiros só saem no site com
   // esta liberação, que espera a validação jurídica.
   async function toggleReferences(next: boolean) {
@@ -99,9 +139,9 @@ export function IntegrationSettings({
     if (saved) setPublishReferences(saved.publishOlfactoryReferences);
   }
 
-  async function copy() {
-    if (!secret) return;
-    await navigator.clipboard.writeText(secret);
+  async function copy(value = secret) {
+    if (!value) return;
+    await navigator.clipboard.writeText(value);
     setCopied(true);
   }
 
@@ -166,7 +206,7 @@ export function IntegrationSettings({
               <button
                 className="button button-secondary compact-button"
                 type="button"
-                onClick={copy}
+                onClick={() => copy()}
               >
                 {copied ? 'Copiada' : 'Copiar'}
               </button>
@@ -220,6 +260,32 @@ export function IntegrationSettings({
           </div>
           <span className="settings-count">{clients.length}</span>
         </div>
+        {webhookSecret && (
+          <div className="integration-secret" role="status">
+            <p>
+              <strong>Copie agora.</strong> Este é o segredo que o site usa para
+              conferir a assinatura dos avisos. Ele não será mostrado de novo;
+              trocar o webhook gera outro.
+            </p>
+            <code>{webhookSecret}</code>
+            <div className="settings-row-actions">
+              <button
+                className="button button-secondary compact-button"
+                type="button"
+                onClick={() => copy(webhookSecret)}
+              >
+                {copied ? 'Copiado' : 'Copiar'}
+              </button>
+              <button
+                className="button button-ghost compact-button"
+                type="button"
+                onClick={() => setWebhookSecret(undefined)}
+              >
+                Já guardei
+              </button>
+            </div>
+          </div>
+        )}
         <div className="settings-entity-list">
           {clients.length === 0 ? (
             <p className="inline-empty">Nenhuma credencial criada.</p>
@@ -239,6 +305,91 @@ export function IntegrationSettings({
                         ? `Último uso em ${dateTime(client.lastUsedAt)}`
                         : 'Ainda não usada'}
                   </small>
+                  {!client.revokedAt && (
+                    <div className="integration-webhook">
+                      <small>
+                        {client.webhookUrl ? (
+                          <>
+                            Webhook: <code>{client.webhookUrl}</code>
+                          </>
+                        ) : (
+                          'Sem webhook: o site não recebe avisos de pedidos e catálogo.'
+                        )}
+                      </small>
+                      {editingWebhook === client.id ? (
+                        <form
+                          onSubmit={(event) => saveWebhook(event, client.id)}
+                        >
+                          <input
+                            type="url"
+                            aria-label="Endereço do webhook"
+                            placeholder="https://site.exemplo/api/webhooks/erp"
+                            value={webhookUrl}
+                            onChange={(event) =>
+                              setWebhookUrl(event.target.value)
+                            }
+                            required
+                            maxLength={500}
+                          />
+                          <button
+                            className="button button-primary compact-button"
+                            disabled={pending}
+                          >
+                            Salvar
+                          </button>
+                          <button
+                            className="button button-ghost compact-button"
+                            type="button"
+                            onClick={() => setEditingWebhook(undefined)}
+                          >
+                            Cancelar
+                          </button>
+                        </form>
+                      ) : removingWebhook === client.id ? (
+                        <div className="settings-row-actions">
+                          <button
+                            className="button button-primary compact-button"
+                            type="button"
+                            disabled={pending}
+                            onClick={() => removeWebhook(client.id)}
+                          >
+                            Confirmar remoção
+                          </button>
+                          <button
+                            className="button button-ghost compact-button"
+                            type="button"
+                            onClick={() => setRemovingWebhook(undefined)}
+                          >
+                            Cancelar
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="settings-row-actions">
+                          <button
+                            className="button button-secondary compact-button"
+                            type="button"
+                            onClick={() => {
+                              setEditingWebhook(client.id);
+                              setWebhookUrl(client.webhookUrl ?? '');
+                            }}
+                          >
+                            {client.webhookUrl
+                              ? 'Trocar webhook'
+                              : 'Configurar webhook'}
+                          </button>
+                          {client.webhookUrl && (
+                            <button
+                              className="button button-ghost compact-button"
+                              type="button"
+                              onClick={() => setRemovingWebhook(client.id)}
+                            >
+                              Remover webhook
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
                 {!client.revokedAt && (
                   <div className="settings-row-actions">
@@ -276,6 +427,7 @@ export function IntegrationSettings({
           )}
         </div>
       </section>
+      {initialEvents && <IntegrationEvents initialPage={initialEvents} />}
     </div>
   );
 }

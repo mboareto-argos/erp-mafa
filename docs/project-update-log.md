@@ -122,6 +122,16 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
     enviado. Prazo de 15 dias úteis a partir do pagamento destacado na lista de pedidos e no
     relatório de obrigações (`overdueBackorders`). No web: painel "Encomenda" no detalhe do
     pedido e aviso "Encomenda atrasada" na lista. Feriados não entram no prazo.
+  - **PR-H:** eventos e job (ADR-0013; ADR-0023, novo; D21, D22). Migrations
+    `20261216120000_outbox_events` (`outbox_events` com RLS, coalescência por `dedupe_key`,
+    `integration_clients.webhook_url`/`webhook_secret`, função `enqueue_catalog_updated` e
+    gatilho de saldo) e `20261216130000_promotion_notifications`. Eventos
+    `order.status_changed` e `catalog.updated` (versão 1, contrato no pacote do site),
+    gravados na mesma transação; despachante `GET /jobs/dispatch` pelo Vercel Cron a cada
+    minuto (`apps/api/vercel.json`), protegido por `CRON_SECRET`, com assinatura HMAC-SHA256,
+    10 tentativas em cerca de 24 horas, descarte sem destino, limpeza de pedidos e reservas
+    vencidos e aviso de promoção agendada. Web: webhook por credencial e lista de eventos com
+    reenvio na aba Integrações.
 - **Motivo:** análise da Fase 3 feita em 2026-12-08 sobre a `main` (d661bb7): sem canal
   `site`, preço aceito do cliente da API (C4), reserva sem validade, sem adiantamento (C1,
   C7, C10), sem área atendida, promoções nem eventos.
@@ -153,12 +163,23 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
   (4 cenários: encomenda de ponta a ponta com recebimento parcial livre e completo reservado,
   envio com receita e CMV uma vez e sem nova entrada de caixa; ligação limitada ao que falta
   receber e reserva do estoque; prazo vencido nas obrigações e cancelamento com reembolso;
-  isolamento) e teste unitário do prazo em dias úteis.
+  isolamento) e teste unitário do prazo em dias úteis. PR-H: `events-outbox-tenant`
+  (5 cenários: eventos de pedido e catálogo na transação, coalescidos, enviados assinados e
+  conferidos, gatilho de saldo ao cruzar o zero; rollback sem evento; falha com espera, falho
+  depois do limite, visível e reenviável com o mesmo id; rota do job fechada sem
+  `CRON_SECRET` e com Bearer errado, cancelamento do pedido vencido com estoque liberado,
+  aviso único de promoção agendada, descarte com credencial revogada; isolamento entre
+  empresas, inclusive na RLS, validação do endereço, descarte ao remover o webhook e
+  permissão do proprietário), testes unitários da assinatura e da política de novas
+  tentativas, teste da tela e conferência no navegador (credencial, webhook com segredo
+  mostrado uma vez, evento falho e reenvio).
 - **Pendências / retomada:**
-  - PR-H em seguida;
+  - Fase 3 concluída com o PR-H; a seguir, revisão e aceite da fase;
   - conferir as faixas de CEP do ABC na tela de configurações (vêm dos Correios, sem
     validação por endereço);
-  - `CRON_SECRET` no projeto Vercel da API antes do PR-H (D22), pelo proprietário.
+  - `CRON_SECRET` no projeto Vercel da API antes de aprovar a produção do PR-H (D22), pelo
+    proprietário; depois do deploy, conferir o cron em Settings → Cron Jobs;
+  - webhook da credencial do site configurado quando o site receber eventos (Fase 5).
 
 ### Bloco 33 — Backup do Neon falhando no Release (HTTP 422)
 

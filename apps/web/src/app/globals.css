@@ -2435,6 +2435,7 @@ td .status-badge {
   color: var(--color-success-600);
 }
 .status-badge.inactive,
+.status-badge.discarded,
 .status-badge.draft {
   background: var(--color-neutral-50);
   color: var(--color-neutral-700);
@@ -2475,7 +2476,8 @@ td .status-badge {
   background: var(--color-success-50);
   color: var(--color-success-600);
 }
-.status-badge.payment_failed {
+.status-badge.payment_failed,
+.status-badge.failed {
   background: var(--color-danger-50);
   color: var(--color-danger-600);
 }
@@ -4616,6 +4618,28 @@ td .status-badge {
   border: 1px solid var(--accent, var(--border));
   border-radius: 8px;
   background: var(--accent-subtle);
+}
+.integration-webhook {
+  display: grid;
+  gap: 8px;
+  margin-top: 6px;
+}
+.integration-webhook form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.integration-webhook input {
+  flex: 1 1 260px;
+}
+.integration-events-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.integration-event-error {
+  color: var(--color-danger-600);
 }
 .integration-secret p {
   margin: 0;

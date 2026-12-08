@@ -1,5 +1,6 @@
 import { OlfactoryTermKind } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { OutboxService } from '../../events/outbox.service';
 import { AuditService } from '../../audit/audit.service';
 import type { CurrentTenantContext } from '../../tenancy/jwt-payload.interface';
 import { BrandsService } from '../brands/brands.service';
@@ -79,8 +80,9 @@ export class PrototypeCatalogLoader {
 
   constructor(private readonly prisma: PrismaService) {
     const audit = new AuditService(prisma);
-    this.products = new ProductsService(prisma, audit);
-    this.variants = new ProductVariantsService(prisma, audit);
+    const outbox = new OutboxService(prisma, audit);
+    this.products = new ProductsService(prisma, audit, outbox);
+    this.variants = new ProductVariantsService(prisma, audit, outbox);
     this.profiles = new OlfactoryProfilesService(prisma, audit);
     this.brands = new BrandsService(prisma, audit);
     this.lines = new FragranceLinesService(prisma, audit);

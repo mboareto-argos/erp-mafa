@@ -1,11 +1,13 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
   UseGuards,
 } from '@nestjs/common';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
@@ -18,6 +20,7 @@ import {
   createIntegrationClientSchema,
   type CreateIntegrationClientDto,
 } from './dto/create-integration-client.schema';
+import { setWebhookSchema, type SetWebhookDto } from './dto/webhook.schema';
 import { IntegrationClientsService } from './integration-clients.service';
 
 @Controller('integrations/clients')
@@ -48,5 +51,24 @@ export class IntegrationClientsController {
     @Param('id', new ParseUUIDPipe()) id: string,
   ) {
     return this.clients.revoke(tenant, id);
+  }
+
+  @Put(':id/webhook')
+  @RequirePermission('manage_integrations')
+  setWebhook(
+    @CurrentTenant() tenant: CurrentTenantContext,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body(new ZodValidationPipe(setWebhookSchema)) dto: SetWebhookDto,
+  ) {
+    return this.clients.setWebhook(tenant, id, dto);
+  }
+
+  @Delete(':id/webhook')
+  @RequirePermission('manage_integrations')
+  removeWebhook(
+    @CurrentTenant() tenant: CurrentTenantContext,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ) {
+    return this.clients.removeWebhook(tenant, id);
   }
 }
