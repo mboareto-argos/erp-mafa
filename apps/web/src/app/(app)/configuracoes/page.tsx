@@ -7,6 +7,10 @@ import { CompanySettings } from '@/components/settings/company-settings';
 import { TeamSettings } from '@/components/settings/team-settings';
 import { ProfitDistributionSettings } from '@/components/settings/profit-distribution-settings';
 import { IntegrationSettings } from '@/components/settings/integration-settings';
+import {
+  DeliverySettings,
+  type DeliverySettingsValue,
+} from '@/components/settings/delivery-settings';
 import type { IntegrationClient } from '@/lib/integrations';
 import { settingsTabs } from '@/lib/settings-tabs';
 import { backendAuthenticatedRequest, getSession } from '@/lib/session';
@@ -48,6 +52,7 @@ export default async function SettingsPage({
     policies,
     integrations,
     channelSettings,
+    delivery,
   ] = await Promise.all([
     active === 'catalog'
       ? (backendAuthenticatedRequest('/catalog/categories') as Promise<
@@ -85,6 +90,11 @@ export default async function SettingsPage({
       ? (backendAuthenticatedRequest('/integrations/settings') as Promise<{
           publishOlfactoryReferences: boolean;
         }>)
+      : Promise.resolve(undefined),
+    active === 'company'
+      ? (backendAuthenticatedRequest(
+          '/delivery/settings',
+        ) as Promise<DeliverySettingsValue>)
       : Promise.resolve(undefined),
   ]);
   return (
@@ -127,6 +137,14 @@ export default async function SettingsPage({
               canManage={canManageCompany}
             />
           </section>
+          {delivery && (
+            <section className="data-card settings-company-card">
+              <DeliverySettings
+                settings={delivery}
+                canManage={canManageCompany}
+              />
+            </section>
+          )}
         </div>
       )}
       {active === 'team' && team && (

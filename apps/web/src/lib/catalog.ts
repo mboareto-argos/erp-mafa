@@ -1,3 +1,5 @@
+import { toCents } from './money';
+
 // Produto como a API devolve em GET /catalog/products (lista completa) e a
 // busca usada nos fluxos de venda, compra e consulta.
 
@@ -206,3 +208,17 @@ export const PUBLICATION_GAP_LABEL: Record<PublicationGap, string> = {
   image: 'uma foto',
   price: 'uma variação com preço',
 };
+
+// Fase 3, PR-B (ADR-0011, D20): margem do preço do site já descontando o
+// custo logístico estimado por pedido. Prévia em centavos inteiros; a margem
+// da loja não muda. Sem preço, não há margem.
+export function siteMargin(
+  salePrice: string | number | null | undefined,
+  costPrice: string | number | null | undefined,
+  logisticsCost: string | number | null | undefined,
+): { cents: number; percent: number } | null {
+  const sale = toCents(salePrice);
+  if (sale <= 0) return null;
+  const cents = sale - toCents(costPrice) - toCents(logisticsCost);
+  return { cents, percent: Math.round((cents / sale) * 1000) / 10 };
+}

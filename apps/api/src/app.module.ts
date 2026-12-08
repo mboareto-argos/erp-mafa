@@ -25,6 +25,7 @@ import { AuditModule } from './modules/audit/audit.module';
 import { IdempotencyModule } from './modules/idempotency/idempotency.module';
 import { IntegrationsModule } from './modules/integrations/integrations.module';
 import { StorefrontModule } from './modules/storefront/storefront.module';
+import { DeliveryModule } from './modules/delivery/delivery.module';
 
 @Module({
   imports: [
@@ -50,6 +51,7 @@ import { StorefrontModule } from './modules/storefront/storefront.module';
     ReportingModule,
     ImportsModule,
     IntegrationsModule,
+    DeliveryModule,
     StorefrontModule,
   ],
   controllers: [AppController],

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   findByCode,
+  siteMargin,
   nextImageRole,
   searchProducts,
   sellableItems,
@@ -145,5 +146,21 @@ describe('nextImageRole (papel sugerido para a próxima foto)', () => {
       'ambiente_escuro',
       'ambiente_escuro',
     ]);
+  });
+});
+
+describe('siteMargin (Fase 3, PR-B, D20)', () => {
+  it('desconta custo e custo logístico do preço do site', () => {
+    // R$ 249,90 − R$ 120,00 − R$ 15,00 = R$ 114,90 (46,0%)
+    expect(siteMargin('249.9', '120', '15')).toEqual({
+      cents: 11490,
+      percent: 46,
+    });
+  });
+
+  it('pode ficar negativa e não existe sem preço', () => {
+    expect(siteMargin('20', '10', '15')).toEqual({ cents: -500, percent: -25 });
+    expect(siteMargin('0', '10', '15')).toBeNull();
+    expect(siteMargin(null, '10', '15')).toBeNull();
   });
 });

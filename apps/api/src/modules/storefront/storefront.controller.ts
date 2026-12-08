@@ -1,7 +1,15 @@
-import { Controller, Get, HttpStatus, Param, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  HttpStatus,
+  Param,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import {
   storefrontPingResponseSchema,
   type StorefrontCatalogResponse,
+  type StorefrontDeliveryCheckResponse,
   type StorefrontPingResponse,
   type StorefrontProductDetail,
 } from '@erp-mafa/storefront-contracts';
@@ -13,6 +21,7 @@ import {
 } from '../integrations/channel-principal';
 import { RequireScope } from '../integrations/channel-route.decorators';
 import { IntegrationAuthGuard } from '../integrations/integration-auth.guard';
+import { DeliveryService } from '../delivery/delivery.service';
 import { StorefrontCatalogService } from './storefront-catalog.service';
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -25,6 +34,7 @@ export class StorefrontController {
   constructor(
     private readonly prisma: PrismaService,
     private readonly catalog: StorefrontCatalogService,
+    private readonly delivery: DeliveryService,
   ) {}
 
   @Get('ping')
@@ -67,5 +77,15 @@ export class StorefrontController {
         HttpStatus.NOT_FOUND,
       );
     return this.catalog.detail(channel.companyId, slug);
+  }
+
+  // Fase 3, PR-B (ADR-0011): o CEP é atendido? Prazo em dias úteis, sem custo.
+  @Get('delivery/check')
+  @RequireScope('catalog:read')
+  deliveryCheck(
+    @CurrentChannel() channel: ChannelPrincipal,
+    @Query('cep') cep: string | undefined,
+  ): Promise<StorefrontDeliveryCheckResponse> {
+    return this.delivery.check(channel.companyId, cep);
   }
 }

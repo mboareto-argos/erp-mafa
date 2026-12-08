@@ -83,7 +83,7 @@ export default async function ProductPage({
   const can = (permission: string) => permissions.includes(permission);
 
   const { id } = await params;
-  const [product, balances] = await Promise.all([
+  const [product, balances, delivery] = await Promise.all([
     (
       backendAuthenticatedRequest(
         `/catalog/products/${id}`,
@@ -102,6 +102,14 @@ export default async function ProductPage({
             Balance[]
           >
         ).catch(() => [] as Balance[])
+      : Promise.resolve(null),
+    // Fase 3, PR-B (D20): custo logístico estimado, para a margem do site.
+    can('view_company_settings')
+      ? (
+          backendAuthenticatedRequest('/delivery/settings') as Promise<{
+            logisticsCost: string;
+          }>
+        ).catch(() => null)
       : Promise.resolve(null),
   ]);
 
@@ -371,6 +379,7 @@ export default async function ProductPage({
           canManage={can('manage_catalog')}
           canSell={can('manage_sales')}
           canBuy={can('manage_purchasing')}
+          logisticsCost={delivery?.logisticsCost ?? null}
         />
       )}
 
