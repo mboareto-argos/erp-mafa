@@ -34,8 +34,8 @@ atendidos.**
 
 | Consolidação | ADR no repositório | Título | Status |
 | --- | --- | --- | --- |
-| ADR-001 | [ADR-0005](decisions/0005-disponibilidade-e-encomendas.md) | Disponibilidade comercial e venda por encomenda | Aceito; reconhecimento de receita depende do contador |
-| ADR-002 | [ADR-0006](decisions/0006-decants-por-fracionamento.md) | Decants por fracionamento | Aceito; rateio de perda e custos dependem de validação |
+| ADR-001 | [ADR-0005](decisions/0005-disponibilidade-e-encomendas.md) | Disponibilidade comercial e venda por encomenda | Aceito; receita e adiantamento definidos no ADR-0021 |
+| ADR-002 | [ADR-0006](decisions/0006-decants-por-fracionamento.md) | Decants por fracionamento | Aceito; perda como custo da operação (ADR-0021) |
 | ADR-003 | [ADR-0007](decisions/0007-gateway-de-pagamento.md) | Gateway desacoplado | Proposto: arquitetura aceita, provedor pendente |
 | ADR-004 | [ADR-0008](decisions/0008-api-de-integracao-por-canal.md) | API de integração por canal | Aceito |
 | ADR-005 | [ADR-0009](decisions/0009-catalogo-e-inteligencia-olfativa.md) | Catálogo e inteligência olfativa | Aceito; listas e escalas dependem da curadoria |
@@ -50,6 +50,7 @@ atendidos.**
 | Fase 2 | [ADR-0018](decisions/0018-preco-por-canal-promocoes-e-momentos.md) | Preço por canal, promoções com período e Momentos | Aceito; preço por canal na Fase 2, promoções e Momentos na Fase 3 |
 | Fase 2 | [ADR-0019](decisions/0019-conteudo-editorial-e-variacoes-do-catalogo.md) | Conteúdo editorial, tipos de variação e carga inicial | Aceito; publicação de referências depende do jurídico |
 | Operação | [ADR-0020](decisions/0020-pipeline-de-release.md) | Pipeline de release: homologação automática e produção com aprovação | Aceito |
+| Fase 3 | [ADR-0021](decisions/0021-regras-contabeis-gerenciais.md) | Regras contábeis gerenciais: receita, adiantamento e perda do fracionamento | Aceito; nota fiscal fora |
 
 A numeração segue a convenção do repositório (`NNNN-titulo.md`, a partir do último ADR
 existente, ADR-0004). Os ADR-0001 a 0004 não foram editados. Os ADR-0005, 0007, 0008, 0009,
@@ -379,10 +380,10 @@ salvo se o provedor devolver.
 9. **Reserva do recebimento para o pedido:** o recebimento de compra vinculada a uma
    encomenda reserva a quantidade para aquele pedido, na mesma transação.
 
-**Validação externa obrigatória:** o gatilho da receita (`shipped`, padrão aprovado em K1,
-ou `delivered`) e a
-forma de apresentar o adiantamento devem ser confirmados com o contador. A DRE do ERP é
-gerencial (RN 11.7), não contábil.
+**Regras gerenciais definidas (ADR-0021):** a receita nasce em `shipped`; o adiantamento
+entra no caixa e fica como obrigação de entrega, fora da receita e da DRE; a tarifa é
+despesa do período da aprovação. A MAFA não tem contador, e a DRE do ERP é gerencial
+(RN 11.7), não contábil.
 
 ## 5. Gateways de pagamento
 
@@ -470,13 +471,13 @@ precisa estar pronto antes.
 
 | ID | Frente | Entrega | Depende de | Paralelo com |
 | --- | --- | --- | --- | --- |
-| P0 | Pré-requisitos | Validação com o contador (receita, adiantamento, nota fiscal); propostas comerciais dos gateways; listas e escalas da curadoria; preço por canal | — | Tudo que não depende dele |
+| P0 | Pré-requisitos | Regras contábeis gerenciais (ADR-0021, concluído); obrigação de nota fiscal; propostas comerciais dos gateways; listas e escalas da curadoria; preço por canal | — | Tudo que não depende dele |
 | P1 | Pré-requisitos | Confirmar como a API roda no Vercel e se há job agendado disponível | — | P0 |
 | S1 | Segurança e integração | Credencial de canal, guard, escopos, RLS, limite de requisições, cabeçalhos de segurança, log com correlação | — | N1, N2 |
 | S2 | Segurança e integração | Idempotência obrigatória nas rotas de canal | S1 | N1 |
 | N1 | Núcleo de estoque | Trava de saldo e `CHECK` não negativo; reserva com expiração; reserva por item | — | S1, N2 |
 | N2 | Núcleo financeiro | `confirmed_at` e relatórios por confirmação; validação de preço e limite de desconto; taxa real por pagamento | — | S1, N1 |
-| N3 | Núcleo financeiro | Adiantamento de cliente, novas origens de caixa, confirmação quitada por adiantamento, cancelamento com adiantamento | N2 e P0 (contador) | C1 |
+| N3 | Núcleo financeiro | Adiantamento de cliente, novas origens de caixa, confirmação quitada por adiantamento, cancelamento com adiantamento | N2 e ADR-0021 | C1 |
 | C1 | Catálogo | Variações gerenciáveis, custo por variação, imagens, slug, descrição, publicação por canal, rotas de catálogo de canal sem custo | S1 | N3 |
 | C2 | Catálogo | Fracionamento de decants | C1 e N1 | O1 |
 | C3 | Catálogo | Área atendida, prazo, custo logístico estimado, promoções com período | C1 | O1, C2 |
@@ -573,7 +574,7 @@ no ciclo descrito no início deste documento.
   fornecedor ou saldo exato.
 
 **Fase 3 — Preços, disponibilidade e pedidos**
-- Resposta do contador registrada sobre o gatilho da receita e o adiantamento.
+- Gatilho da receita e adiantamento definidos (ADR-0021, 08/12/2026).
 - Área atendida, prazo e custo logístico configuráveis; CEP fora recusado; total sem frete.
 - Promoção com período e preço de referência dos últimos 30 dias.
 - Pedido online:
@@ -616,7 +617,7 @@ no ciclo descrito no início deste documento.
 - E2E do pedido completo, para produto disponível e por encomenda, no CI.
 - Revisão de segurança das rotas de canal.
 - Checklist de LGPD e políticas publicadas (privacidade, trocas, arrependimento).
-- Orientação fiscal do contador registrada (ADR-0010).
+- Obrigação fiscal confirmada pelo proprietário conforme o enquadramento da MAFA (ADR-0010).
 - Plano de volta testado: revogar a credencial desliga o canal sem afetar o ERP.
 - Piloto com pedidos reais limitados e conciliação diária entre provedor, ERP e site, sem
   divergência no período combinado.
@@ -644,7 +645,7 @@ Ordem: A, depois B, depois C e D em paralelo, depois E e F.
 | D2 | Promoções com período, preço de referência de 30 dias e Momentos: só o ADR nesta fase; implementação na Fase 3 (C3) | ADR-0018 |
 | D3 | O custo médio passa a ser por variação. Uma migration confere o histórico e preenche a variação nas linhas antigas que estiverem sem ela | este plano |
 | D4 | Tipos de variação em lista fixa (`frasco`, `decant`, `splash`, `spray`, `locao`), com volume em ml obrigatório | ADR-0019 |
-| D5 | Fracionamento: perda como custo da operação (sujeito à confirmação do contador); frasco aberto não volta a ser vendido inteiro; frasquinho e embalagem entram no custo do decant só quando cadastrados; perda informada a cada operação | este plano (pontos pendentes do ADR-0006) |
+| D5 | Fracionamento: perda como custo da operação, com linha própria na DRE (ADR-0021); frasco aberto não volta a ser vendido inteiro; frasquinho e embalagem entram no custo do decant só quando cadastrados; perda informada a cada operação | este plano (pontos pendentes do ADR-0006) |
 | D6 | Listas e escalas da curadoria começam com as do protótipo, em tabelas; só o proprietário aprova a ficha | ADR-0019 |
 | D7 | Conteúdo editorial do protótipo, gênero e nome em árabe entram no ERP | ADR-0019 |
 | D8 | Carga dos 39 produtos por script, só em homologação, enriquecendo os de mesmo SKU sem mexer em preço, custo nem estoque | ADR-0019 |
@@ -679,8 +680,8 @@ no Neon. Na montagem da homologação, uma tabela tinha dono diferente do papel 
 
 | Decisão | Quem informa | Bloqueia |
 | --- | --- | --- |
-| Gatilho da receita (`shipped`, padrão aprovado, ou `delivered`) e tratamento do adiantamento | Contador | N3 |
-| Obrigação de emitir nota fiscal no MVP | Contador | L1 |
+| ~~Gatilho da receita e tratamento do adiantamento~~ | Decidido pelo proprietário no ADR-0021 (a MAFA não tem contador) | — |
+| Obrigação de emitir nota fiscal no MVP (depende do enquadramento: MEI, Simples) | Proprietário | L1 |
 | Taxas, liquidação, estorno e aceite de cada gateway | Comercial dos provedores | G2 |
 | Assinatura de webhook, sandbox e estorno por API | Suporte técnico dos provedores | G2 |
 | Listas de famílias, ocasiões, sensações e escalas | Curadoria MAFA | O1 |
@@ -703,16 +704,16 @@ Ficou para depois, de propósito:
   as rotas do canal devolvem um catálogo vazio;
 - **referências a marcas de terceiros:** a liberação existe e está desligada; só liga
   depois da validação jurídica (seção 8);
-- **perda do fracionamento:** o custo fica registrado na operação e entra na DRE quando o
-  contador definir a conta (D5);
+- **perda do fracionamento:** o custo fica registrado na operação; a linha "Perdas no
+  fracionamento" na DRE foi definida no ADR-0021 e entra na Fase 3;
 - **carga em produção:** antes, casar os SKUs do protótipo com os da MAFA. Na homologação,
   nenhum SKU coincidiu, então os produtos que já existiam não foram enriquecidos e alguns
   aparecem duas vezes (o real, ativo, e o do protótipo, inativo);
 - disponibilidade por estado (K2), promoções e preço de referência de 30 dias (C3): Fase 3.
 
-A próxima etapa é a **análise da Fase 3** (preços, disponibilidade e pedidos). Antes dela,
-o contador responde sobre o gatilho da receita e o adiantamento (seção 8, bloqueia N3) e
-o proprietário informa o custo logístico estimado por pedido (bloqueia C3).
+A próxima etapa é a **análise da Fase 3** (preços, disponibilidade e pedidos). O gatilho da
+receita e o adiantamento foram definidos no ADR-0021 (08/12/2026), o que destrava N3. Falta
+o proprietário informar o custo logístico estimado por pedido (bloqueia C3).
 
 ## Fontes consultadas (gateways)
 - InfinitePay: [documentação do Checkout](https://www.infinitepay.io/checkout-documentacao),

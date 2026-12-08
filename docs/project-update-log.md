@@ -78,6 +78,28 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
   - primeira execução do Release depois do merge;
   - depois, o #29 (PR-B da Fase 2) passa pelo fluxo.
 
+### Bloco 30 — Regras contábeis gerenciais (ADR-0021)
+
+- **Período:** 2026-12-08
+- **Status:** concluído (documentação)
+- **Objetivo:** tirar da dependência de um contador as decisões que bloqueavam o núcleo
+  financeiro da Fase 3 (N3).
+- **Modificado:** novo `docs/architecture/decisions/0021-regras-contabeis-gerenciais.md`;
+  `docs/architecture/ecommerce-integration.md` (mapa de ADRs, seção 4, P0, N3, critérios das
+  Fases 3 e 6, D5, seção 8 e encerramento da Fase 2). Nenhum ADR existente foi editado e
+  nenhum código mudou.
+- **Motivo:** a MAFA não tem contador; o proprietário pediu, em 2026-12-08, que as regras
+  fossem decididas como regras gerenciais do ERP (a DRE é gerencial, RN 11.7).
+- **Decisões:** receita em `shipped`; adiantamento no caixa e como obrigação de entrega, fora
+  da receita e da DRE; tarifa do provedor no período da aprovação; perda do fracionamento
+  como custo da operação, com a linha "Perdas no fracionamento" na DRE.
+- **Validação:** revisão de texto; os critérios de validação do ADR-0021 viram testes na
+  Fase 3.
+- **Pendências / retomada:**
+  - obrigação de nota fiscal nas vendas online, conforme o enquadramento da MAFA (ADR-0010);
+  - custo logístico estimado por pedido (C3), a informar pelo proprietário;
+  - implementar a linha de perdas na DRE junto com o núcleo financeiro da Fase 3.
+
 ### Bloco 29 — Fase 2 da integração: catálogo e inteligência olfativa
 
 - **Período:** 2026-12-07
