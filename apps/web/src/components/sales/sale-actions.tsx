@@ -87,6 +87,7 @@ const channelLabels: Record<string, string> = {
   instagram: 'Instagram',
   catalogo: 'Catálogo',
   outro: 'Outro',
+  site: 'Site',
 };
 
 function SaleDetails({

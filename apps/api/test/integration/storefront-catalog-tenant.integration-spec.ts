@@ -255,6 +255,9 @@ describe('Catálogo do canal (integração, multiempresa)', () => {
         // Fase 3, PR-C: sem promoção, sem "de/por".
         referencePrice: null,
         promotionEndsAt: null,
+        // Fase 3, PR-D: só o estado, nunca o saldo.
+        availability: 'available',
+        maxPerOrder: 3,
       },
       {
         id: decantId,
@@ -265,6 +268,8 @@ describe('Catálogo do canal (integração, multiempresa)', () => {
         // Fase 3, PR-C: sem promoção, sem "de/por".
         referencePrice: null,
         promotionEndsAt: null,
+        availability: 'unavailable',
+        maxPerOrder: 3,
       },
     ]);
     expect(JSON.stringify(list.body)).not.toContain(hiddenId);

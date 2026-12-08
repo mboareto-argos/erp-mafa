@@ -205,6 +205,14 @@ export class SalesService {
     dto: CreateSaleDto,
   ) {
     const sale = await this.findByStatus(tenant.companyId, id, ['draft']);
+    // Fase 3, PR-D (D12): a venda do site tem preço do ERP e só muda pelo
+    // pedido online, nunca pela edição do rascunho.
+    if (sale.channel === 'site')
+      throw new AppError(
+        'SITE_SALE_LOCKED',
+        'Venda do site não pode ser editada aqui.',
+        HttpStatus.CONFLICT,
+      );
 
     if (dto.customerId) {
       const customer = await this.prisma.customer.findFirst({

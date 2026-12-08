@@ -69,6 +69,9 @@ describe('Entrega: área atendida, prazo e custo logístico (integração, multi
       minDays: 5,
       maxDays: 10,
       logisticsCost: '0',
+      // Fase 3, PR-D (D13, D14).
+      reservationMinutes: 30,
+      maxPerOrder: 3,
       areas: [],
     });
 
@@ -95,6 +98,8 @@ describe('Entrega: área atendida, prazo e custo logístico (integração, multi
       minDays: 3,
       maxDays: 7,
       logisticsCost: '15',
+      reservationMinutes: 30,
+      maxPerOrder: 3,
       areas: [
         {
           city: 'Santo André',

@@ -7,10 +7,19 @@ import { SalesService } from './sales.service';
 import { ReceivablesModule } from '../receivables/receivables.module';
 import { ReceiptsService } from './receipts/receipts.service';
 import { PublicReceiptsController } from './receipts/public-receipts.controller';
+import { CatalogModule } from '../catalog/catalog.module';
+import { SiteSalesService } from './site/site-sales.service';
 
 @Module({
-  imports: [TenancyModule, InventoryModule, CashFlowModule, ReceivablesModule],
+  imports: [
+    TenancyModule,
+    InventoryModule,
+    CashFlowModule,
+    ReceivablesModule,
+    CatalogModule,
+  ],
   controllers: [SalesController, PublicReceiptsController],
-  providers: [SalesService, ReceiptsService],
+  providers: [SalesService, ReceiptsService, SiteSalesService],
+  exports: [SiteSalesService],
 })
 export class SalesModule {}

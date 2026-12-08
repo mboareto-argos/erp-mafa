@@ -127,6 +127,11 @@ export class InventoryService {
       createdBy?: string;
     },
   ) {
+    await this.freeExpiredReservations(
+      tx,
+      params.companyId,
+      params.productVariantId,
+    );
     const balance = await tx.stockBalance.findUnique({
       where: {
         companyId_productVariantId: {
@@ -207,6 +212,11 @@ export class InventoryService {
       errorStatus?: HttpStatus;
     },
   ) {
+    await this.freeExpiredReservations(
+      tx,
+      params.companyId,
+      params.productVariantId,
+    );
     const result = await tx.stockBalance.updateMany({
       where: {
         companyId: params.companyId,
@@ -258,8 +268,15 @@ export class InventoryService {
       quantity: Prisma.Decimal.Value;
       saleId: string;
       createdBy?: string;
+      // Fase 3, PR-D (ADR-0022, item 3): só o pedido do site não pago.
+      expiresAt?: Date | null;
     },
   ) {
+    await this.freeExpiredReservations(
+      tx,
+      params.companyId,
+      params.productVariantId,
+    );
     const balance = await tx.stockBalance.findUnique({
       where: {
         companyId_productVariantId: {
@@ -295,6 +312,7 @@ export class InventoryService {
           productVariantId: params.productVariantId,
           quantity,
           createdBy: params.createdBy,
+          expiresAt: params.expiresAt ?? null,
         },
       }),
       tx.stockMovement.create({
@@ -317,6 +335,80 @@ export class InventoryService {
     ]);
 
     return { reservation };
+  }
+
+  // Fase 3, PR-D (ADR-0022, item 3; K5): expiração preguiçosa. Antes de
+  // qualquer baixa ou reserva da variação, a reserva vencida volta ao
+  // disponível, com movimento de liberação, sem esperar o job de limpeza.
+  // O UPDATE com `status = 'active'` garante que duas transações nunca
+  // liberam a mesma reserva.
+  async freeExpiredReservations(
+    tx: Prisma.TransactionClient,
+    companyId: string,
+    productVariantId: string,
+  ) {
+    const now = new Date().toISOString();
+    const expired = await tx.$queryRaw<
+      { id: string; saleId: string; quantity: Prisma.Decimal }[]
+    >`
+      UPDATE stock_reservations
+         SET status = 'expired', updated_at = ${now}::timestamp
+       WHERE company_id = ${companyId}::uuid
+         AND product_variant_id = ${productVariantId}::uuid
+         AND status = 'active'
+         AND expires_at IS NOT NULL
+         AND expires_at <= ${now}::timestamp
+      RETURNING id, sale_id AS "saleId", quantity
+    `;
+    if (expired.length === 0) return;
+    const total = expired.reduce(
+      (sum, row) => sum.add(row.quantity),
+      new Prisma.Decimal(0),
+    );
+    await tx.stockMovement.createMany({
+      data: expired.map((row) => ({
+        companyId,
+        productVariantId,
+        type: 'release' as const,
+        quantity: new Prisma.Decimal(row.quantity).negated(),
+        originType: 'sale' as const,
+        originId: row.saleId,
+      })),
+    });
+    await tx.stockBalance.update({
+      where: { companyId_productVariantId: { companyId, productVariantId } },
+      data: {
+        quantityAvailable: { increment: total },
+        quantityReserved: { decrement: total },
+      },
+    });
+  }
+
+  // Para leitura (sem escrever): quanto de cada variação ainda está preso
+  // em reserva vencida e deve contar como disponível.
+  async expiredReserved(
+    db: Prisma.TransactionClient,
+    companyId: string,
+    productVariantIds?: string[],
+  ) {
+    const rows = await db.stockReservation.groupBy({
+      by: ['productVariantId'],
+      where: {
+        companyId,
+        status: 'active',
+        expiresAt: { lte: new Date() },
+        ...(productVariantIds
+          ? { productVariantId: { in: productVariantIds } }
+          : {}),
+      },
+      _sum: { quantity: true },
+    });
+    return new Map(
+      rows.map((row) => [
+        row.productVariantId,
+        row._sum.quantity ?? new Prisma.Decimal(0),
+      ]),
+    );
   }
 
   // Libera reservas ativas de uma venda (cancelamento antes de confirmar —
@@ -386,14 +478,23 @@ export class InventoryService {
       createdBy?: string;
     },
   ) {
-    const reservation = await tx.stockReservation.findFirstOrThrow({
+    const reservation = await tx.stockReservation.findFirst({
       where: {
         companyId: params.companyId,
         saleId: params.saleId,
         productVariantId: params.productVariantId,
         status: 'active',
+        OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
       },
     });
+    // Fase 3, PR-D: só a reserva com validade (pedido do site) chega aqui
+    // vencida; a da venda presencial nunca expira.
+    if (!reservation)
+      throw new AppError(
+        'RESERVATION_EXPIRED',
+        'A reserva desta venda venceu. Reserve de novo antes de confirmar.',
+        HttpStatus.CONFLICT,
+      );
 
     const [movement] = await Promise.all([
       tx.stockMovement.create({
@@ -485,6 +586,11 @@ export class InventoryService {
       createdBy?: string;
     },
   ) {
+    await this.freeExpiredReservations(
+      tx,
+      params.companyId,
+      params.productVariantId,
+    );
     const [variant, balance] = await Promise.all([
       tx.productVariant.findUniqueOrThrow({
         where: { id: params.productVariantId },
@@ -622,6 +728,11 @@ export class InventoryService {
       );
     }
 
+    await this.freeExpiredReservations(
+      this.prisma,
+      tenant.companyId,
+      dto.productVariantId,
+    );
     const balance = await this.prisma.stockBalance.findUnique({
       where: {
         companyId_productVariantId: {
@@ -727,11 +838,26 @@ export class InventoryService {
     });
   }
 
-  getBalances(companyId: string) {
-    return this.prisma.stockBalance.findMany({
-      where: { companyId },
-      include: { productVariant: { include: { product: true } } },
-      orderBy: { updatedAt: 'desc' },
+  // Reserva vencida conta como disponível (ADR-0022, item 3), mesmo antes de
+  // ser liberada por uma baixa ou pelo job.
+  async getBalances(companyId: string) {
+    const [balances, expired] = await Promise.all([
+      this.prisma.stockBalance.findMany({
+        where: { companyId },
+        include: { productVariant: { include: { product: true } } },
+        orderBy: { updatedAt: 'desc' },
+      }),
+      this.expiredReserved(this.prisma, companyId),
+    ]);
+    return balances.map((balance) => {
+      const held = expired.get(balance.productVariantId);
+      return held
+        ? {
+            ...balance,
+            quantityAvailable: balance.quantityAvailable.add(held),
+            quantityReserved: balance.quantityReserved.sub(held),
+          }
+        : balance;
     });
   }
 
