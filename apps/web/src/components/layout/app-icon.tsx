@@ -14,6 +14,7 @@ import {
   Megaphone,
   Menu,
   Package,
+  PackageCheck,
   PackageOpen,
   Pencil,
   Plus,
@@ -58,6 +59,7 @@ const icons = {
   menu: Menu,
   list: ClipboardList,
   campaigns: Megaphone,
+  orders: PackageCheck,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof icons;

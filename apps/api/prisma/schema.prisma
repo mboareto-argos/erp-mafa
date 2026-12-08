@@ -62,6 +62,9 @@ model Company {
   // não pago e limite de unidades por variação em cada pedido.
   siteReservationMinutes     Int           @default(30) @map("site_reservation_minutes")
   siteMaxPerOrder            Int           @default(3) @map("site_max_per_order")
+  // Fase 3, PR-F (D16): último número de pedido online usado; o próximo
+  // sai de um UPDATE ... RETURNING, que trava a linha da empresa.
+  onlineOrderLastNumber      Int           @default(1000) @map("online_order_last_number")
   status                     CompanyStatus @default(active)
   createdAt                  DateTime      @default(now()) @map("created_at")
   updatedAt                  DateTime      @updatedAt @map("updated_at")
@@ -129,6 +132,8 @@ model Company {
   productPromotions          ProductPromotion[]
   customerAdvances           CustomerAdvance[]
   customerAdvanceMovements   CustomerAdvanceMovement[]
+  onlineOrders               OnlineOrder[]
+  onlineOrderStatusChanges   OnlineOrderStatusChange[]
 
   @@map("companies")
 }
@@ -1376,6 +1381,7 @@ model Sale {
   receiptLinks    SaleReceiptLink[]
   // Fase 3, PR-E (ADR-0021, item 2): adiantamento do cliente, 1:1.
   customerAdvance CustomerAdvance?
+  onlineOrder     OnlineOrder?
 
   @@index([companyId, status])
   @@index([companyId, confirmedAt])
@@ -1385,29 +1391,32 @@ model Sale {
 // quantityReturned e' materializado (somatorio de SaleReturnItem deste
 // item), mesmo padrao de PurchaseItem.quantityReceived.
 model SaleItem {
-  id               String    @id @default(uuid()) @db.Uuid
-  companyId        String    @map("company_id") @db.Uuid
-  saleId           String    @map("sale_id") @db.Uuid
-  productVariantId String    @map("product_variant_id") @db.Uuid
-  quantity         Decimal   @db.Decimal(14, 3)
-  unitPrice        Decimal   @map("unit_price") @db.Decimal(14, 2)
-  discount         Decimal   @default(0) @db.Decimal(14, 2)
+  id               String               @id @default(uuid()) @db.Uuid
+  companyId        String               @map("company_id") @db.Uuid
+  saleId           String               @map("sale_id") @db.Uuid
+  productVariantId String               @map("product_variant_id") @db.Uuid
+  quantity         Decimal              @db.Decimal(14, 3)
+  unitPrice        Decimal              @map("unit_price") @db.Decimal(14, 2)
+  discount         Decimal              @default(0) @db.Decimal(14, 2)
   // Congelado na confirmacao (RN 10.10.9/10.10.10) — o CMV historico nunca
   // muda quando o custo atual do produto muda.
-  unitCostAtSale   Decimal?  @map("unit_cost_at_sale") @db.Decimal(14, 4)
-  quantityReturned Decimal   @default(0) @map("quantity_returned") @db.Decimal(14, 3)
+  unitCostAtSale   Decimal?             @map("unit_cost_at_sale") @db.Decimal(14, 4)
+  quantityReturned Decimal              @default(0) @map("quantity_returned") @db.Decimal(14, 3)
   // Brinde (BR §10.10, regra 19): preço zero, sai do estoque e o custo
   // entra no CMV da venda.
-  isGift           Boolean   @default(false) @map("is_gift")
+  isGift           Boolean              @default(false) @map("is_gift")
   // Kit "on_demand": peças baixadas na confirmação, congeladas para que
   // cancelamento/devolução devolvam exatamente o que saiu, mesmo que a
   // composição do kit mude depois. [{ productVariantId, quantity, unitCost }]
   // por UMA unidade do kit.
-  kitComponents    Json?     @map("kit_components")
-  createdAt        DateTime  @default(now()) @map("created_at")
-  updatedAt        DateTime  @updatedAt @map("updated_at")
-  createdBy        String?   @map("created_by") @db.Uuid
-  deletedAt        DateTime? @map("deleted_at")
+  kitComponents    Json?                @map("kit_components")
+  // Fase 3, PR-F (ADR-0022, item 5): só na venda do site. `reserved` tem
+  // reserva desde o pedido; `on_order` espera a compra (PR-G).
+  fulfillment      SaleItemFulfillment?
+  createdAt        DateTime             @default(now()) @map("created_at")
+  updatedAt        DateTime             @updatedAt @map("updated_at")
+  createdBy        String?              @map("created_by") @db.Uuid
+  deletedAt        DateTime?            @map("deleted_at")
 
   company        Company          @relation(fields: [companyId], references: [id])
   sale           Sale             @relation(fields: [saleId], references: [id])
@@ -1860,6 +1869,11 @@ enum IntegrationChannel {
 // um canal; o segredo fica só em hash argon2. Exceção documentada ao RLS
 // (como sale_receipt_links e invitations): a credencial é resolvida pelo
 // prefixo antes de existir empresa no contexto (decisão D3).
+enum SaleItemFulfillment {
+  reserved
+  on_order
+}
+
 model IntegrationClient {
   id         String             @id @default(uuid()) @db.Uuid
   companyId  String             @map("company_id") @db.Uuid
@@ -1874,9 +1888,10 @@ model IntegrationClient {
   revokedAt  DateTime?          @map("revoked_at")
   revokedBy  String?            @map("revoked_by") @db.Uuid
 
-  company       Company @relation(fields: [companyId], references: [id])
-  createdByUser User?   @relation("IntegrationClientCreatedBy", fields: [createdBy], references: [id])
-  revokedByUser User?   @relation("IntegrationClientRevokedBy", fields: [revokedBy], references: [id])
+  company       Company       @relation(fields: [companyId], references: [id])
+  createdByUser User?         @relation("IntegrationClientCreatedBy", fields: [createdBy], references: [id])
+  revokedByUser User?         @relation("IntegrationClientRevokedBy", fields: [revokedBy], references: [id])
+  onlineOrders  OnlineOrder[]
 
   @@index([companyId])
   @@map("integration_clients")
@@ -2201,4 +2216,86 @@ model CustomerAdvanceMovement {
   @@index([companyId, customerAdvanceId])
   @@index([companyId, type, occurredAt])
   @@map("customer_advance_movements")
+}
+
+// ---------------------------------------------------------------------------
+// Fase 3, PR-F (ADR-0012; ADR-0022, itens 1, 6, 7, 9 e 10): pedido online,
+// ligado 1:1 a uma venda `site`. Itens, preço, custo e estoque ficam na venda.
+
+enum OnlineOrderStatus {
+  awaiting_payment
+  paid
+  payment_failed
+  preparing
+  shipped
+  delivered
+  cancelled
+}
+
+enum OnlineOrderActor {
+  channel
+  staff
+  system
+}
+
+model OnlineOrder {
+  id                  String             @id @default(uuid()) @db.Uuid
+  companyId           String             @map("company_id") @db.Uuid
+  saleId              String             @unique @map("sale_id") @db.Uuid
+  integrationClientId String?            @map("integration_client_id") @db.Uuid
+  channel             IntegrationChannel
+  number              Int
+  externalReference   String             @map("external_reference")
+  status              OnlineOrderStatus  @default(awaiting_payment)
+  // Retrato do cliente e da entrega no momento do pedido.
+  customerName        String             @map("customer_name")
+  customerEmail       String             @map("customer_email")
+  customerWhatsapp    String             @map("customer_whatsapp")
+  customerCpf         String?            @map("customer_cpf")
+  shippingCep         String             @map("shipping_cep")
+  shippingStreet      String             @map("shipping_street")
+  shippingNumber      String             @map("shipping_number")
+  shippingComplement  String?            @map("shipping_complement")
+  shippingDistrict    String             @map("shipping_district")
+  shippingCity        String             @map("shipping_city")
+  shippingState       String             @map("shipping_state")
+  // Até quando o pedido espera o pagamento. Pago, deixa de valer.
+  expiresAt           DateTime?          @map("expires_at")
+  paidAt              DateTime?          @map("paid_at")
+  preparingAt         DateTime?          @map("preparing_at")
+  shippedAt           DateTime?          @map("shipped_at")
+  deliveredAt         DateTime?          @map("delivered_at")
+  cancelledAt         DateTime?          @map("cancelled_at")
+  cancelReason        String?            @map("cancel_reason")
+  createdAt           DateTime           @default(now()) @map("created_at")
+  updatedAt           DateTime           @updatedAt @map("updated_at")
+
+  company           Company                   @relation(fields: [companyId], references: [id])
+  sale              Sale                      @relation(fields: [saleId], references: [id])
+  integrationClient IntegrationClient?        @relation(fields: [integrationClientId], references: [id], onDelete: SetNull)
+  statusChanges     OnlineOrderStatusChange[]
+
+  @@unique([companyId, number])
+  @@unique([companyId, channel, externalReference])
+  @@index([companyId, status, createdAt])
+  @@map("online_orders")
+}
+
+// Histórico imutável de cada mudança de estado: quem moveu e por quê.
+model OnlineOrderStatusChange {
+  id            String             @id @default(uuid()) @db.Uuid
+  companyId     String             @map("company_id") @db.Uuid
+  onlineOrderId String             @map("online_order_id") @db.Uuid
+  fromStatus    OnlineOrderStatus? @map("from_status")
+  toStatus      OnlineOrderStatus  @map("to_status")
+  actor         OnlineOrderActor
+  changedBy     String?            @map("changed_by") @db.Uuid
+  reason        String?
+  createdAt     DateTime           @default(now()) @map("created_at")
+
+  company     Company     @relation(fields: [companyId], references: [id])
+  onlineOrder OnlineOrder @relation(fields: [onlineOrderId], references: [id])
+
+  @@index([companyId, onlineOrderId, createdAt])
+  @@map("online_order_status_changes")
 }

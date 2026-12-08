@@ -1,19 +1,30 @@
 import {
+  Body,
   Controller,
   Get,
+  Headers,
+  HttpCode,
   HttpStatus,
   Param,
+  Post,
   Query,
   UseGuards,
 } from '@nestjs/common';
 import {
+  storefrontCancelOrderRequestSchema,
+  storefrontCreateOrderRequestSchema,
   storefrontPingResponseSchema,
+  type StorefrontCancelOrderRequest,
+  type StorefrontOrder,
   type StorefrontCatalogResponse,
   type StorefrontDeliveryCheckResponse,
   type StorefrontPingResponse,
   type StorefrontProductDetail,
 } from '@erp-mafa/storefront-contracts';
 import { AppError } from '../../common/errors/app-error';
+import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
+import { IdempotencyService } from '../idempotency/idempotency.service';
+import { OnlineOrdersService } from '../sales/orders/online-orders.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import {
   CurrentChannel,
@@ -35,6 +46,8 @@ export class StorefrontController {
     private readonly prisma: PrismaService,
     private readonly catalog: StorefrontCatalogService,
     private readonly delivery: DeliveryService,
+    private readonly orders: OnlineOrdersService,
+    private readonly idempotency: IdempotencyService,
   ) {}
 
   @Get('ping')
@@ -87,5 +100,60 @@ export class StorefrontController {
     @Query('cep') cep: string | undefined,
   ): Promise<StorefrontDeliveryCheckResponse> {
     return this.delivery.check(channel.companyId, cep);
+  }
+
+  // Fase 3, PR-F (ADR-0022, item 10): pedido online. A chave de idempotência
+  // é obrigatória: reenviar o mesmo pedido devolve o mesmo resultado.
+  @Post('orders')
+  @RequireScope('orders:write')
+  createOrder(
+    @CurrentChannel() channel: ChannelPrincipal,
+    @Body(new ZodValidationPipe(storefrontCreateOrderRequestSchema))
+    body: Parameters<OnlineOrdersService['create']>[2],
+    @Headers('idempotency-key') idempotencyKey: string | undefined,
+  ): Promise<StorefrontOrder> {
+    if (!idempotencyKey)
+      throw new AppError(
+        'IDEMPOTENCY_KEY_REQUIRED',
+        'Envie o cabeçalho Idempotency-Key.',
+        HttpStatus.BAD_REQUEST,
+        'Idempotency-Key',
+      );
+    return this.idempotency.execute(
+      channel.companyId,
+      `storefront.orders.create:${channel.integrationClientId}`,
+      idempotencyKey,
+      () => this.orders.create(channel.companyId, channel, body),
+    );
+  }
+
+  @Get('orders/:number')
+  @RequireScope('orders:read')
+  order(
+    @CurrentChannel() channel: ChannelPrincipal,
+    @Param('number') number: string,
+  ): Promise<StorefrontOrder> {
+    return this.orders.getForChannel(
+      channel.companyId,
+      channel.integrationClientId,
+      number,
+    );
+  }
+
+  @Post('orders/:number/cancel')
+  @HttpCode(HttpStatus.OK)
+  @RequireScope('orders:write')
+  cancelOrder(
+    @CurrentChannel() channel: ChannelPrincipal,
+    @Param('number') number: string,
+    @Body(new ZodValidationPipe(storefrontCancelOrderRequestSchema))
+    body: StorefrontCancelOrderRequest,
+  ): Promise<StorefrontOrder> {
+    return this.orders.cancelByChannel(
+      channel.companyId,
+      channel.integrationClientId,
+      number,
+      body.reason,
+    );
   }
 }

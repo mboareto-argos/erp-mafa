@@ -1,3 +1,6 @@
+import { DeliveryModule } from '../delivery/delivery.module';
+import { OnlineOrdersController } from './orders/online-orders.controller';
+import { OnlineOrdersService } from './orders/online-orders.service';
 import { Module } from '@nestjs/common';
 import { TenancyModule } from '../tenancy/tenancy.module';
 import { InventoryModule } from '../inventory/inventory.module';
@@ -18,14 +21,25 @@ import { CustomerAdvancesService } from './advances/customer-advances.service';
     CashFlowModule,
     ReceivablesModule,
     CatalogModule,
+    DeliveryModule,
   ],
-  controllers: [SalesController, PublicReceiptsController],
+  controllers: [
+    SalesController,
+    PublicReceiptsController,
+    OnlineOrdersController,
+  ],
   providers: [
     SalesService,
     ReceiptsService,
     SiteSalesService,
     CustomerAdvancesService,
+    OnlineOrdersService,
   ],
-  exports: [SiteSalesService, CustomerAdvancesService, SalesService],
+  exports: [
+    SiteSalesService,
+    CustomerAdvancesService,
+    SalesService,
+    OnlineOrdersService,
+  ],
 })
 export class SalesModule {}
