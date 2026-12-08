@@ -14,6 +14,9 @@ export type DeliverySettingsValue = {
   minDays: number;
   maxDays: number;
   logisticsCost: string;
+  /** Fase 3, PR-D (D13, D14). */
+  reservationMinutes: number;
+  maxPerOrder: number;
   areas: DeliveryArea[];
 };
 
@@ -76,6 +79,8 @@ export function DeliverySettings({
       minDays: Number(data.get('minDays')),
       maxDays: Number(data.get('maxDays')),
       logisticsCost: String(data.get('logisticsCost') || '0'),
+      reservationMinutes: Number(data.get('reservationMinutes')),
+      maxPerOrder: Number(data.get('maxPerOrder')),
       areas: rows.map(({ city, state, cepStart, cepEnd }) => ({
         city,
         state,
@@ -152,6 +157,46 @@ export function DeliverySettings({
             disabled={!canManage}
             hint="Transporte e embalagem. Só entra na margem do preço do site; o cliente não vê."
           />
+        </div>
+      </section>
+
+      <section className="wizard-form-section">
+        <h3>Pedido do site</h3>
+        <p className="section-description">
+          O pedido não pago segura o estoque por pouco tempo; depois, a peça
+          volta a ficar livre sozinha.
+        </p>
+        <div className="form-grid">
+          <div className="field">
+            <label htmlFor="site-reservation">
+              Reserva do pedido não pago (minutos)
+            </label>
+            <input
+              id="site-reservation"
+              name="reservationMinutes"
+              type="number"
+              min="5"
+              max="1440"
+              step="1"
+              defaultValue={settings.reservationMinutes}
+              required
+              disabled={!canManage}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="site-max">Limite por variação em cada pedido</label>
+            <input
+              id="site-max"
+              name="maxPerOrder"
+              type="number"
+              min="1"
+              max="99"
+              step="1"
+              defaultValue={settings.maxPerOrder}
+              required
+              disabled={!canManage}
+            />
+          </div>
         </div>
       </section>
 

@@ -73,6 +73,20 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
     maior que a promoção). O catálogo do canal sai com o preço final e os campos novos
     `referencePrice` e `promotionEndsAt`. No web, painel "Promoções no site" na página do
     produto. Canal fixo em `site`: promoção na loja não entra nesta fase.
+  - **PR-D:** canal `site` na venda, preço do ERP, reserva com validade e disponibilidade por
+    estado (ADR-0022, itens 2 a 5; D12, D13, D14). Migration
+    `20261212120000_site_channel_reservations` (só adições): `SalesChannel.site`,
+    `StockReservationStatus.expired`, `stock_reservations.expires_at`,
+    `companies.site_reservation_minutes` (30) e `site_max_per_order` (3),
+    `product_variants.accepts_backorder`. `SiteSalesService.place` cria a venda do site com o
+    preço final do canal (divergente: `PRICE_CHANGED` com os preços atuais), limite por
+    variação, reserva do disponível com validade e item por encomenda sem reserva (pedido misto
+    numa venda só). Expiração preguiçosa em toda baixa e reserva; o saldo do ERP e o catálogo
+    do canal contam a reserva vencida como livre. O catálogo do canal ganhou `availability`
+    (`available`, `on_order`, `unavailable`) e `maxPerOrder`, nunca o saldo. No web:
+    "Aceita encomenda no site" na edição da variação e seção "Pedido do site" nas
+    configurações. A rota do pedido que chama `place` é do PR-F. Corrige também o fuso das
+    datas do painel de promoções (PR-C), que quebrava a hidratação da página do produto.
 - **Motivo:** análise da Fase 3 feita em 2026-12-08 sobre a `main` (d661bb7): sem canal
   `site`, preço aceito do cliente da API (C4), reserva sem validade, sem adiantamento (C1,
   C7, C10), sem área atendida, promoções nem eventos.
@@ -84,9 +98,14 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
   `promotions-tenant` (4 cenários: promoção ativa com preço "de" após 40 dias de histórico e
   volta ao normal ao cancelar; agendada com promoção anterior no cálculo; recusas e
   concorrência; isolamento e permissão), catálogo do canal ajustado e conferência no
-  navegador (erro de início no passado, criação e cancelamento).
+  navegador (erro de início no passado, criação e cancelamento). PR-D: `site-sales-tenant`
+  (6 cenários: estado e limite no canal sem saldo; preço divergente e limite recusados sem
+  gravar; reserva de 30 minutos, vencida livre na consulta e liberada na nova reserva sem job,
+  confirmação de reserva vencida recusada; última unidade disputada dá um pedido e uma recusa,
+  encomenda e pedido misto; venda presencial sem validade; isolamento e permissão) e
+  conferência no navegador.
 - **Pendências / retomada:**
-  - PR-D em seguida;
+  - PR-E em seguida;
   - conferir as faixas de CEP do ABC na tela de configurações (vêm dos Correios, sem
     validação por endereço);
   - `CRON_SECRET` no projeto Vercel da API antes do PR-H (D22), pelo proprietário.

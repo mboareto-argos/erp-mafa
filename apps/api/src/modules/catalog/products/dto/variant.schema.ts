@@ -35,6 +35,9 @@ export const updateVariantSchema = z
     volumeMl: volumeMlSchema.optional(),
     // null remove o código de barras.
     barcode: barcodeSchema.nullable().optional(),
+    // Fase 3, PR-D (ADR-0022, item 4): sem saldo livre, o site vende por
+    // encomenda.
+    acceptsBackorder: z.boolean().optional(),
   })
   .strict();
 

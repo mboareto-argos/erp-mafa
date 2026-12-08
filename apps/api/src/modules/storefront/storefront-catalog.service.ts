@@ -13,6 +13,16 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { SITE_CHANNEL } from '../catalog/products/site-publication';
 import type { FinalSitePrice } from '../catalog/promotions/channel-price';
 import { PromotionsService } from '../catalog/promotions/promotions.service';
+import {
+  SiteAvailabilityService,
+  type VariantAvailability,
+} from '../inventory/availability/site-availability.service';
+
+type Pricing = {
+  prices: Map<string, FinalSitePrice>;
+  availability: Map<string, VariantAvailability>;
+  maxPerOrder: number;
+};
 
 // Fase 2, PR-F (ADR-0008, decisão 5; ADR-0009; ADR-0019): catálogo lido pelo
 // site. Toda consulta escolhe os campos um a um (`select`), nunca o registro
@@ -114,6 +124,7 @@ export class StorefrontCatalogService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly promotions: PromotionsService,
+    private readonly availability: SiteAvailabilityService,
   ) {}
 
   async list(companyId: string): Promise<StorefrontCatalogResponse> {
@@ -144,10 +155,9 @@ export class StorefrontCatalogService {
       where: { ...this.visibleWhere(companyId), slug },
       select: { ...SUMMARY_SELECT, longDescription: true },
     });
-    const prices = row
-      ? await this.sitePrices(companyId, [row])
-      : new Map<string, FinalSitePrice>();
-    const summary = row ? this.summary(row, prices) : null;
+    const summary = row
+      ? this.summary(row, await this.sitePrices(companyId, [row]))
+      : null;
     if (!row || !summary)
       throw new AppError(
         'PRODUCT_NOT_FOUND',
@@ -190,17 +200,29 @@ export class StorefrontCatalogService {
   }
 
   // Preço final no site por variação (ADR-0018): promoção válida, senão o
-  // próprio do site, senão o da loja. Custo nunca é lido.
-  private sitePrices(companyId: string, rows: SummaryRow[]) {
-    return this.promotions.finalSitePrices(
-      companyId,
-      rows.flatMap((row) => row.variants.map((variant) => variant.id)),
+  // próprio do site, senão o da loja. Custo nunca é lido. Disponibilidade só
+  // como estado (ADR-0022, item 4).
+  private async sitePrices(
+    companyId: string,
+    rows: SummaryRow[],
+  ): Promise<Pricing> {
+    const ids = rows.flatMap((row) =>
+      row.variants.map((variant) => variant.id),
     );
+    const [prices, availability, company] = await Promise.all([
+      this.promotions.finalSitePrices(companyId, ids),
+      this.availability.forVariants(companyId, ids),
+      this.prisma.company.findUniqueOrThrow({
+        where: { id: companyId },
+        select: { siteMaxPerOrder: true },
+      }),
+    ]);
+    return { prices, availability, maxPerOrder: company.siteMaxPerOrder };
   }
 
   private summary(
     row: SummaryRow,
-    prices: Map<string, FinalSitePrice>,
+    { prices, availability, maxPerOrder }: Pricing,
   ): { item: StorefrontProductSummary; position: number } | null {
     const variants = row.variants
       .filter((variant) => variant.channelListings[0]?.published !== false)
@@ -216,6 +238,8 @@ export class StorefrontCatalogService {
             price: final.price.toString(),
             referencePrice: final.referencePrice?.toString() ?? null,
             promotionEndsAt: final.promotionEndsAt?.toISOString() ?? null,
+            availability: availability.get(variant.id)?.status ?? 'unavailable',
+            maxPerOrder,
           },
         ];
       });

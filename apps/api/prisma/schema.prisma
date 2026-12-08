@@ -58,6 +58,10 @@ model Company {
   deliveryMinDays            Int           @default(5) @map("delivery_min_days")
   deliveryMaxDays            Int           @default(10) @map("delivery_max_days")
   logisticsCostEstimate      Decimal       @default(0) @map("logistics_cost_estimate") @db.Decimal(14, 2)
+  // Fase 3, PR-D (ADR-0022, D13 e D14): validade da reserva do pedido do site
+  // não pago e limite de unidades por variação em cada pedido.
+  siteReservationMinutes     Int           @default(30) @map("site_reservation_minutes")
+  siteMaxPerOrder            Int           @default(3) @map("site_max_per_order")
   status                     CompanyStatus @default(active)
   createdAt                  DateTime      @default(now()) @map("created_at")
   updatedAt                  DateTime      @updatedAt @map("updated_at")
@@ -587,6 +591,9 @@ model ProductVariant {
   // Inativar nunca apaga (RN 10.3.3): a variação inativa sai de venda, compra
   // e kit, mas o estoque e o histórico continuam.
   status     VariantStatus @default(active)
+  // Fase 3, PR-D (ADR-0022, item 4): sem saldo livre, o site oferece por
+  // encomenda. Começa desligada.
+  acceptsBackorder Boolean @default(false) @map("accepts_backorder")
   createdAt  DateTime      @default(now()) @map("created_at")
   updatedAt  DateTime      @updatedAt @map("updated_at")
   createdBy  String?       @map("created_by") @db.Uuid
@@ -920,6 +927,7 @@ enum StockReservationStatus {
   active
   released
   consumed
+  expired
 }
 
 // Uma venda "reserved" reserva estoque sem baixar disponível (RN "estoque
@@ -934,6 +942,9 @@ model StockReservation {
   productVariantId String                 @map("product_variant_id") @db.Uuid
   quantity         Decimal                @db.Decimal(14, 3)
   status           StockReservationStatus @default(active)
+  // Fase 3, PR-D (ADR-0022, item 3): nulo na venda presencial (não expira).
+  // Vencida, conta como liberada em toda consulta e nova reserva.
+  expiresAt        DateTime?              @map("expires_at")
   createdAt        DateTime               @default(now()) @map("created_at")
   updatedAt        DateTime               @updatedAt @map("updated_at")
   createdBy        String?                @map("created_by") @db.Uuid
@@ -1320,6 +1331,7 @@ enum SalesChannel {
   instagram
   catalogo
   outro
+  site
 }
 
 enum SaleStatus {

@@ -31,6 +31,8 @@ export type PanelVariant = {
   status?: 'active' | 'inactive';
   prices?: { salePrice: string; costPrice?: string }[];
   sitePrice?: { salePrice: string } | null;
+  /** Fase 3, PR-D: sem saldo livre, o site vende por encomenda. */
+  acceptsBackorder?: boolean;
 };
 
 type Props = {
@@ -120,6 +122,11 @@ export function VariantsPanel({
                   {inactive && (
                     <span className="ml-2 rounded-sm bg-neutral-50 px-2 py-0.5 text-xs font-semibold text-neutral-700">
                       Inativa
+                    </span>
+                  )}
+                  {variant.acceptsBackorder && !inactive && (
+                    <span className="ml-2 rounded-sm bg-neutral-50 px-2 py-0.5 text-xs font-semibold text-neutral-700">
+                      Aceita encomenda
                     </span>
                   )}
                 </p>
@@ -294,7 +301,7 @@ function VariantFormDialog({
       volumeMl: number(form.get('volumeMl')),
       barcode: barcode || (editing ? null : undefined),
       ...(editing
-        ? {}
+        ? { acceptsBackorder: form.get('acceptsBackorder') === 'on' }
         : form.get('salePrice')
           ? { salePrice: number(form.get('salePrice')) }
           : {}),
@@ -375,6 +382,23 @@ function VariantFormDialog({
               defaultValue={variant?.barcode ?? ''}
             />
           </div>
+          {editing && (
+            <label className="flex items-start gap-3 text-sm text-neutral-900">
+              <input
+                type="checkbox"
+                name="acceptsBackorder"
+                defaultChecked={variant?.acceptsBackorder ?? false}
+                className="mt-1 size-5 accent-brand-accent"
+              />
+              <span>
+                <strong className="block">Aceita encomenda no site</strong>
+                <span className="text-neutral-500">
+                  Sem estoque livre, o site oferece por encomenda em vez de
+                  mostrar esgotado.
+                </span>
+              </span>
+            </label>
+          )}
           {!editing && (
             <CurrencyInput
               label="Preço de venda na loja (opcional)"

@@ -90,6 +90,13 @@ export const storefrontImageSchema = z
   .strict();
 
 // Preço do site: o próprio da variação, se houver; senão o da loja (ADR-0018).
+export const STOREFRONT_AVAILABILITY = [
+  'available',
+  'on_order',
+  'unavailable',
+] as const;
+export type StorefrontAvailability = (typeof STOREFRONT_AVAILABILITY)[number];
+
 export const storefrontVariantSchema = z
   .object({
     id: z.string().uuid(),
@@ -104,6 +111,11 @@ export const storefrontVariantSchema = z
     // início, calculado pelo ERP. Nulo: o site não mostra "de/por".
     referencePrice: decimalText.nullable(),
     promotionEndsAt: z.string().datetime().nullable(),
+    // Fase 3, PR-D (ADR-0022, item 4; K2): só o estado, nunca o saldo.
+    // `on_order`: sem unidade livre, vendida por encomenda.
+    availability: z.enum(STOREFRONT_AVAILABILITY),
+    // Limite de unidades desta variação num pedido (D14).
+    maxPerOrder: z.number().int().positive(),
   })
   .strict();
 

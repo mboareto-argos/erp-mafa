@@ -74,6 +74,8 @@ por definição (ver comentário no schema.prisma).
 | publish_olfactory_references | boolean | default `false`. Fase 2, PR-F (ADR-0019, item 6): libera as referências a marcas de terceiros das fichas aprovadas no canal. Começa desligada até a validação jurídica; muda só por `PATCH /integrations/settings` (`manage_integrations`, só o proprietário), com auditoria `company.channel_settings_updated`. Migration `20261209120000_channel_reference_release` |
 | delivery_min_days / delivery_max_days | integer | default 5 e 10; `CHECK` mínimo ≥ 1 e máximo ≥ mínimo. Fase 3, PR-B (ADR-0011): prazo informado ao cliente, em dias úteis após a confirmação do pagamento. Sai no canal pela consulta de CEP. Migration `20261210120000_delivery_settings` |
 | logistics_cost_estimate | numeric(14,2) | default 0; `CHECK` ≥ 0. Fase 3, PR-B (ADR-0011, D20): custo logístico estimado por pedido (transporte e embalagem). Só entra na margem do preço do site, nunca sai no canal. A migration grava R$ 15,00 nas empresas existentes (decisão do proprietário, 08/12/2026) |
+| site_reservation_minutes | integer | default 30; `CHECK` 5 a 1440. Fase 3, PR-D (ADR-0022, item 3; D13): validade da reserva do pedido do site não pago. Migration `20261212120000_site_channel_reservations` |
+| site_max_per_order | integer | default 3; `CHECK` 1 a 99. Fase 3, PR-D (D14): limite de unidades por variação em cada pedido do site; sai no canal como `maxPerOrder` |
 | status | enum(active, inactive) | |
 | created_at / updated_at / deleted_at | timestamptz | |
 
@@ -344,6 +346,7 @@ completo de sempre (retrocompatível com os seletores de produto em Compras/Vend
 | type | enum `variant_type`? | Fase 2 (ADR-0019, D4): `frasco`, `decant`, `splash`, `spray`, `locao`. Nulo só na variação implícita de produto antigo |
 | volume_ml | numeric(10,2)? | volume em ml; `CHECK (volume_ml > 0)`. Sempre junto com `type` (validado no serviço) |
 | status | enum `variant_status` | `active` (padrão) ou `inactive`. Inativa sai de venda, compra e kit; nunca é apagada |
+| accepts_backorder | boolean | default `false`. Fase 3, PR-D (ADR-0022, item 4): sem unidade livre, o site oferece por encomenda (`on_order`) em vez de indisponível. Muda no `PATCH .../variants/:variantId` |
 | created_at / updated_at / created_by / deleted_at | — | TA-DATA-001 |
 
 Constraints: `UNIQUE(company_id, sku_variant)` · `UNIQUE(company_id, barcode)` (NULL não conflita — produto sem código é permitido; BR §10.3 regra 2) · índice `(company_id, product_id)`.
@@ -776,8 +779,16 @@ reservar estoque"/"disponível = físico - reservado"). `sale_id` ganhou FK real
 (`POST /sales/:id/reserve`, exige `customerId`, só a partir de `draft`) — sempre a venda
 inteira, sem seleção parcial de item. `confirm()` de uma venda `reserved` chama
 `InventoryService.consumeReservation()` (marca `consumed`); `cancel()` chama
-`releaseReservation()` (marca `released`, devolve a quantidade pra `quantity_available`). Sem
-expiração automática — liberação só manual (sem job/fila no projeto).
+`releaseReservation()` (marca `released`, devolve a quantidade pra `quantity_available`). A
+reserva da venda presencial não expira.
+
+**Fase 3, PR-D (ADR-0022, item 3; K5):** a venda do site (`SiteSalesService.place`) reserva cada
+item disponível com `expires_at` = agora + `companies.site_reservation_minutes`. A expiração é
+preguiçosa: antes de qualquer baixa ou reserva da variação, `InventoryService.freeExpiredReservations`
+marca as vencidas como `expired`, grava o movimento `release` e devolve a quantidade ao
+disponível; as leituras (saldo do ERP e disponibilidade do canal) somam a reserva vencida ao
+disponível sem escrever. A limpeza por job chega no PR-H. Confirmar uma venda cuja reserva venceu
+dá 409 `RESERVATION_EXPIRED`.
 
 | Coluna | Tipo | Notas |
 |---|---|---|
@@ -786,7 +797,8 @@ expiração automática — liberação só manual (sem job/fila no projeto).
 | sale_id | uuid FK → sales | |
 | product_variant_id | uuid FK → product_variants | |
 | quantity | numeric(14,3) | |
-| status | enum(active, released, consumed) | |
+| status | enum(active, released, consumed, expired) | `expired`: Fase 3, PR-D |
+| expires_at | timestamp? | Fase 3, PR-D: nulo na venda presencial (não expira) |
 | created_at / updated_at / created_by / deleted_at | — | TA-DATA-001 |
 
 Índices: `(company_id, product_variant_id)`, `(company_id, sale_id)`.
@@ -1002,7 +1014,7 @@ precisar de um módulo de Reporting.
 | id | uuid PK | |
 | company_id | uuid FK → companies | |
 | customer_id | uuid? FK → customers | opcional (RN 10.9.1) |
-| channel | enum(presencial, whatsapp, instagram, catalogo, outro) | simplificado — sem `marketplace` (futuro) |
+| channel | enum(presencial, whatsapp, instagram, catalogo, outro, site) | simplificado — sem `marketplace` (futuro). `site` (Fase 3, PR-D, ADR-0022): criada só por `SiteSalesService`, com preço do ERP (D12); a tela de vendas não cria nem edita venda do site (`SITE_SALE_LOCKED`) |
 | status | enum(draft, reserved, confirmed, cancelled, partially_returned, returned) | simplificado (doc autoriza — "poderá simplificar os status no MVP") — sem `paga`/`entregue` separados; `reserved` adicionado na migration `20260810141344_add_stock_reservation_transit` |
 | subtotal | numeric(14,2) | soma de quantidade × preço unitário |
 | discount | numeric(14,2) | só o desconto geral da venda (desconto por item fica em `sale_items.discount`) |
