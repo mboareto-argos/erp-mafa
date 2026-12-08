@@ -72,8 +72,32 @@ por definição (ver comentário no schema.prisma).
 | default_min_stock | numeric(14,3)? | política prospectiva para novos produtos |
 | discount_limit | numeric(5,2)? | percentual máximo configurado pela empresa |
 | publish_olfactory_references | boolean | default `false`. Fase 2, PR-F (ADR-0019, item 6): libera as referências a marcas de terceiros das fichas aprovadas no canal. Começa desligada até a validação jurídica; muda só por `PATCH /integrations/settings` (`manage_integrations`, só o proprietário), com auditoria `company.channel_settings_updated`. Migration `20261209120000_channel_reference_release` |
+| delivery_min_days / delivery_max_days | integer | default 5 e 10; `CHECK` mínimo ≥ 1 e máximo ≥ mínimo. Fase 3, PR-B (ADR-0011): prazo informado ao cliente, em dias úteis após a confirmação do pagamento. Sai no canal pela consulta de CEP. Migration `20261210120000_delivery_settings` |
+| logistics_cost_estimate | numeric(14,2) | default 0; `CHECK` ≥ 0. Fase 3, PR-B (ADR-0011, D20): custo logístico estimado por pedido (transporte e embalagem). Só entra na margem do preço do site, nunca sai no canal. A migration grava R$ 15,00 nas empresas existentes (decisão do proprietário, 08/12/2026) |
 | status | enum(active, inactive) | |
 | created_at / updated_at / deleted_at | timestamptz | |
+
+### `delivery_areas`
+Fase 3, PR-B (ADR-0011, D15): área atendida por faixas de CEP. CEP fora de todas as faixas não
+fecha pedido no site. Migration `20261210120000_delivery_settings`, que grava as 7 cidades do
+ABC (faixas dos Correios) nas empresas existentes; empresa nova começa sem faixa.
+
+| Coluna | Tipo | Regras |
+| --- | --- | --- |
+| id | uuid | PK |
+| company_id | uuid | FK `companies`; RLS com `FORCE` |
+| city | text | |
+| state | char(2) | `CHECK` duas letras maiúsculas |
+| cep_start / cep_end | char(8) | `CHECK` 8 dígitos e início ≤ fim. Faixas da mesma empresa não se sobrepõem (validado na API) |
+| created_at / created_by | timestamptz / uuid | |
+
+Índice: `(company_id, cep_start)`. A lista é trocada por inteiro a cada gravação, com auditoria
+`company.delivery_settings_updated` (antes e depois, incluindo prazo e custo).
+
+**API:** `GET /delivery/settings` (`view_company_settings`) e `PUT /delivery/settings`
+(`manage_company_settings`), com prazo, custo (texto decimal) e faixas. Canal:
+`GET /storefront/delivery/check?cep=` (escopo `catalog:read`) devolve só `cep`, `served`,
+`city`, `state` e o prazo; CEP inválido dá 400 `INVALID_CEP`.
 
 ### `users`
 Entidade global (exceção documentada em TA-DATA-003 — login por e-mail é global). Não tem

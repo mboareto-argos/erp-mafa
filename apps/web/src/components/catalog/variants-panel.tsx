@@ -14,6 +14,7 @@ import {
 import { SelectField } from '@/components/ui/select-field';
 import {
   VARIANT_TYPE_LABEL,
+  siteMargin,
   variantLabel,
   type VariantType,
 } from '@/lib/catalog';
@@ -42,6 +43,8 @@ type Props = {
   canManage: boolean;
   canSell: boolean;
   canBuy: boolean;
+  /** Custo logístico estimado por pedido (D20); null sem permissão. */
+  logisticsCost?: string | null;
 };
 
 const TYPES = Object.entries(VARIANT_TYPE_LABEL) as [VariantType, string][];
@@ -59,6 +62,7 @@ export function VariantsPanel({
   canManage,
   canSell,
   canBuy,
+  logisticsCost = null,
 }: Props) {
   const [dialog, setDialog] = useState<
     | { kind: 'create' }
@@ -146,6 +150,26 @@ export function VariantsPanel({
                       </dd>
                     </div>
                   )}
+                  {price?.costPrice !== undefined &&
+                    logisticsCost !== null &&
+                    (() => {
+                      const margin = siteMargin(
+                        variant.sitePrice?.salePrice ?? price.salePrice,
+                        price.costPrice,
+                        logisticsCost,
+                      );
+                      return margin ? (
+                        <div>
+                          <dt className="inline text-neutral-500">
+                            Margem no site:{' '}
+                          </dt>
+                          <dd className="inline tabular-nums">
+                            {formatCents(margin.cents)} (
+                            {margin.percent.toFixed(1).replace('.', ',')}%)
+                          </dd>
+                        </div>
+                      ) : null;
+                    })()}
                   {quantity !== null && (
                     <div>
                       <dt className="inline text-neutral-500">Estoque: </dt>
@@ -222,6 +246,7 @@ export function VariantsPanel({
             <VariantPriceDialog
               productId={productId}
               variant={dialog.variant}
+              logisticsCost={logisticsCost}
               onClose={close}
             />
           )}
@@ -385,14 +410,35 @@ function VariantFormDialog({
 function VariantPriceDialog({
   productId,
   variant,
+  logisticsCost,
   onClose,
 }: {
   productId: string;
   variant: PanelVariant;
+  logisticsCost: string | null;
   onClose: () => void;
 }) {
   const { pending, error, run } = useSubmit(onClose);
   const [channel, setChannel] = useState<'loja' | 'site'>('loja');
+  const storePrice = variant.prices?.[0];
+  const initialPrice =
+    channel === 'site'
+      ? (variant.sitePrice?.salePrice ?? storePrice?.salePrice)
+      : storePrice?.salePrice;
+  const [typed, setTyped] = useState<Record<string, string>>({});
+  // Prévia da margem no site com o custo logístico (D20). No preço da loja,
+  // a prévia vale para o site só quando ele não tem preço próprio.
+  const showsSiteMargin =
+    logisticsCost !== null &&
+    storePrice?.costPrice !== undefined &&
+    (channel === 'site' || !variant.sitePrice);
+  const margin = showsSiteMargin
+    ? siteMargin(
+        typed[channel] ?? initialPrice,
+        storePrice?.costPrice,
+        logisticsCost,
+      )
+    : null;
   const label = variantLabel(variant) ?? 'esta variação';
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -466,13 +512,21 @@ function VariantPriceDialog({
             name="salePrice"
             required
             min={0.01}
-            defaultValue={
-              channel === 'site'
-                ? (variant.sitePrice?.salePrice ??
-                  variant.prices?.[0]?.salePrice)
-                : variant.prices?.[0]?.salePrice
+            defaultValue={initialPrice}
+            onValueChange={(value) =>
+              setTyped((current) => ({ ...current, [channel]: value }))
             }
           />
+          {margin && (
+            <p className="text-sm text-neutral-700" role="status">
+              Margem no site, já com {formatCents(toCents(logisticsCost))} de
+              entrega:{' '}
+              <strong className="tabular-nums">
+                {formatCents(margin.cents)} (
+                {margin.percent.toFixed(1).replace('.', ',')}%)
+              </strong>
+            </p>
+          )}
           <div className="field">
             <label htmlFor="variant-reason">Motivo da alteração</label>
             <textarea
