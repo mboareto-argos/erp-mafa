@@ -44,6 +44,47 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
 
 ## Estado inicial — 2026-08-05
 
+### Bloco 33 — Backup do Neon falhando no Release (HTTP 422)
+
+- **Período:** 2026-12-08
+- **Status:** concluído
+- **Objetivo:** destravar o Release, que falhava na homologação desde o merge do #35.
+- **Modificado:** `scripts/release/neon-backup.sh`; renumerado para 31 o bloco do ADR-0021,
+  que tinha saído com o número 30, já usado pelo pipeline de release.
+- **Motivo:** os Releases de 7e71e0e e 8670e4a pararam no passo "Backup no Neon" com HTTP
+  422, e o script escondia a mensagem do Neon. A causa provável é o limite de branches do
+  projeto: o script criava o backup novo antes de podar os antigos.
+- **Correção:** a poda agora acontece antes da criação (ficam KEEP-1 do prefixo, e KEEP
+  depois do novo); a falha mostra o código HTTP e a mensagem do Neon; só 423, 5xx e falha
+  de rede repetem a tentativa.
+- **Validação:** script testado contra uma API falsa do Neon com limite de 10 branches
+  (poda um, cria o novo) e sem vaga (falha mostrando "HTTP 422: branches limit
+  exceeded"). A confirmação real vem no próximo Release.
+- **Pendências / retomada:** se ainda falhar, a mensagem do Neon no log diz a causa; os
+  backups manuais (`backup-antes-*`) e o da carga do catálogo só saem à mão.
+
+### Bloco 31 — Regras contábeis gerenciais (ADR-0021)
+
+- **Período:** 2026-12-08
+- **Status:** concluído (documentação)
+- **Objetivo:** tirar da dependência de um contador as decisões que bloqueavam o núcleo
+  financeiro da Fase 3 (N3).
+- **Modificado:** novo `docs/architecture/decisions/0021-regras-contabeis-gerenciais.md`;
+  `docs/architecture/ecommerce-integration.md` (mapa de ADRs, seção 4, P0, N3, critérios das
+  Fases 3 e 6, D5, seção 8 e encerramento da Fase 2). Nenhum ADR existente foi editado e
+  nenhum código mudou.
+- **Motivo:** a MAFA não tem contador; o proprietário pediu, em 2026-12-08, que as regras
+  fossem decididas como regras gerenciais do ERP (a DRE é gerencial, RN 11.7).
+- **Decisões:** receita em `shipped`; adiantamento no caixa e como obrigação de entrega, fora
+  da receita e da DRE; tarifa do provedor no período da aprovação; perda do fracionamento
+  como custo da operação, com a linha "Perdas no fracionamento" na DRE.
+- **Validação:** revisão de texto; os critérios de validação do ADR-0021 viram testes na
+  Fase 3.
+- **Pendências / retomada:**
+  - obrigação de nota fiscal nas vendas online, conforme o enquadramento da MAFA (ADR-0010);
+  - custo logístico estimado por pedido (C3), a informar pelo proprietário;
+  - implementar a linha de perdas na DRE junto com o núcleo financeiro da Fase 3.
+
 ### Bloco 30 — Pipeline de release automatizado (ADR-0020)
 
 - **Período:** 2026-12-07
@@ -80,8 +121,9 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
 
 ### Bloco 29 — Fase 2 da integração: catálogo e inteligência olfativa
 
-- **Período:** 2026-12-07 a (em andamento)
-- **Status:** em andamento (etapa 3 do ciclo: implementação)
+- **Período:** 2026-12-07
+- **Status:** concluído; revisão e merge de cada PR autorizados pelo proprietário em
+  2026-12-07, e cada um publicado pelo Release (homologação, depois produção com aprovação)
 - **Objetivo:** cumprir os critérios da Fase 2 em `docs/architecture/ecommerce-integration.md`,
   em seis PRs (A a F), conforme o plano aprovado pelo proprietário em 2026-12-07 (decisões
   D1 a D10, na seção 6 do mesmo arquivo).
@@ -161,9 +203,17 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
   integração, 53 unitários, 125 do web, tsc e lint; script testado no banco local com o
   papel de dono (FORCE RLS devolvido nas 53 tabelas) e com o papel da aplicação; liberação
   conferida no navegador local.
+- **Carga em homologação:** rodada em 2026-12-07 pelo workflow manual, na MAFA Store, com
+  backup `backup-carga-catalogo-20261207-202153-b01791e`: 39 produtos criados inativos, 32
+  decants e 39 fichas em revisão, em cerca de 13 minutos (uns 20 s por produto, pelo
+  `FORCE RLS` desligado e religado em 53 tabelas a cada transação). Nenhum SKU do protótipo
+  coincidiu com os da MAFA, então nenhum produto existente foi enriquecido.
 - **Pendências / retomada:**
-  - rodar a carga em homologação (workflow manual, runbook 3.3) depois do release do PR-F;
+  - antes de uma carga em produção, casar os SKUs do protótipo com os da MAFA (hoje a
+    homologação tem alguns produtos duas vezes: o real, ativo, e o do protótipo, inativo);
   - fotos dos 39 produtos e revisão das fichas pela curadoria antes de publicar;
+  - o workflow da carga usa a mesma fila do Release: enquanto um Release espera a aprovação
+    da produção, a carga fica na fila (aconteceu em 2026-12-07);
   - lançar o custo da perda do fracionamento na DRE, quando o contador definir a conta;
   - ligar a liberação das referências (Configurações → Integrações) só depois da
     validação jurídica (ADR-0019, pontos pendentes).
