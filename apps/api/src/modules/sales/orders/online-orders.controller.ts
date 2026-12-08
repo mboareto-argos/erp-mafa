@@ -21,11 +21,14 @@ import {
   moveOrderSchema,
   ORDER_STATUSES,
   registerOrderPaymentSchema,
+  linkBackorderSchema,
+  type LinkBackorderDto,
   type CancelOrderDto,
   type MoveOrderDto,
   type RegisterOrderPaymentDto,
 } from './online-orders.schemas';
 import { OnlineOrdersService } from './online-orders.service';
+import { BackordersService } from './backorders.service';
 
 // Fase 3, PR-F: tela Pedidos do ERP (ADR-0022, itens 6, 7 e 9).
 @Controller('orders')
@@ -33,6 +36,7 @@ import { OnlineOrdersService } from './online-orders.service';
 export class OnlineOrdersController {
   constructor(
     private readonly orders: OnlineOrdersService,
+    private readonly backorders: BackordersService,
     private readonly idempotency: IdempotencyService,
   ) {}
 
@@ -105,6 +109,43 @@ export class OnlineOrdersController {
       `orders.cancel:${id}`,
       idempotencyKey,
       () => this.orders.cancelByStaff(tenant, id, dto),
+    );
+  }
+
+  // Fase 3, PR-G: encomenda (ADR-0005, item 4; ADR-0022, item 5).
+  @Get(':id/backorders')
+  @RequirePermission('view_sales')
+  backorderOptions(
+    @CurrentTenant() tenant: CurrentTenantContext,
+    @Param('id') id: string,
+  ) {
+    return this.backorders.options(tenant.companyId, id);
+  }
+
+  @Post(':id/items/:saleItemId/link')
+  @RequirePermission('manage_sales')
+  linkBackorder(
+    @CurrentTenant() tenant: CurrentTenantContext,
+    @Param('id') id: string,
+    @Param('saleItemId') saleItemId: string,
+    @Body(new ZodValidationPipe(linkBackorderSchema)) dto: LinkBackorderDto,
+  ) {
+    return this.backorders.link(tenant, id, saleItemId, dto.purchaseItemId);
+  }
+
+  @Post(':id/items/:saleItemId/reserve')
+  @RequirePermission('manage_sales')
+  reserveBackorder(
+    @CurrentTenant() tenant: CurrentTenantContext,
+    @Param('id') id: string,
+    @Param('saleItemId') saleItemId: string,
+    @Headers('idempotency-key') idempotencyKey?: string,
+  ) {
+    return this.idempotency.execute(
+      tenant.companyId,
+      `orders.reserve:${saleItemId}`,
+      idempotencyKey,
+      () => this.backorders.reserveFromStock(tenant, id, saleItemId),
     );
   }
 }

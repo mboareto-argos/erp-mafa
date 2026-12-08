@@ -1049,6 +1049,7 @@ padrão de `purchase_items.quantity_received`.
 | is_gift | boolean | brinde (BR §10.10, regra 19): o servidor zera `unit_price`/`discount`; sai do estoque e `unit_cost_at_sale` entra no CMV. O dashboard soma `giftCost`/`giftCount` do período (só para `view_cost`) — migration `20261116204001_kits_and_gifts` |
 | kit_components | jsonb? | só para kit "na hora": peças baixadas por UMA unidade do kit, `[{ productVariantId, quantity, unitCost }]`, congeladas na reserva/confirmação para que cancelamento e devolução devolvam exatamente o que saiu. `unit_cost_at_sale` = soma de `quantity × unitCost` |
 | fulfillment | enum `SaleItemFulfillment`? | só na venda do site (Fase 3, PR-F; ADR-0022, item 5): `reserved` (reservado no pedido) ou `on_order` (por encomenda, sem reserva até a compra chegar, PR-G). Pedido com item `on_order` não vai para `shipped` |
+| purchase_item_id | uuid? | FK `purchase_items` (SET NULL). Fase 3, PR-G (ADR-0005, item 4): item por encomenda de pedido pago ligado ao item da compra que vai trazê-lo. A soma ligada a um item de compra não passa do que falta receber. No recebimento, a mercadoria é reservada para os pedidos ligados, do pagamento mais antigo ao mais novo, quando dá para o item inteiro. Migration `20261215120000_backorder_purchase_link` |
 | created_at / updated_at / created_by / deleted_at | — | TA-DATA-001 |
 
 Índice: `(company_id, sale_id)`.
@@ -1439,6 +1440,18 @@ Correspondência com a venda (ADR-0012, item 6):
   `delivered`, com `SalesService.cancel` (devolve estoque e reembolsa o adiantamento);
 - expiração preguiçosa: pedido não pago e vencido é cancelado (`actor` `system`) na próxima
   leitura ou escrita que passa por ele, inclusive a lista da equipe. O job fica para o PR-H.
+
+**Encomenda (Fase 3, PR-G; ADR-0005, itens 3 a 5; ADR-0022, itens 5, 7 e 8; D19):** com o
+pedido pago (`paid` ou `preparing`), a equipe liga o item `on_order` a um item de compra aberta
+do mesmo produto (`sale_items.purchase_item_id`; kit montado na hora não é comprado) ou reserva
+direto do estoque, se houver unidade livre. O recebimento da compra ligada reserva a mercadoria
+para o pedido, sem validade, e o item passa a `reserved`; com todos os itens reservados, o
+pedido pode ir para `shipped`. Prazo máximo da encomenda: 15 dias úteis (segunda a sexta, sem
+feriados) a partir do pagamento; vencido, o pedido aparece como atrasado na lista de pedidos e
+no relatório de obrigações (`backorderDueAt`, `backorderOverdue`, `overdueBackorders`), e a
+equipe pode cancelar com reembolso integral. Auditoria: `online_order.backorder_linked`,
+`online_order.backorder_reserved`. Rotas: `GET /orders/:id/backorders` (`view_sales`),
+`POST /orders/:id/items/:saleItemId/link` e `.../reserve` (`manage_sales`).
 
 A venda de um pedido online não é reservada, confirmada nem cancelada pelas rotas de venda
 (`SITE_SALE_LOCKED`); a devolução continua pela venda. Auditoria: `online_order.created`,

@@ -164,10 +164,16 @@ export default async function OrdersPage({
                       <span className={`status-badge ${order.status}`}>
                         {ORDER_STATUS_LABELS[order.status]}
                       </span>
-                      {order.hasOnOrderItems &&
+                      {order.backorderOverdue ? (
+                        <span className="table-detail order-overdue">
+                          Encomenda atrasada
+                        </span>
+                      ) : (
+                        order.hasOnOrderItems &&
                         order.status !== 'cancelled' && (
                           <span className="table-detail">Tem encomenda</span>
-                        )}
+                        )
+                      )}
                       {order.status === 'awaiting_payment' &&
                         order.expiresAt && (
                           <span className="table-detail">

@@ -1,4 +1,8 @@
 import { Injectable } from '@nestjs/common';
+import {
+  BACKORDER_MAX_BUSINESS_DAYS,
+  businessDeadline,
+} from '../sales/orders/business-days';
 import { Prisma, SaleStatus, SalesChannel } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { InventoryService } from '../inventory/inventory.service';
@@ -668,6 +672,10 @@ export class ReportingService {
             status: true,
             total: true,
             customer: { select: { name: true } },
+            items: { select: { fulfillment: true } },
+            onlineOrder: {
+              select: { id: true, number: true, status: true, paidAt: true },
+            },
           },
         },
         movements: {
@@ -686,8 +694,25 @@ export class ReportingService {
           0,
           Math.floor((now.getTime() - paidAt.getTime()) / DAY),
         );
+        // Fase 3, PR-G (D19): encomenda paga e ainda sem mercadoria tem
+        // prazo de 15 dias úteis; vencida, aparece em destaque.
+        const order = advance.sale.onlineOrder;
+        const waitingGoods =
+          order !== null &&
+          (order.status === 'paid' || order.status === 'preparing') &&
+          advance.sale.items.some((item) => item.fulfillment === 'on_order');
+        const backorderDueAt = waitingGoods
+          ? businessDeadline(
+              order.paidAt ?? paidAt,
+              BACKORDER_MAX_BUSINESS_DAYS,
+            )
+          : null;
         return {
           saleId: advance.saleId,
+          onlineOrderId: order?.id ?? null,
+          onlineOrderNumber: order?.number ?? null,
+          backorderDueAt,
+          backorderOverdue: Boolean(backorderDueAt && backorderDueAt < now),
           channel: advance.sale.channel,
           saleStatus: advance.sale.status,
           customerName: advance.sale.customer?.name ?? null,
@@ -720,6 +745,7 @@ export class ReportingService {
         .reduce((sum, item) => sum.add(item.balance), new Prisma.Decimal(0))
         .toString(),
       buckets,
+      overdueBackorders: items.filter((item) => item.backorderOverdue).length,
       items,
     };
   }

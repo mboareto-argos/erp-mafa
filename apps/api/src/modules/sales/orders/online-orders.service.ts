@@ -19,6 +19,7 @@ import type { CurrentTenantContext } from '../../tenancy/jwt-payload.interface';
 import { CustomerAdvancesService } from '../advances/customer-advances.service';
 import { SalesService } from '../sales.service';
 import { SiteSalesService } from '../site/site-sales.service';
+import { BACKORDER_MAX_BUSINESS_DAYS, businessDeadline } from './business-days';
 import { isValidCpf } from './cpf';
 
 type Tx = Prisma.TransactionClient;
@@ -90,6 +91,18 @@ const STAFF_DETAIL = {
           quantity: true,
           unitPrice: true,
           fulfillment: true,
+          purchaseItemId: true,
+          purchaseItem: {
+            select: {
+              purchaseId: true,
+              purchase: {
+                select: {
+                  status: true,
+                  supplier: { select: { name: true } },
+                },
+              },
+            },
+          },
           productVariant: {
             select: {
               skuVariant: true,
@@ -356,14 +369,20 @@ export class OnlineOrdersService {
       }),
     ]);
     return {
-      items: items.map(({ sale, ...order }) => ({
-        ...order,
-        total: sale.total.toString(),
-        itemCount: sale.items.length,
-        hasOnOrderItems: sale.items.some(
+      items: items.map(({ sale, ...order }) => {
+        const hasOnOrderItems = sale.items.some(
           (item) => item.fulfillment === 'on_order',
-        ),
-      })),
+        );
+        const backorderDueAt = backorderDue(order, hasOnOrderItems);
+        return {
+          ...order,
+          total: sale.total.toString(),
+          itemCount: sale.items.length,
+          hasOnOrderItems,
+          backorderDueAt,
+          backorderOverdue: Boolean(backorderDueAt && backorderDueAt < now),
+        };
+      }),
       total,
       page: params.page,
       pageSize: params.pageSize,
@@ -835,8 +854,20 @@ export class OnlineOrdersService {
           quantity: item.quantity.toString(),
           unitPrice: item.unitPrice.toString(),
           fulfillment: item.fulfillment,
+          purchaseItemId: item.purchaseItemId,
+          purchase: item.purchaseItem
+            ? {
+                id: item.purchaseItem.purchaseId,
+                status: item.purchaseItem.purchase.status,
+                supplierName: item.purchaseItem.purchase.supplier?.name ?? null,
+              }
+            : null,
         })),
       },
+      backorderDueAt: backorderDue(
+        rest,
+        sale.items.some((item) => item.fulfillment === 'on_order'),
+      ),
       advance: {
         balance: (sale.customerAdvance?.balance ?? 0).toString(),
         movements: (sale.customerAdvance?.movements ?? []).map((movement) => ({
@@ -852,6 +883,16 @@ export class OnlineOrdersService {
       })),
     };
   }
+}
+
+// D19: encomenda paga e ainda sem mercadoria tem prazo de 15 dias úteis.
+function backorderDue(
+  order: { status: OnlineOrderStatus; paidAt: Date | null },
+  hasOnOrderItems: boolean,
+) {
+  if (!hasOnOrderItems || !order.paidAt) return null;
+  if (order.status !== 'paid' && order.status !== 'preparing') return null;
+  return businessDeadline(order.paidAt, BACKORDER_MAX_BUSINESS_DAYS);
 }
 
 function orderNotFound() {
