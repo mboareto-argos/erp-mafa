@@ -39,8 +39,8 @@ atendidos.**
 | ADR-003 | [ADR-0007](decisions/0007-gateway-de-pagamento.md) | Gateway desacoplado | Proposto: arquitetura aceita, provedor pendente |
 | ADR-004 | [ADR-0008](decisions/0008-api-de-integracao-por-canal.md) | API de integração por canal | Aceito |
 | ADR-005 | [ADR-0009](decisions/0009-catalogo-e-inteligencia-olfativa.md) | Catálogo e inteligência olfativa | Aceito; listas e escalas dependem da curadoria |
-| ADR-006 | [ADR-0010](decisions/0010-nota-fiscal-fora-do-mvp.md) | Nota fiscal fora do MVP | Adiado; obrigação legal não concluída |
-| ADR-007 | [ADR-0011](decisions/0011-entrega-gratuita-e-preco.md) | Entrega gratuita e custo no preço | Aceito; custo logístico estimado depende do comercial |
+| ADR-006 | [ADR-0010](decisions/0010-nota-fiscal-fora-do-mvp.md) | Nota fiscal fora do MVP | Adiado; o proprietário decidiu vender só com recibo (08/12/2026) |
+| ADR-007 | [ADR-0011](decisions/0011-entrega-gratuita-e-preco.md) | Entrega gratuita e custo no preço | Aceito; custo logístico estimado em R$ 15,00 por pedido (08/12/2026) |
 | ADR-008 | [ADR-0012](decisions/0012-pedidos-online.md) | Pedidos online | Aceito; modelagem adiada para a etapa de pedidos |
 | ADR-009 | [ADR-0013](decisions/0013-eventos-e-sincronizacao.md) | Eventos e sincronização | Aceito; Vercel Cron (conta Pro) |
 | ADR-010 | [ADR-0014](decisions/0014-cancelamentos-e-reembolsos.md) | Cancelamentos e reembolsos | Aceito; prazos legais dependem de validação |
@@ -617,7 +617,8 @@ no ciclo descrito no início deste documento.
 - E2E do pedido completo, para produto disponível e por encomenda, no CI.
 - Revisão de segurança das rotas de canal.
 - Checklist de LGPD e políticas publicadas (privacidade, trocas, arrependimento).
-- Obrigação fiscal confirmada pelo proprietário conforme o enquadramento da MAFA (ADR-0010).
+- Pedido online emite o recibo do ERP (ADR-0004), sem nota fiscal, por decisão do
+  proprietário (seção 8).
 - Plano de volta testado: revogar a credencial desliga o canal sem afetar o ERP.
 - Piloto com pedidos reais limitados e conciliação diária entre provedor, ERP e site, sem
   divergência no período combinado.
@@ -673,19 +674,20 @@ no Neon. Na montagem da homologação, uma tabela tinha dono diferente do papel 
    presencial.
 8. **Trabalho de curadoria:** o volume de dados olfativos pode atrasar o lançamento mais do
    que o código.
-9. **Fiscal:** vender online sem orientação contábil documentada é risco legal, não
-   técnico (ADR-0010).
+9. **Fiscal:** o proprietário decidiu vender online só com recibo (seção 8). Se o
+   enquadramento da MAFA exigir nota em venda ao consumidor, o risco é legal, não técnico,
+   e fica com o proprietário (ADR-0010).
 
 ## 8. Decisões que dependem de informação externa
 
 | Decisão | Quem informa | Bloqueia |
 | --- | --- | --- |
 | ~~Gatilho da receita e tratamento do adiantamento~~ | Decidido pelo proprietário no ADR-0021 (a MAFA não tem contador) | — |
-| Obrigação de emitir nota fiscal no MVP (depende do enquadramento: MEI, Simples) | Proprietário | L1 |
+| ~~Obrigação de emitir nota fiscal no MVP~~ | Decidido pelo proprietário em 08/12/2026: por enquanto, sem nota; o pedido online usa o recibo do ERP, como a venda presencial | — |
 | Taxas, liquidação, estorno e aceite de cada gateway | Comercial dos provedores | G2 |
 | Assinatura de webhook, sandbox e estorno por API | Suporte técnico dos provedores | G2 |
 | Listas de famílias, ocasiões, sensações e escalas | Curadoria MAFA | O1 |
-| Custo logístico estimado por pedido | Proprietário | C3 |
+| ~~Custo logístico estimado por pedido~~ | Informado pelo proprietário em 08/12/2026: R$ 10,00 a R$ 15,00 (transporte e embalagem de presente). Valor inicial da configuração: R$ 15,00, o teto da faixa, revisto pelas despesas reais de `frete` e `transporte` | — |
 | Política de arrependimento e trocas | Jurídico e proprietário | R1, L1 |
 | Uso de marcas de terceiros nas referências | Jurídico | O1 (publicação) |
 
@@ -712,8 +714,9 @@ Ficou para depois, de propósito:
 - disponibilidade por estado (K2), promoções e preço de referência de 30 dias (C3): Fase 3.
 
 A próxima etapa é a **análise da Fase 3** (preços, disponibilidade e pedidos). O gatilho da
-receita e o adiantamento foram definidos no ADR-0021 (08/12/2026), o que destrava N3. Falta
-o proprietário informar o custo logístico estimado por pedido (bloqueia C3).
+receita e o adiantamento foram definidos no ADR-0021 (08/12/2026), o que destrava N3. Em
+08/12/2026 o proprietário também decidiu vender sem nota fiscal, só com recibo, e informou
+o custo logístico (R$ 15,00 por pedido como valor inicial), o que destrava C3.
 
 ## Fontes consultadas (gateways)
 - InfinitePay: [documentação do Checkout](https://www.infinitepay.io/checkout-documentacao),

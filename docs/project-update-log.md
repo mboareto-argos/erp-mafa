@@ -63,6 +63,27 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
 - **Pendências / retomada:** se ainda falhar, a mensagem do Neon no log diz a causa; os
   backups manuais (`backup-antes-*`) e o da carga do catálogo só saem à mão.
 
+### Bloco 32 — Nota fiscal e custo logístico (decisões do proprietário)
+
+- **Período:** 2026-12-08
+- **Status:** concluído (documentação)
+- **Objetivo:** registrar as duas informações que o plano esperava do proprietário.
+- **Modificado:** `docs/architecture/ecommerce-integration.md` (mapa de ADRs, riscos,
+  critério da Fase 6, seção 8 e próxima etapa). Nenhum ADR existente foi editado e nenhum
+  código mudou.
+- **Decisões do proprietário (2026-12-08):**
+  - **nota fiscal:** por enquanto não será emitida; o pedido online usa o recibo do ERP,
+    como a venda presencial (ADR-0010 continua adiado);
+  - **custo logístico:** R$ 10,00 a R$ 15,00 por pedido (hoje a maioria das entregas é
+    presencial; a MAFA vai adotar uma embalagem de presente). O valor inicial da
+    configuração é R$ 15,00, o teto da faixa, para não superestimar a margem.
+- **Validação:** revisão de texto.
+- **Pendências / retomada:**
+  - o custo estimado vira configuração da empresa na frente C3 e é revisto pelas despesas
+    reais lançadas em `frete` e `transporte`;
+  - risco fiscal: se o enquadramento da MAFA exigir nota em venda ao consumidor, rever a
+    decisão antes do piloto.
+
 ### Bloco 31 — Regras contábeis gerenciais (ADR-0021)
 
 - **Período:** 2026-12-08
