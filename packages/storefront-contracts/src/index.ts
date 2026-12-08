@@ -256,3 +256,121 @@ export const storefrontDeliveryCheckResponseSchema = z
 export type StorefrontDeliveryCheckResponse = z.infer<
   typeof storefrontDeliveryCheckResponseSchema
 >;
+
+// ---------------------------------------------------------------------------
+// Pedido online (Fase 3, PR-F; ADR-0012; ADR-0022, itens 1, 2, 9 e 10).
+// POST /api/v1/storefront/orders (orders:write, Idempotency-Key obrigatório),
+// GET /api/v1/storefront/orders/:number (orders:read) e
+// POST /api/v1/storefront/orders/:number/cancel (orders:write, só não pago).
+// O canal manda o preço que mostrou; o ERP recalcula e recusa divergência
+// (PRICE_CHANGED). Nunca manda desconto, custo nem frete.
+
+export const STOREFRONT_ORDER_STATUSES = [
+  'awaiting_payment',
+  'paid',
+  'payment_failed',
+  'preparing',
+  'shipped',
+  'delivered',
+  'cancelled',
+] as const;
+export type StorefrontOrderStatus = (typeof STOREFRONT_ORDER_STATUSES)[number];
+
+const decimalString = z.string().regex(/^\d+(\.\d{1,2})?$/);
+
+export const storefrontCreateOrderRequestSchema = z
+  .object({
+    externalReference: z.string().trim().min(1).max(100),
+    customer: z
+      .object({
+        name: z.string().trim().min(2).max(120),
+        email: z.string().trim().toLowerCase().email().max(200),
+        whatsapp: z
+          .string()
+          .transform((value) => value.replace(/\D/g, ''))
+          .pipe(z.string().regex(/^\d{10,13}$/)),
+        cpf: z
+          .string()
+          .transform((value) => value.replace(/\D/g, ''))
+          .pipe(z.string().regex(/^\d{11}$/))
+          .optional(),
+      })
+      .strict(),
+    shippingAddress: z
+      .object({
+        cep: z
+          .string()
+          .transform((value) => value.replace(/\D/g, ''))
+          .pipe(z.string().regex(/^\d{8}$/)),
+        street: z.string().trim().min(2).max(200),
+        number: z.string().trim().min(1).max(20),
+        complement: z.string().trim().max(100).optional(),
+        district: z.string().trim().min(2).max(100),
+        city: z.string().trim().min(2).max(100),
+        state: z
+          .string()
+          .trim()
+          .toUpperCase()
+          .regex(/^[A-Z]{2}$/),
+      })
+      .strict(),
+    items: z
+      .array(
+        z
+          .object({
+            productVariantId: z.string().uuid(),
+            quantity: z.number().int().positive(),
+            unitPrice: decimalString,
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(50),
+  })
+  .strict();
+export type StorefrontCreateOrderRequest = z.input<
+  typeof storefrontCreateOrderRequestSchema
+>;
+
+export const storefrontOrderSchema = z
+  .object({
+    number: z.number().int(),
+    externalReference: z.string(),
+    status: z.enum(STOREFRONT_ORDER_STATUSES),
+    total: decimalString,
+    createdAt: z.string().datetime(),
+    // Até quando o pedido espera o pagamento; nulo depois de pago.
+    expiresAt: z.string().datetime().nullable(),
+    paidAt: z.string().datetime().nullable(),
+    shippedAt: z.string().datetime().nullable(),
+    deliveredAt: z.string().datetime().nullable(),
+    cancelledAt: z.string().datetime().nullable(),
+    items: z.array(
+      z
+        .object({
+          productVariantId: z.string().uuid(),
+          quantity: z.number().int().positive(),
+          unitPrice: decimalString,
+          // `on_order`: sem unidade livre, vem por encomenda.
+          fulfillment: z.enum(['reserved', 'on_order']),
+        })
+        .strict(),
+    ),
+    delivery: z
+      .object({
+        city: z.string(),
+        state: z.string().length(2),
+        minBusinessDays: z.number().int().positive(),
+        maxBusinessDays: z.number().int().positive(),
+      })
+      .strict(),
+  })
+  .strict();
+export type StorefrontOrder = z.infer<typeof storefrontOrderSchema>;
+
+export const storefrontCancelOrderRequestSchema = z
+  .object({ reason: z.string().trim().min(2).max(300).optional() })
+  .strict();
+export type StorefrontCancelOrderRequest = z.infer<
+  typeof storefrontCancelOrderRequestSchema
+>;

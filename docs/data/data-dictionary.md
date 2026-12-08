@@ -76,6 +76,7 @@ por definição (ver comentário no schema.prisma).
 | logistics_cost_estimate | numeric(14,2) | default 0; `CHECK` ≥ 0. Fase 3, PR-B (ADR-0011, D20): custo logístico estimado por pedido (transporte e embalagem). Só entra na margem do preço do site, nunca sai no canal. A migration grava R$ 15,00 nas empresas existentes (decisão do proprietário, 08/12/2026) |
 | site_reservation_minutes | integer | default 30; `CHECK` 5 a 1440. Fase 3, PR-D (ADR-0022, item 3; D13): validade da reserva do pedido do site não pago. Migration `20261212120000_site_channel_reservations` |
 | site_max_per_order | integer | default 3; `CHECK` 1 a 99. Fase 3, PR-D (D14): limite de unidades por variação em cada pedido do site; sai no canal como `maxPerOrder` |
+| online_order_last_number | integer | default 1000. Fase 3, PR-F (D16): último número de pedido online; o próximo sai de `UPDATE ... RETURNING` na mesma transação do pedido, que trava a linha da empresa. O primeiro pedido é 1001. Migration `20261214120000_online_orders` |
 | status | enum(active, inactive) | |
 | created_at / updated_at / deleted_at | timestamptz | |
 
@@ -1047,6 +1048,7 @@ padrão de `purchase_items.quantity_received`.
 | quantity_returned | numeric(14,3) | materializado, default 0 |
 | is_gift | boolean | brinde (BR §10.10, regra 19): o servidor zera `unit_price`/`discount`; sai do estoque e `unit_cost_at_sale` entra no CMV. O dashboard soma `giftCost`/`giftCount` do período (só para `view_cost`) — migration `20261116204001_kits_and_gifts` |
 | kit_components | jsonb? | só para kit "na hora": peças baixadas por UMA unidade do kit, `[{ productVariantId, quantity, unitCost }]`, congeladas na reserva/confirmação para que cancelamento e devolução devolvam exatamente o que saiu. `unit_cost_at_sale` = soma de `quantity × unitCost` |
+| fulfillment | enum `SaleItemFulfillment`? | só na venda do site (Fase 3, PR-F; ADR-0022, item 5): `reserved` (reservado no pedido) ou `on_order` (por encomenda, sem reserva até a compra chegar, PR-G). Pedido com item `on_order` não vai para `shipped` |
 | created_at / updated_at / created_by / deleted_at | — | TA-DATA-001 |
 
 Índice: `(company_id, sale_id)`.
@@ -1390,6 +1392,67 @@ na conta do crédito. Auditoria: `customer_advance.credited`, `customer_advance.
 16 a 30 e mais de 30 dias desde o primeiro pagamento) e a lista por venda. O dashboard ganha
 `deliveryObligations` ao lado de `cashBalance` (`view_cash_flow`). O registro do pagamento e do
 reembolso pela equipe ganha rota no PR-F (tela Pedidos).
+
+### `online_orders` e `online_order_status_changes` (Fase 3, PR-F)
+
+Pedido online ligado 1:1 a uma venda `site` (ADR-0012; ADR-0022, itens 1, 6, 7, 9 e 10).
+Itens, preço, custo, estoque e caixa ficam na venda e no adiantamento; o pedido guarda o
+número, a referência do canal, o retrato do cliente e da entrega e o ciclo de estados.
+Migration `20261214120000_online_orders`. RLS por `company_id` nas duas tabelas.
+
+`online_orders`:
+
+| Coluna | Tipo | Regras |
+| --- | --- | --- |
+| id | uuid | PK |
+| company_id | uuid | FK `companies` |
+| sale_id | uuid | FK `sales`, único (1:1) |
+| integration_client_id | uuid? | FK `integration_clients` (SET NULL): a credencial que criou; o canal só consulta e cancela os próprios pedidos |
+| channel | enum `IntegrationChannel` | `site` |
+| number | integer | único por empresa, a partir de 1001 (D16); `CHECK` > 1000 |
+| external_reference | text | único por empresa e canal; corrida entre duas criações com a mesma referência dá uma recusa `ORDER_ALREADY_EXISTS` |
+| status | enum `OnlineOrderStatus` | `awaiting_payment`, `paid`, `payment_failed`, `preparing`, `shipped`, `delivered`, `cancelled` (ADR-0012). `payment_failed` fica para o gateway |
+| customer_name / customer_email / customer_whatsapp | text | retrato no momento do pedido; e-mail em minúsculas, WhatsApp só dígitos |
+| customer_cpf | text? | opcional, 11 dígitos com verificador válido (`CHECK` de formato) |
+| shipping_cep | text | 8 dígitos (`CHECK`), dentro de uma faixa de `delivery_areas`, senão `DELIVERY_AREA_NOT_SERVED` |
+| shipping_street / shipping_number / shipping_complement? / shipping_district / shipping_city / shipping_state | text | endereço de entrega; UF em maiúsculas |
+| expires_at | timestamp? | até quando espera o pagamento (`site_reservation_minutes`); nulo depois de pago ou cancelado |
+| paid_at / preparing_at / shipped_at / delivered_at / cancelled_at | timestamp? | data de cada estado |
+| cancel_reason | text? | motivo do cancelamento |
+| created_at / updated_at | timestamp | |
+
+`online_order_status_changes` (imutável: o papel da aplicação só lê e insere): `from_status`
+(nulo na criação), `to_status`, `actor` (`channel`, `staff`, `system`), `changed_by` (usuário,
+quando é a equipe), `reason`, `created_at`.
+
+Correspondência com a venda (ADR-0012, item 6):
+- criação pelo canal: `SiteSalesService.place` (preço do ERP, reserva com validade, item por
+  encomenda sem reserva); cliente achado por e-mail, depois WhatsApp, ou criado sem
+  consentimento de marketing;
+- `paid`: a equipe registra o pagamento recebido no valor total (D17), crédito de adiantamento
+  (`customer_advance`), a reserva deixa de expirar;
+- `preparing`: sem efeito financeiro;
+- `shipped`: `SalesService.confirm` (receita, CMV, baixa da reserva, consumo do adiantamento);
+  recusado com item `on_order` (`ORDER_ITEMS_PENDING`);
+- `delivered`: só registro;
+- `cancelled`: pelo canal só sem pagamento (`ORDER_CANCEL_NOT_ALLOWED`); pela equipe antes de
+  `delivered`, com `SalesService.cancel` (devolve estoque e reembolsa o adiantamento);
+- expiração preguiçosa: pedido não pago e vencido é cancelado (`actor` `system`) na próxima
+  leitura ou escrita que passa por ele, inclusive a lista da equipe. O job fica para o PR-H.
+
+A venda de um pedido online não é reservada, confirmada nem cancelada pelas rotas de venda
+(`SITE_SALE_LOCKED`); a devolução continua pela venda. Auditoria: `online_order.created`,
+`online_order.status_changed`.
+
+**API do canal:** `POST /storefront/orders` (`orders:write`, `Idempotency-Key` obrigatório),
+`GET /storefront/orders/:number` (`orders:read`) e `POST /storefront/orders/:number/cancel`
+(`orders:write`), com contratos `storefrontCreateOrderRequestSchema` e `storefrontOrderSchema`
+(sem custo, margem nem dados do cliente na resposta).
+
+**API da equipe:** `GET /orders` (`view_sales`; filtro `status`, paginação e contagem por
+estado), `GET /orders/:id`, `POST /orders/:id/payments`, `POST /orders/:id/status`
+(`preparing`, `shipped`, `delivered`) e `POST /orders/:id/cancel` (`manage_sales`, com
+idempotência).
 
 ## Infraestrutura
 
