@@ -26,6 +26,8 @@ type Dashboard = {
   receivablesOpen?: string;
   payablesOpen?: string;
   cashBalance?: string;
+  /** Fase 3, PR-E (ADR-0021): pedidos pagos a entregar. */
+  deliveryObligations?: string;
   overdueReceivablesCount?: number;
   overduePayablesCount?: number;
   cmv?: string;
@@ -250,6 +252,18 @@ export default async function DashboardPage({
       label: 'Saldo em caixa',
       value: money(dashboard.cashBalance),
       regime: 'Caixa realizado',
+      href: '/financeiro?tab=cash',
+      icon: 'finance',
+    });
+  // ADR-0021, item 2: parte do caixa já tem dono; mostra ao lado.
+  if (
+    dashboard.deliveryObligations !== undefined &&
+    Number(dashboard.deliveryObligations) > 0
+  )
+    cards.push({
+      label: 'Pago a entregar',
+      value: money(dashboard.deliveryObligations),
+      regime: 'Obrigação de entrega',
       href: '/financeiro?tab=cash',
       icon: 'finance',
     });

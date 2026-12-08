@@ -40,6 +40,9 @@ export interface DreInput {
   grossRevenue: Prisma.Decimal.Value;
   discountsAndReturns: Prisma.Decimal.Value;
   cmv: Prisma.Decimal.Value;
+  // Fase 3, PR-E (ADR-0021, item 4): custo da perda nos fracionamentos do
+  // período, logo abaixo do CMV.
+  fractioningLosses?: Prisma.Decimal.Value;
   paymentFees: Prisma.Decimal.Value;
   expenses: Prisma.Decimal.Value;
 }
@@ -49,6 +52,7 @@ export interface Dre {
   discountsAndReturns: Prisma.Decimal;
   netRevenue: Prisma.Decimal;
   cmv: Prisma.Decimal;
+  fractioningLosses: Prisma.Decimal;
   grossProfit: Prisma.Decimal;
   paymentFees: Prisma.Decimal;
   expenses: Prisma.Decimal;
@@ -65,7 +69,8 @@ export function calculateDre(input: DreInput): Dre {
   const discountsAndReturns = new Prisma.Decimal(input.discountsAndReturns);
   const netRevenue = grossRevenue.sub(discountsAndReturns);
   const cmv = new Prisma.Decimal(input.cmv);
-  const grossProfit = netRevenue.sub(cmv);
+  const fractioningLosses = new Prisma.Decimal(input.fractioningLosses ?? 0);
+  const grossProfit = netRevenue.sub(cmv).sub(fractioningLosses);
   const paymentFees = new Prisma.Decimal(input.paymentFees);
   const expenses = new Prisma.Decimal(input.expenses);
   const netProfit = grossProfit.sub(paymentFees).sub(expenses);
@@ -75,6 +80,7 @@ export function calculateDre(input: DreInput): Dre {
     discountsAndReturns,
     netRevenue,
     cmv,
+    fractioningLosses,
     grossProfit,
     paymentFees,
     expenses,

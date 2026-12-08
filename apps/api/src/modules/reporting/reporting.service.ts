@@ -52,6 +52,9 @@ export class ReportingService {
       receivablesOpen,
       payablesOpen,
       cashBalance,
+      obligations,
+      losses,
+      previousLosses,
     ] = await Promise.all([
       this.getSalesSummary(tenant.companyId, from, to),
       this.getSalesSummary(tenant.companyId, previousFrom, previousTo),
@@ -60,12 +63,17 @@ export class ReportingService {
       this.getReceivablesOpenBalance(tenant.companyId),
       this.getPayablesOpenBalance(tenant.companyId),
       this.getConsolidatedCashBalance(tenant.companyId),
+      this.getOpenObligations(tenant.companyId),
+      this.getFractioningLosses(tenant.companyId, from, to),
+      this.getFractioningLosses(tenant.companyId, previousFrom, previousTo),
     ]);
 
     const netProfitEstimated = current.grossProfit
+      .sub(losses)
       .sub(current.paymentFees)
       .sub(expensesRealized);
     const previousNetProfitEstimated = previous.grossProfit
+      .sub(previousLosses)
       .sub(previous.paymentFees)
       .sub(
         await this.getRealizedExpenses(
@@ -162,7 +170,14 @@ export class ReportingService {
       ...(canViewPayables
         ? { payablesOpen: payablesOpen.toString(), overduePayablesCount }
         : {}),
-      ...(canViewCashFlow ? { cashBalance: cashBalance.toString() } : {}),
+      // ADR-0021, item 2: o caixa inclui dinheiro adiantado; a obrigação de
+      // entrega aparece ao lado.
+      ...(canViewCashFlow
+        ? {
+            cashBalance: cashBalance.toString(),
+            deliveryObligations: obligations.toString(),
+          }
+        : {}),
     };
 
     // RN 10.17.2: quem não tem view_cost/view_profit nunca recebe CMV/lucro
@@ -246,9 +261,10 @@ export class ReportingService {
   }
 
   async getDre(companyId: string, from: Date, to: Date) {
-    const [summary, expenses, savedPolicy] = await Promise.all([
+    const [summary, expenses, losses, savedPolicy] = await Promise.all([
       this.getSalesSummary(companyId, from, to),
       this.getRealizedExpenses(companyId, from, to),
+      this.getFractioningLosses(companyId, from, to),
       this.prisma.profitDistributionPolicy.findFirst({
         where: { companyId, effectiveFrom: { lte: to }, deletedAt: null },
         orderBy: { effectiveFrom: 'desc' },
@@ -259,6 +275,7 @@ export class ReportingService {
       grossRevenue: summary.grossRevenue,
       discountsAndReturns: summary.discountsAndReturns,
       cmv: summary.cmv,
+      fractioningLosses: losses,
       paymentFees: summary.paymentFees,
       expenses,
     });
@@ -279,6 +296,7 @@ export class ReportingService {
       discountsAndReturns: dre.discountsAndReturns.toString(),
       netRevenue: dre.netRevenue.toString(),
       cmv: dre.cmv.toString(),
+      fractioningLosses: dre.fractioningLosses.toString(),
       grossProfit: dre.grossProfit.toString(),
       paymentFees: dre.paymentFees.toString(),
       expenses: dre.expenses.toString(),
@@ -507,7 +525,7 @@ export class ReportingService {
   }
 
   private async getSalesSummary(companyId: string, from: Date, to: Date) {
-    const [salesAgg, feesAgg] = await Promise.all([
+    const [salesAgg, feesAgg, advanceFeesAgg] = await Promise.all([
       this.prisma.sale.aggregate({
         where: {
           companyId,
@@ -531,6 +549,17 @@ export class ReportingService {
         },
         _sum: { feeAmount: true },
       }),
+      // Fase 3, PR-E (ADR-0021, item 3): a tarifa do pagamento antecipado é
+      // despesa do período da aprovação, mesmo se a venda for confirmada
+      // depois ou cancelada.
+      this.prisma.customerAdvanceMovement.aggregate({
+        where: {
+          companyId,
+          type: 'credit',
+          occurredAt: { gte: from, lte: to },
+        },
+        _sum: { feeAmount: true },
+      }),
     ]);
 
     const grossRevenue = new Prisma.Decimal(salesAgg._sum.subtotal ?? 0);
@@ -541,7 +570,9 @@ export class ReportingService {
       discountsAndReturns: grossRevenue.sub(netRevenue),
       cmv: new Prisma.Decimal(salesAgg._sum.cmvCalculated ?? 0),
       grossProfit: new Prisma.Decimal(salesAgg._sum.grossProfitCalculated ?? 0),
-      paymentFees: new Prisma.Decimal(feesAgg._sum.feeAmount ?? 0),
+      paymentFees: new Prisma.Decimal(feesAgg._sum.feeAmount ?? 0).add(
+        advanceFeesAgg._sum.feeAmount ?? 0,
+      ),
       salesCount: salesAgg._count._all,
     };
   }
@@ -603,6 +634,94 @@ export class ReportingService {
         new Prisma.Decimal(balance.quantityAvailable).mul(costPrice),
       );
     }, new Prisma.Decimal(0));
+  }
+
+  // Fase 3, PR-E (ADR-0021, item 4): perda do fracionamento no mês da
+  // operação. A reversão não devolve a perda (a linha dela tem custo zero).
+  private async getFractioningLosses(companyId: string, from: Date, to: Date) {
+    const result = await this.prisma.fractioning.aggregate({
+      where: { companyId, createdAt: { gte: from, lte: to } },
+      _sum: { lossCost: true },
+    });
+    return new Prisma.Decimal(result._sum.lossCost ?? 0).toDecimalPlaces(2);
+  }
+
+  private async getOpenObligations(companyId: string) {
+    const result = await this.prisma.customerAdvance.aggregate({
+      where: { companyId, balance: { gt: 0 } },
+      _sum: { balance: true },
+    });
+    return new Prisma.Decimal(result._sum.balance ?? 0);
+  }
+
+  // Fase 3, PR-E (ADR-0021, item 2; plano, seção 4, item 8): pedidos pagos a
+  // entregar, por pedido e por idade (dias desde o primeiro pagamento).
+  async getObligations(companyId: string, now = new Date()) {
+    const advances = await this.prisma.customerAdvance.findMany({
+      where: { companyId, balance: { gt: 0 } },
+      select: {
+        saleId: true,
+        balance: true,
+        sale: {
+          select: {
+            channel: true,
+            status: true,
+            total: true,
+            customer: { select: { name: true } },
+          },
+        },
+        movements: {
+          where: { type: 'credit' },
+          orderBy: { occurredAt: 'asc' },
+          take: 1,
+          select: { occurredAt: true },
+        },
+      },
+    });
+    const DAY = 86_400_000;
+    const items = advances
+      .map((advance) => {
+        const paidAt = advance.movements[0]?.occurredAt ?? now;
+        const ageDays = Math.max(
+          0,
+          Math.floor((now.getTime() - paidAt.getTime()) / DAY),
+        );
+        return {
+          saleId: advance.saleId,
+          channel: advance.sale.channel,
+          saleStatus: advance.sale.status,
+          customerName: advance.sale.customer?.name ?? null,
+          total: advance.sale.total.toString(),
+          balance: advance.balance.toString(),
+          paidAt,
+          ageDays,
+        };
+      })
+      .sort((a, b) => b.ageDays - a.ageDays);
+    const buckets = [
+      { label: 'Até 7 dias', min: 0, max: 7 },
+      { label: '8 a 15 dias', min: 8, max: 15 },
+      { label: '16 a 30 dias', min: 16, max: 30 },
+      { label: 'Mais de 30 dias', min: 31, max: Number.POSITIVE_INFINITY },
+    ].map((bucket) => {
+      const inBucket = items.filter(
+        (item) => item.ageDays >= bucket.min && item.ageDays <= bucket.max,
+      );
+      return {
+        label: bucket.label,
+        count: inBucket.length,
+        total: inBucket
+          .reduce((sum, item) => sum.add(item.balance), new Prisma.Decimal(0))
+          .toString(),
+      };
+    });
+    return {
+      total: items
+        .reduce((sum, item) => sum.add(item.balance), new Prisma.Decimal(0))
+        .toString(),
+      buckets,
+      items,
+    };
   }
 
   // BR §10.13 regra 11: "dinheiro da loja" não inclui a conta do proprietário.

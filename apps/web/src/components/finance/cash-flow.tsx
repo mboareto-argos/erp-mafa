@@ -40,6 +40,13 @@ const origin: Record<string, string> = {
   expense: 'Despesa',
   transfer: 'Transferência',
   adjustment: 'Ajuste',
+  sale_return: 'Devolução de venda',
+  opening_balance: 'Saldo inicial',
+  balance_adjustment: 'Acerto de saldo',
+  owner_contribution: 'Aporte do proprietário',
+  // Fase 3, PR-E (ADR-0021): não é receita; é obrigação de entrega.
+  customer_advance: 'Pagamento antecipado',
+  customer_refund: 'Reembolso ao cliente',
 };
 
 function TransferDialog({ accounts }: { accounts: Account[] }) {
