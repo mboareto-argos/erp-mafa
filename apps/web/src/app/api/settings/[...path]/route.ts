@@ -12,6 +12,7 @@ const allowed = [
   /^integrations\/clients$/,
   /^integrations\/clients\/[0-9a-f-]{36}\/revoke$/,
   /^integrations\/settings$/,
+  /^delivery\/settings$/,
 ];
 
 type SettingsContext = { params: Promise<{ path: string[] }> };
@@ -19,7 +20,7 @@ type SettingsContext = { params: Promise<{ path: string[] }> };
 async function forward(
   request: Request,
   context: SettingsContext,
-  method: 'GET' | 'POST' | 'PATCH',
+  method: 'GET' | 'POST' | 'PATCH' | 'PUT',
 ) {
   const target = (await context.params).path.join('/');
   if (!allowed.some((pattern) => pattern.test(target)))
@@ -56,4 +57,7 @@ export function POST(request: Request, context: SettingsContext) {
 }
 export function PATCH(request: Request, context: SettingsContext) {
   return forward(request, context, 'PATCH');
+}
+export function PUT(request: Request, context: SettingsContext) {
+  return forward(request, context, 'PUT');
 }

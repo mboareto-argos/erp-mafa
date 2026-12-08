@@ -52,6 +52,12 @@ model Company {
   // ADR-0019, item 6: referências a marcas de terceiros só saem no canal com
   // esta liberação, que começa desligada até a validação jurídica.
   publishOlfactoryReferences Boolean       @default(false) @map("publish_olfactory_references")
+  // Fase 3, PR-B (ADR-0011): prazo informado ao cliente, em dias úteis após a
+  // confirmação do pagamento, e custo logístico estimado por pedido, que só
+  // entra na margem do preço do site (D20). Nunca sai no canal.
+  deliveryMinDays            Int           @default(5) @map("delivery_min_days")
+  deliveryMaxDays            Int           @default(10) @map("delivery_max_days")
+  logisticsCostEstimate      Decimal       @default(0) @map("logistics_cost_estimate") @db.Decimal(14, 2)
   status                     CompanyStatus @default(active)
   createdAt                  DateTime      @default(now()) @map("created_at")
   updatedAt                  DateTime      @updatedAt @map("updated_at")
@@ -115,6 +121,7 @@ model Company {
   importJobs                 ImportJob[]
   importRows                 ImportRow[]
   profitDistributionPolicies ProfitDistributionPolicy[]
+  deliveryAreas              DeliveryArea[]
 
   @@map("companies")
 }
@@ -2067,4 +2074,23 @@ model Fractioning {
 
   @@index([companyId, openBottleId])
   @@map("fractionings")
+}
+
+// Fase 3, PR-B (ADR-0011, D15): área atendida por faixas de CEP. CEP fora de
+// todas as faixas não fecha pedido no site. Configuração da empresa, trocada
+// por inteiro a cada gravação, com auditoria do antes e do depois.
+model DeliveryArea {
+  id        String   @id @default(uuid()) @db.Uuid
+  companyId String   @map("company_id") @db.Uuid
+  city      String
+  state     String   @db.Char(2)
+  cepStart  String   @map("cep_start") @db.Char(8)
+  cepEnd    String   @map("cep_end") @db.Char(8)
+  createdAt DateTime @default(now()) @map("created_at")
+  createdBy String?  @map("created_by") @db.Uuid
+
+  company Company @relation(fields: [companyId], references: [id])
+
+  @@index([companyId, cepStart])
+  @@map("delivery_areas")
 }

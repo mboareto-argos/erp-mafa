@@ -217,3 +217,23 @@ export const storefrontProductDetailSchema = storefrontProductSummarySchema
 export type StorefrontProductDetail = z.infer<
   typeof storefrontProductDetailSchema
 >;
+
+// ---------------------------------------------------------------------------
+// Entrega (Fase 3, PR-B; ADR-0011). GET /api/v1/storefront/delivery/check
+// ?cep=00000000 (escopo catalog:read). Entrega grátis na área atendida: a
+// resposta diz se o CEP é atendido e o prazo, em dias úteis após a
+// confirmação do pagamento. Nunca traz custo logístico nem a lista de faixas.
+
+export const storefrontDeliveryCheckResponseSchema = z
+  .object({
+    cep: z.string().regex(/^\d{8}$/),
+    served: z.boolean(),
+    city: z.string().nullable(),
+    state: z.string().length(2).nullable(),
+    minBusinessDays: z.number().int().positive(),
+    maxBusinessDays: z.number().int().positive(),
+  })
+  .strict();
+export type StorefrontDeliveryCheckResponse = z.infer<
+  typeof storefrontDeliveryCheckResponseSchema
+>;

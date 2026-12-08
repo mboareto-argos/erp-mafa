@@ -56,12 +56,26 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
     por pedido, pedido misto num pedido só, número a partir de 1001, pagamento registrado
     pela equipe até o gateway, encomenda com prazo de 15 dias úteis) e o plano da fase.
     Nenhum código mudou.
+  - **PR-B:** entrega (ADR-0011; D15, D20). Migration `20261210120000_delivery_settings`:
+    `companies.delivery_min_days`, `delivery_max_days` e `logistics_cost_estimate` (R$ 15,00
+    nas empresas existentes) e a tabela `delivery_areas` com RLS, já com as 7 cidades do ABC
+    pelas faixas dos Correios. API `GET/PUT /delivery/settings` com auditoria
+    `company.delivery_settings_updated`; canal `GET /storefront/delivery/check?cep=`, sem
+    custo (contrato `storefrontDeliveryCheckResponseSchema`). No web: seção "Entrega" em
+    Configurações › Empresa e "Margem no site" (preço do site − custo − custo logístico) no
+    painel de variações e na prévia do diálogo de preço; a margem da loja não muda.
 - **Motivo:** análise da Fase 3 feita em 2026-12-08 sobre a `main` (d661bb7): sem canal
   `site`, preço aceito do cliente da API (C4), reserva sem validade, sem adiantamento (C1,
   C7, C10), sem área atendida, promoções nem eventos.
-- **Validação:** revisão de texto.
+- **Validação:** PR-A, revisão de texto. PR-B: `delivery-settings-tenant` (4 cenários:
+  empresa nova sem área, gravação com auditoria e consulta do canal sem custo, recusas de
+  faixa sobreposta/prazo invertido/custo inválido sem mudar nada, isolamento e permissão),
+  teste unitário de `siteMargin` e conferência no navegador (faixas, erro de sobreposição,
+  margem no site e prévia ao vivo no diálogo de preço).
 - **Pendências / retomada:**
-  - PRs B, C e D em seguida;
+  - PRs C e D em seguida;
+  - conferir as faixas de CEP do ABC na tela de configurações (vêm dos Correios, sem
+    validação por endereço);
   - `CRON_SECRET` no projeto Vercel da API antes do PR-H (D22), pelo proprietário.
 
 ### Bloco 33 — Backup do Neon falhando no Release (HTTP 422)
