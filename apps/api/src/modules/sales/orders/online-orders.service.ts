@@ -13,6 +13,7 @@ import {
 import { AppError } from '../../../common/errors/app-error';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { AuditService } from '../../audit/audit.service';
+import { OutboxService } from '../../events/outbox.service';
 import { DeliveryService } from '../../delivery/delivery.service';
 import { InventoryService } from '../../inventory/inventory.service';
 import type { CurrentTenantContext } from '../../tenancy/jwt-payload.interface';
@@ -162,6 +163,7 @@ export class OnlineOrdersService {
     private readonly inventory: InventoryService,
     private readonly delivery: DeliveryService,
     private readonly audit: AuditService,
+    private readonly outbox: OutboxService,
   ) {}
 
   // ------------------------------------------------------------------ canal
@@ -555,8 +557,9 @@ export class OnlineOrdersService {
 
   // ----------------------------------------------------------------- apoio
 
-  private async expireDue(companyId: string, now: Date) {
-    await this.prisma.$transaction(async (tx) => {
+  /** Cancela os pedidos não pagos vencidos (lista da equipe e job). */
+  async expireDue(companyId: string, now = new Date()) {
+    return this.prisma.$transaction(async (tx) => {
       const due = await tx.$queryRaw<{ id: string }[]>`
         SELECT id FROM online_orders
         WHERE company_id = ${companyId}::uuid
@@ -568,6 +571,7 @@ export class OnlineOrdersService {
         const order = await tx.onlineOrder.findUniqueOrThrow({ where: { id } });
         await this.expireIfDue(tx, order, now);
       }
+      return due.length;
     });
   }
 
@@ -648,6 +652,7 @@ export class OnlineOrdersService {
       where: { id: order.id },
       data: { ...data, status: to, ...(field ? { [field]: now } : {}) },
     });
+    await this.outbox.orderStatusChanged(tx, updated, order.status);
     await tx.onlineOrderStatusChange.create({
       data: {
         companyId: order.companyId,

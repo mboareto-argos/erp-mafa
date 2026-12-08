@@ -347,6 +347,29 @@ variáveis de ambiente de **Preview** podem ser limitadas a esse branch.
 
 O limite por credencial é `RATE_LIMIT_CHANNEL_PER_CREDENTIAL` (padrão 600 por minuto).
 
+## 3.2.1 Job agendado e webhooks (ADR-0013; ADR-0023; D21, D22)
+
+O Vercel Cron chama `GET /api/v1/jobs/dispatch` a cada minuto (`apps/api/vercel.json`), só nos
+deploys de **produção**. O job cancela pedidos não pagos vencidos, libera reservas vencidas,
+avisa início e fim de promoções e envia os eventos ao site.
+
+1. **`CRON_SECRET` (D22).** Valor aleatório gerado pelo proprietário (`openssl rand -base64 32`),
+   cadastrado em **Vercel → erp-mafa-api → Settings → Environment Variables**, ambiente
+   **Production**. O Vercel o envia como `Authorization: Bearer <valor>`. Sem a variável, a
+   rota responde 503 e nada é enviado. A expiração continua funcionando nas leituras, e os
+   eventos ficam na fila.
+2. **Conferir:** depois do deploy, **Vercel → erp-mafa-api → Settings → Cron Jobs** lista
+   `/api/v1/jobs/dispatch`. O log da função mostra uma chamada por minuto, com resposta 200.
+3. **Webhook (D21):** em **Configurações → Integrações**, use "Configurar webhook" na
+   credencial do site, com o endereço `https://` que o site expõe. O segredo `whsec_…`
+   aparece **uma única vez**. Guarde-o na variável do projeto do site, nunca em chat. Trocar
+   o endereço gera outro segredo. Sem webhook, nenhum evento é gravado para a credencial.
+4. **Eventos falhos:** a mesma aba lista os eventos por estado. O falho (10 tentativas em
+   cerca de 24 horas) mostra o último erro e o botão "Reenviar". Cada falho gera uma linha
+   de erro no log da API (`EventDispatcherService`).
+5. **Homologação:** o Vercel Cron não roda em Preview. Para testar lá, chame a rota à mão
+   com um `CRON_SECRET` próprio de Preview, se houver.
+
 ## 3.3 Carga do catálogo do protótipo (ADR-0019, item 5)
 
 Carrega os 39 produtos do protótipo do site (`apps/api/prisma/data/prototype-catalog.json`,

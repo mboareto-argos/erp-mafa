@@ -374,3 +374,70 @@ export const storefrontCancelOrderRequestSchema = z
 export type StorefrontCancelOrderRequest = z.infer<
   typeof storefrontCancelOrderRequestSchema
 >;
+
+// ---------------------------------------------------------------------------
+// Fase 3, PR-H (ADR-0013; ADR-0023): webhooks do ERP para o site.
+//
+// Cada envio é um POST JSON com os cabeçalhos abaixo. A assinatura é o
+// HMAC-SHA256, em hexadecimal, de `${timestamp}.${eventId}.${corpo cru}`, com
+// o segredo `whsec_…` mostrado ao configurar o endereço na credencial. Quem
+// recebe recusa assinatura inválida ou carimbo com mais de 5 minutos de
+// diferença, grava o id antes de processar e ignora repetições (entrega pelo
+// menos uma vez, sem ordem garantida). O evento só traz ids: o estado atual
+// vem da consulta ao ERP.
+export const WEBHOOK_HEADERS = {
+  eventId: 'x-mafa-event-id',
+  eventType: 'x-mafa-event-type',
+  timestamp: 'x-mafa-timestamp',
+  signature: 'x-mafa-signature',
+} as const;
+
+/** Tolerância do carimbo de tempo, em segundos. */
+export const WEBHOOK_TOLERANCE_SECONDS = 300;
+
+/** Texto assinado: carimbo (segundos), id do evento e corpo cru. */
+export const webhookSignedContent = (
+  timestamp: number | string,
+  eventId: string,
+  rawBody: string,
+) => `${timestamp}.${eventId}.${rawBody}`;
+
+export const WEBHOOK_SECRET_PATTERN = /^whsec_[A-Za-z0-9_-]{43}$/;
+
+const orderStatus = z.enum(STOREFRONT_ORDER_STATUSES);
+
+export const webhookOrderStatusChangedSchema = z
+  .object({
+    id: z.string().uuid(),
+    type: z.literal('order.status_changed'),
+    version: z.literal(1),
+    occurredAt: z.string().datetime(),
+    data: z
+      .object({
+        number: z.number().int(),
+        externalReference: z.string(),
+        status: orderStatus,
+        previousStatus: orderStatus.nullable(),
+      })
+      .strict(),
+  })
+  .strict();
+
+export const webhookCatalogUpdatedSchema = z
+  .object({
+    id: z.string().uuid(),
+    type: z.literal('catalog.updated'),
+    version: z.literal(1),
+    occurredAt: z.string().datetime(),
+    data: z
+      .object({ productId: z.string().uuid(), slug: z.string() })
+      .strict(),
+  })
+  .strict();
+
+export const webhookEventSchema = z.discriminatedUnion('type', [
+  webhookOrderStatusChangedSchema,
+  webhookCatalogUpdatedSchema,
+]);
+export type WebhookEvent = z.infer<typeof webhookEventSchema>;
+export type WebhookEventType = WebhookEvent['type'];

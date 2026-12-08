@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { AppError } from '../../../common/errors/app-error';
 import { AuditService } from '../../audit/audit.service';
+import { OutboxService } from '../../events/outbox.service';
 import { CurrentTenantContext } from '../../tenancy/jwt-payload.interface';
 import {
   AddImageDto,
@@ -91,6 +92,7 @@ export class ProductImagesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly outbox: OutboxService,
   ) {}
 
   async add(tenant: CurrentTenantContext, productId: string, dto: AddImageDto) {
@@ -117,6 +119,7 @@ export class ProductImagesService {
           createdBy: tenant.userId,
         },
       });
+      await this.outbox.catalogChanged(tx, companyId, [productId]);
       await this.audit.record(tx, {
         companyId,
         userId: tenant.userId,
@@ -143,6 +146,7 @@ export class ProductImagesService {
         where: { id: imageId },
         data: { role: dto.role, altText: dto.altText },
       });
+      await this.outbox.catalogChanged(tx, companyId, [productId]);
       await this.audit.record(tx, {
         companyId,
         userId: tenant.userId,
@@ -185,6 +189,7 @@ export class ProductImagesService {
           tx.productImage.update({ where: { id }, data: { position } }),
         ),
       );
+      await this.outbox.catalogChanged(tx, companyId, [productId]);
       await this.audit.record(tx, {
         companyId,
         userId: tenant.userId,
@@ -214,6 +219,7 @@ export class ProductImagesService {
       });
       const images = await normalize(tx, companyId, productId);
       await assertStillPublishable(tx, companyId, productId);
+      await this.outbox.catalogChanged(tx, companyId, [productId]);
       await this.audit.record(tx, {
         companyId,
         userId: tenant.userId,

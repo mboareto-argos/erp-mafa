@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { AppError } from '../../../common/errors/app-error';
 import { AuditService } from '../../audit/audit.service';
+import { OutboxService } from '../../events/outbox.service';
 import { CurrentTenantContext } from '../../tenancy/jwt-payload.interface';
 import { CreateVariantDto, UpdateVariantDto } from './dto/variant.schema';
 import { VARIANT_SELECT } from './products.service';
@@ -18,6 +19,7 @@ export class ProductVariantsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly outbox: OutboxService,
   ) {}
 
   async create(
@@ -77,6 +79,7 @@ export class ProductVariantsService {
           },
         });
       }
+      await this.outbox.catalogChanged(tx, companyId, [productId]);
       await this.audit.record(tx, {
         companyId,
         userId: tenant.userId,
@@ -140,6 +143,7 @@ export class ProductVariantsService {
           acceptsBackorder: dto.acceptsBackorder,
         },
       });
+      await this.outbox.catalogChanged(tx, companyId, [productId]);
       await this.audit.record(tx, {
         companyId,
         userId: tenant.userId,
@@ -193,6 +197,7 @@ export class ProductVariantsService {
       // Produto publicado não pode ficar sem variação com preço no site.
       if (status === 'inactive')
         await assertStillPublishable(tx, companyId, productId);
+      await this.outbox.catalogChanged(tx, companyId, [productId]);
       await this.audit.record(tx, {
         companyId,
         userId: tenant.userId,
@@ -239,6 +244,8 @@ export class ProductVariantsService {
           entityId: variantId,
           afterData: { channel: 'site', clearedRows: cleared.count },
         });
+      if (cleared.count > 0)
+        await this.outbox.catalogChanged(tx, companyId, [productId]);
       return this.findVariant(tx, companyId, productId, variantId);
     });
   }
