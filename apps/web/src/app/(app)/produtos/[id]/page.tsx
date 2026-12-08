@@ -13,6 +13,7 @@ import {
   FractioningPanel,
   type OpenBottle,
 } from '@/components/inventory/fractioning-panel';
+import { PromotionsPanel } from '@/components/catalog/promotions-panel';
 import { ProductPhotoEditor } from '@/components/catalog/product-photo-editor';
 import {
   VariantsPanel,
@@ -31,6 +32,7 @@ import {
   type CatalogProduct,
 } from '@/lib/catalog';
 import { KIT_MODE_LABEL, type KitDetail } from '@/lib/kits';
+import type { Promotion } from '@/lib/promotions';
 import type { OlfactoryProfile, OlfactoryTerm } from '@/lib/olfactory';
 import { formatCents, toCents } from '@/lib/money';
 import {
@@ -83,7 +85,7 @@ export default async function ProductPage({
   const can = (permission: string) => permissions.includes(permission);
 
   const { id } = await params;
-  const [product, balances, delivery] = await Promise.all([
+  const [product, balances, delivery, promotions] = await Promise.all([
     (
       backendAuthenticatedRequest(
         `/catalog/products/${id}`,
@@ -111,6 +113,12 @@ export default async function ProductPage({
           }>
         ).catch(() => null)
       : Promise.resolve(null),
+    // Fase 3, PR-C: promoções do site (o 404 do produto já sai acima).
+    (
+      backendAuthenticatedRequest(
+        `/catalog/products/${id}/promotions`,
+      ) as Promise<Promotion[]>
+    ).catch(() => [] as Promotion[]),
   ]);
 
   // Kit (BR §10.3, regras 11 a 13): detalhe das peças e, para quem edita a
@@ -397,6 +405,20 @@ export default async function ProductPage({
             active: item.status !== 'inactive',
             sitePublished: item.sitePublished ?? true,
           }))}
+        />
+      )}
+
+      {(promotions.length > 0 || can('manage_catalog')) && (
+        <PromotionsPanel
+          productId={product.id}
+          variants={product.variants
+            .filter((item) => item.status !== 'inactive')
+            .map((item) => ({
+              id: item.id,
+              label: variantLabel(item) ?? item.skuVariant,
+            }))}
+          promotions={promotions}
+          canManage={can('manage_catalog')}
         />
       )}
 

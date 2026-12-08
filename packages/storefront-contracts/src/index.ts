@@ -96,7 +96,14 @@ export const storefrontVariantSchema = z
     sku: z.string(),
     type: z.enum(STOREFRONT_VARIANT_TYPES).nullable(),
     volumeMl: decimalText.nullable(),
+    // Preço final do site: o da promoção válida, senão o próprio do site,
+    // senão o da loja (ADR-0018).
     price: decimalText,
+    // Fase 3, PR-C (ADR-0018, itens 3 e 5): só durante promoção válida e com
+    // desconto real. É o menor preço praticado no site nos 30 dias antes do
+    // início, calculado pelo ERP. Nulo: o site não mostra "de/por".
+    referencePrice: decimalText.nullable(),
+    promotionEndsAt: z.string().datetime().nullable(),
   })
   .strict();
 

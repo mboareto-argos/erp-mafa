@@ -64,6 +64,15 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
     custo (contrato `storefrontDeliveryCheckResponseSchema`). No web: seção "Entrega" em
     Configurações › Empresa e "Margem no site" (preço do site − custo − custo logístico) no
     painel de variações e na prévia do diálogo de preço; a margem da loja não muda.
+  - **PR-C:** promoções do site e preço de referência (ADR-0018, itens 2 e 3). Migration
+    `20261211120000_product_promotions` (tabela `product_promotions` com RLS; cancelamento por
+    `cancelled_at`). API `GET/POST /catalog/products/:id/promotions` e `POST .../:promotionId/cancel`
+    com auditoria, recusa de sobreposição (trava da variação) e de início no passado. Funções
+    puras em `promotions/channel-price.ts`: preço do site num instante, promoção ativa, preço de
+    referência (menor preço dos 30 dias antes do início, só com 30 dias de histórico e só se
+    maior que a promoção). O catálogo do canal sai com o preço final e os campos novos
+    `referencePrice` e `promotionEndsAt`. No web, painel "Promoções no site" na página do
+    produto. Canal fixo em `site`: promoção na loja não entra nesta fase.
 - **Motivo:** análise da Fase 3 feita em 2026-12-08 sobre a `main` (d661bb7): sem canal
   `site`, preço aceito do cliente da API (C4), reserva sem validade, sem adiantamento (C1,
   C7, C10), sem área atendida, promoções nem eventos.
@@ -71,9 +80,13 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
   empresa nova sem área, gravação com auditoria e consulta do canal sem custo, recusas de
   faixa sobreposta/prazo invertido/custo inválido sem mudar nada, isolamento e permissão),
   teste unitário de `siteMargin` e conferência no navegador (faixas, erro de sobreposição,
-  margem no site e prévia ao vivo no diálogo de preço).
+  margem no site e prévia ao vivo no diálogo de preço). PR-C: `channel-price.spec` (6 casos),
+  `promotions-tenant` (4 cenários: promoção ativa com preço "de" após 40 dias de histórico e
+  volta ao normal ao cancelar; agendada com promoção anterior no cálculo; recusas e
+  concorrência; isolamento e permissão), catálogo do canal ajustado e conferência no
+  navegador (erro de início no passado, criação e cancelamento).
 - **Pendências / retomada:**
-  - PRs C e D em seguida;
+  - PR-D em seguida;
   - conferir as faixas de CEP do ABC na tela de configurações (vêm dos Correios, sem
     validação por endereço);
   - `CRON_SECRET` no projeto Vercel da API antes do PR-H (D22), pelo proprietário.
