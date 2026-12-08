@@ -134,8 +134,7 @@ Registrado deliberadamente como pendência, não implementado ainda:
 - **Cobertura de testes do `apps/web` ainda é inicial** — Vitest + Testing Library
   configurados (`pnpm --filter @erp-mafa/web test`, também rodam no `pnpm test`), cobrindo
   hoje só a navegação condicionada por permissão; sem E2E (Playwright) ainda.
-- **Reserva de estoque sem expiração automática**: liberar uma reserva (`POST
-  /sales/:id/cancel` numa venda `reserved`) é sempre manual — sem job/fila no projeto (mesmo
-  motivo do processamento síncrono de Importação), não há data de expiração nem rotina que
-  libere reservas esquecidas. Também não há reserva parcial de itens de uma venda multi-item —
+- **Reserva da venda presencial sem expiração**: liberar uma reserva da loja (`POST
+  /sales/:id/cancel` numa venda `reserved`) é sempre manual. A reserva do site tem validade,
+  expira na leitura seguinte e é limpa pelo job agendado (Fase 3, PR-H; ADR-0023). Também não há reserva parcial de itens de uma venda multi-item —
   `POST /sales/:id/reserve` sempre reserva a venda inteira de uma vez.

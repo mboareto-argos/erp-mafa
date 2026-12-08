@@ -101,6 +101,7 @@ model Company {
   campaignDeliveries         CampaignDelivery[]
   saleReceiptLinks           SaleReceiptLink[]
   integrationClients         IntegrationClient[]
+  outboxEvents               OutboxEvent[]
   inventoryCountItems        InventoryCountItem[]
   suppliers                  Supplier[]
   purchases                  Purchase[]
@@ -1881,23 +1882,29 @@ enum SaleItemFulfillment {
 }
 
 model IntegrationClient {
-  id         String             @id @default(uuid()) @db.Uuid
-  companyId  String             @map("company_id") @db.Uuid
-  channel    IntegrationChannel
-  name       String
-  prefix     String             @unique
-  secretHash String             @map("secret_hash")
-  scopes     String[]
-  lastUsedAt DateTime?          @map("last_used_at")
-  createdAt  DateTime           @default(now()) @map("created_at")
-  createdBy  String?            @map("created_by") @db.Uuid
-  revokedAt  DateTime?          @map("revoked_at")
-  revokedBy  String?            @map("revoked_by") @db.Uuid
+  id               String             @id @default(uuid()) @db.Uuid
+  companyId        String             @map("company_id") @db.Uuid
+  channel          IntegrationChannel
+  name             String
+  prefix           String             @unique
+  secretHash       String             @map("secret_hash")
+  scopes           String[]
+  lastUsedAt       DateTime?          @map("last_used_at")
+  createdAt        DateTime           @default(now()) @map("created_at")
+  createdBy        String?            @map("created_by") @db.Uuid
+  revokedAt        DateTime?          @map("revoked_at")
+  revokedBy        String?            @map("revoked_by") @db.Uuid
+  // Fase 3, PR-H (D21; ADR-0023): destino dos eventos e segredo da
+  // assinatura. Os dois existem juntos ou nenhum.
+  webhookUrl       String?            @map("webhook_url")
+  webhookSecret    String?            @map("webhook_secret")
+  webhookUpdatedAt DateTime?          @map("webhook_updated_at")
 
   company       Company       @relation(fields: [companyId], references: [id])
   createdByUser User?         @relation("IntegrationClientCreatedBy", fields: [createdBy], references: [id])
   revokedByUser User?         @relation("IntegrationClientRevokedBy", fields: [revokedBy], references: [id])
   onlineOrders  OnlineOrder[]
+  outboxEvents  OutboxEvent[]
 
   @@index([companyId])
   @@map("integration_clients")
@@ -2157,6 +2164,9 @@ model ProductPromotion {
   createdBy        String?      @map("created_by") @db.Uuid
   cancelledAt      DateTime?    @map("cancelled_at")
   cancelledBy      String?      @map("cancelled_by") @db.Uuid
+  // Fase 3, PR-H: início e fim já avisados ao site (catalog.updated).
+  startNotifiedAt  DateTime?    @map("start_notified_at")
+  endNotifiedAt    DateTime?    @map("end_notified_at")
 
   company        Company        @relation(fields: [companyId], references: [id])
   productVariant ProductVariant @relation(fields: [productVariantId], references: [id])
@@ -2304,4 +2314,43 @@ model OnlineOrderStatusChange {
 
   @@index([companyId, onlineOrderId, createdAt])
   @@map("online_order_status_changes")
+}
+
+// ---------------------------------------------------------------------------
+// Fase 3, PR-H: outbox de eventos (ADR-0013; ADR-0023). Gravada na mesma
+// transação da mudança; o despachante (Vercel Cron) envia por webhook
+// assinado. O índice único parcial de dedupe_key (só pendentes) e o gatilho
+// de saldo ficam na migration.
+
+enum OutboxEventStatus {
+  pending
+  delivered
+  failed
+  discarded
+}
+
+model OutboxEvent {
+  id                  String            @id @default(uuid()) @db.Uuid
+  companyId           String            @map("company_id") @db.Uuid
+  integrationClientId String            @map("integration_client_id") @db.Uuid
+  type                String
+  version             Int               @default(1)
+  payload             Json
+  dedupeKey           String?           @map("dedupe_key")
+  status              OutboxEventStatus @default(pending)
+  attempts            Int               @default(0)
+  nextAttemptAt       DateTime          @default(now()) @map("next_attempt_at")
+  lastAttemptAt       DateTime?         @map("last_attempt_at")
+  lastStatusCode      Int?              @map("last_status_code")
+  lastError           String?           @map("last_error")
+  deliveredAt         DateTime?         @map("delivered_at")
+  failedAt            DateTime?         @map("failed_at")
+  createdAt           DateTime          @default(now()) @map("created_at")
+
+  company           Company           @relation(fields: [companyId], references: [id])
+  integrationClient IntegrationClient @relation(fields: [integrationClientId], references: [id])
+
+  @@index([companyId, status, nextAttemptAt])
+  @@index([companyId, status, createdAt])
+  @@map("outbox_events")
 }

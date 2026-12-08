@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { AppError } from '../../../common/errors/app-error';
 import { AuditService } from '../../audit/audit.service';
+import { OutboxService } from '../../events/outbox.service';
 import { CurrentTenantContext } from '../../tenancy/jwt-payload.interface';
 import {
   ProductListingDto,
@@ -31,6 +32,7 @@ export class ProductListingsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly outbox: OutboxService,
   ) {}
 
   async setProduct(
@@ -84,6 +86,7 @@ export class ProductListingsService {
         },
         select: LISTING_SELECT,
       });
+      await this.outbox.catalogChanged(tx, companyId, [productId]);
       await this.audit.record(tx, {
         companyId,
         userId: tenant.userId,
@@ -138,6 +141,7 @@ export class ProductListingsService {
       // vitrine sem nada para vender.
       if (!dto.published)
         await assertStillPublishable(tx, companyId, productId);
+      await this.outbox.catalogChanged(tx, companyId, [productId]);
       await this.audit.record(tx, {
         companyId,
         userId: tenant.userId,

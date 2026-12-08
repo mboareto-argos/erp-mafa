@@ -11,7 +11,10 @@ import {
   DeliverySettings,
   type DeliverySettingsValue,
 } from '@/components/settings/delivery-settings';
-import type { IntegrationClient } from '@/lib/integrations';
+import type {
+  IntegrationClientWithWebhook,
+  OutboxEventPage,
+} from '@/lib/integrations';
 import { settingsTabs } from '@/lib/settings-tabs';
 import { backendAuthenticatedRequest, getSession } from '@/lib/session';
 
@@ -53,6 +56,7 @@ export default async function SettingsPage({
     integrations,
     channelSettings,
     delivery,
+    events,
   ] = await Promise.all([
     active === 'catalog'
       ? (backendAuthenticatedRequest('/catalog/categories') as Promise<
@@ -83,7 +87,7 @@ export default async function SettingsPage({
       : Promise.resolve([]),
     active === 'integrations'
       ? (backendAuthenticatedRequest('/integrations/clients') as Promise<
-          IntegrationClient[]
+          IntegrationClientWithWebhook[]
         >)
       : Promise.resolve([]),
     active === 'integrations'
@@ -95,6 +99,11 @@ export default async function SettingsPage({
       ? (backendAuthenticatedRequest(
           '/delivery/settings',
         ) as Promise<DeliverySettingsValue>)
+      : Promise.resolve(undefined),
+    active === 'integrations'
+      ? (backendAuthenticatedRequest(
+          '/integrations/events?status=failed&page=1',
+        ) as Promise<OutboxEventPage>)
       : Promise.resolve(undefined),
   ]);
   return (
@@ -162,6 +171,7 @@ export default async function SettingsPage({
           initialPublishReferences={
             channelSettings?.publishOlfactoryReferences ?? false
           }
+          initialEvents={events}
         />
       )}
     </main>

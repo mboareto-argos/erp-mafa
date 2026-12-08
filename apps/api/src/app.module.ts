@@ -26,6 +26,8 @@ import { IdempotencyModule } from './modules/idempotency/idempotency.module';
 import { IntegrationsModule } from './modules/integrations/integrations.module';
 import { StorefrontModule } from './modules/storefront/storefront.module';
 import { DeliveryModule } from './modules/delivery/delivery.module';
+import { OutboxModule } from './modules/events/outbox.module';
+import { EventsModule } from './modules/events/events.module';
 
 @Module({
   imports: [
@@ -33,6 +35,7 @@ import { DeliveryModule } from './modules/delivery/delivery.module';
     PrismaModule,
     RateLimitModule,
     AuditModule,
+    OutboxModule,
     IdempotencyModule,
     IdentityModule,
     TenancyModule,
@@ -53,6 +56,7 @@ import { DeliveryModule } from './modules/delivery/delivery.module';
     IntegrationsModule,
     DeliveryModule,
     StorefrontModule,
+    EventsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

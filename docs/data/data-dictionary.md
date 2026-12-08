@@ -406,6 +406,7 @@ aceita outro); promoção na loja fica para depois.
 | reason | text? | até 500 caracteres |
 | created_at / created_by | timestamptz / uuid | |
 | cancelled_at / cancelled_by | timestamptz? / uuid? | cancelar nunca apaga (regra de integridade nº 9) |
+| start_notified_at / end_notified_at | timestamp? | Fase 3, PR-H: início e fim já avisados ao site (`catalog.updated`); promoção que começa na criação já nasce avisada |
 
 Índice: `(company_id, product_variant_id, starts_at)`. Promoções da mesma variação não se
 sobrepõem (validado na API com trava da variação, erro 409 `PROMOTION_OVERLAP`). Para mudar uma
@@ -788,7 +789,8 @@ item disponível com `expires_at` = agora + `companies.site_reservation_minutes`
 preguiçosa: antes de qualquer baixa ou reserva da variação, `InventoryService.freeExpiredReservations`
 marca as vencidas como `expired`, grava o movimento `release` e devolve a quantidade ao
 disponível; as leituras (saldo do ERP e disponibilidade do canal) somam a reserva vencida ao
-disponível sem escrever. A limpeza por job chega no PR-H. Confirmar uma venda cuja reserva venceu
+disponível sem escrever. Desde o PR-H, o job agendado devolve ao disponível as reservas
+vencidas que sobraram, com movimento de liberação. Confirmar uma venda cuja reserva venceu
 dá 409 `RESERVATION_EXPIRED`.
 
 | Coluna | Tipo | Notas |
@@ -1099,9 +1101,15 @@ com RLS. O papel `erp_mafa_app` não tem `DELETE`: credencial é revogada, nunca
 | last_used_at | timestamp? | atualizado no máximo uma vez por minuto |
 | created_at / created_by | — | `created_by` FK → users |
 | revoked_at / revoked_by | timestamp? / uuid? | revogada é recusada (401) já na requisição seguinte |
+| webhook_url | text? | Fase 3, PR-H (D21): endereço que recebe os eventos; `https://` (http só fora de produção) |
+| webhook_secret | text? | `whsec_…` da assinatura HMAC (ADR-0023); legível porque a assinatura precisa dele; sai só na resposta de `PUT …/webhook` |
+| webhook_updated_at | timestamp? | última troca ou remoção do webhook |
 
-Índice: `(company_id)`. Auditoria: `integration_client.created` e `integration_client.revoked`,
-sem o segredo.
+Índice: `(company_id)`. CHECK: `webhook_url` e `webhook_secret` existem juntos ou nenhum.
+Auditoria: `integration_client.created`, `integration_client.revoked`,
+`integration_client.webhook_set` e `integration_client.webhook_removed`, sem segredo.
+Rotas (`manage_integrations`): `PUT /integrations/clients/:id/webhook` (gera segredo novo) e
+`DELETE /integrations/clients/:id/webhook`.
 
 **API:** gestão em `/integrations/clients` (`GET`, `POST`, `PATCH /:id/revoke`) com
 `manage_integrations` (só o proprietário, D9). Rotas de canal em `/storefront/*` com
@@ -1439,7 +1447,8 @@ Correspondência com a venda (ADR-0012, item 6):
 - `cancelled`: pelo canal só sem pagamento (`ORDER_CANCEL_NOT_ALLOWED`); pela equipe antes de
   `delivered`, com `SalesService.cancel` (devolve estoque e reembolsa o adiantamento);
 - expiração preguiçosa: pedido não pago e vencido é cancelado (`actor` `system`) na próxima
-  leitura ou escrita que passa por ele, inclusive a lista da equipe. O job fica para o PR-H.
+  leitura ou escrita que passa por ele, inclusive a lista da equipe. Desde o PR-H, o job
+  agendado também cancela os vencidos (`EventDispatcherService`), sem depender de leitura.
 
 **Encomenda (Fase 3, PR-G; ADR-0005, itens 3 a 5; ADR-0022, itens 5, 7 e 8; D19):** com o
 pedido pago (`paid` ou `preparing`), a equipe liga o item `on_order` a um item de compra aberta
@@ -1466,6 +1475,44 @@ A venda de um pedido online não é reservada, confirmada nem cancelada pelas ro
 estado), `GET /orders/:id`, `POST /orders/:id/payments`, `POST /orders/:id/status`
 (`preparing`, `shipped`, `delivered`) e `POST /orders/:id/cancel` (`manage_sales`, com
 idempotência).
+
+### `outbox_events` (Fase 3, PR-H)
+Eventos para o site (ADR-0013; ADR-0023), migration `20261216120000_outbox_events`. Gravados na
+mesma transação da mudança; o job agendado (`GET /jobs/dispatch`, Vercel Cron) envia por
+webhook assinado. RLS `tenant_isolation`; o papel `erp_mafa_app` tem `SELECT`, `INSERT` e
+`UPDATE` (sem `DELETE`).
+
+| Coluna | Tipo | Notas |
+|---|---|---|
+| id | uuid PK | é também o id do evento no envelope e no cabeçalho `x-mafa-event-id` |
+| company_id | uuid FK → companies | |
+| integration_client_id | uuid FK → integration_clients | destino (D21) |
+| type / version | text / int | `order.status_changed` ou `catalog.updated`, versão 1 |
+| payload | jsonb | só o `data` do envelope: ids e estado, sem dados do cliente, custo ou margem |
+| dedupe_key | text? | `catalog:<productId>`; único entre os pendentes do mesmo destino (coalescência) |
+| status | enum `OutboxEventStatus` | `pending`, `delivered`, `failed` (depois de 10 tentativas), `discarded` (destino revogado ou sem webhook) |
+| attempts | int | tentativas feitas; CHECK ≥ 0 |
+| next_attempt_at | timestamp | próxima tentativa; no envio, concessão de 5 minutos |
+| last_attempt_at / last_status_code / last_error | — | resultado da última tentativa |
+| delivered_at / failed_at / created_at | timestamp | `created_at` é o `occurredAt` do envelope |
+
+Índices: `(company_id, status, next_attempt_at)`, `(company_id, status, created_at)` e o
+único parcial `(integration_client_id, dedupe_key) WHERE status = 'pending'`.
+
+Funções e gatilho: `enqueue_catalog_updated(company, product)` grava `catalog.updated` para cada
+credencial ativa com webhook e `catalog:read` (sem `app.current_company_id`, não grava nada);
+o gatilho `stock_balances_catalog_event` chama a função quando `quantity_available` cruza o
+zero, para a variação e para os kits montados na hora que a usam.
+
+Origem dos eventos: mudança de estado do pedido online (inclusive a expiração); produto,
+variação, publicação, fotos, preço e promoção; saldo cruzando o zero; início e fim de promoção
+agendada, avisados pelo job (`product_promotions.start_notified_at` e `end_notified_at`,
+migration `20261216130000_promotion_notifications`, só nas últimas 24 horas).
+
+Rotas da equipe (`manage_integrations`): `GET /integrations/events` (filtro `status`,
+paginação, contagem por estado) e `POST /integrations/events/:id/retry` (só `failed`; volta a
+`pending` com tentativas zeradas, ou `discarded` se já houver pendente do mesmo assunto).
+Auditoria: `outbox_event.retried`.
 
 ## Infraestrutura
 

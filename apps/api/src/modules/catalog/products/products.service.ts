@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { AppError } from '../../../common/errors/app-error';
 import { AuditService } from '../../audit/audit.service';
+import { OutboxService } from '../../events/outbox.service';
 import { CurrentTenantContext } from '../../tenancy/jwt-payload.interface';
 import { CreateProductDto } from './dto/create-product.schema';
 import { UpdateProductDto } from './dto/update-product.schema';
@@ -98,6 +99,7 @@ export class ProductsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly outbox: OutboxService,
   ) {}
 
   async create(tenant: CurrentTenantContext, dto: CreateProductDto) {
@@ -322,6 +324,7 @@ export class ProductsService {
           await replaceMainImage(tx, companyId, id, imageUrl);
         // Produto publicado não pode perder slug, descrição curta nem foto.
         await assertStillPublishable(tx, companyId, id);
+        await this.outbox.catalogChanged(tx, companyId, [id]);
         return tx.product.findUniqueOrThrow({
           where: { id },
           include: PRODUCT_INCLUDE,
@@ -390,6 +393,7 @@ export class ProductsService {
         where: { companyId, productId: id, published: true },
         data: { published: false },
       });
+      await this.outbox.catalogChanged(tx, companyId, [id]);
       return tx.product.update({
         where: { id },
         data: { status: 'inactive' },
@@ -480,6 +484,7 @@ export class ProductsService {
         },
         reason: dto.reason,
       });
+      await this.outbox.catalogChanged(tx, tenant.companyId, [productId]);
 
       return tx.product.findUniqueOrThrow({
         where: { id: productId },
