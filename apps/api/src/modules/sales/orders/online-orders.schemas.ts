@@ -40,3 +40,9 @@ export const ORDER_STATUSES = [
   'delivered',
   'cancelled',
 ] as const;
+
+// Fase 3, PR-G: liga o item por encomenda ao item da compra que vai trazê-lo.
+export const linkBackorderSchema = z
+  .object({ purchaseItemId: z.string().uuid('Escolha uma compra.') })
+  .strict();
+export type LinkBackorderDto = z.infer<typeof linkBackorderSchema>;

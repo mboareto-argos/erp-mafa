@@ -23,9 +23,16 @@ import {
   CurrentChannel,
   type ChannelPrincipal,
 } from '../../src/modules/integrations/channel-principal';
-import { storefrontPingResponseSchema } from '@erp-mafa/storefront-contracts';
+import {
+  CREDENTIAL_PATTERN,
+  storefrontPingResponseSchema,
+} from '@erp-mafa/storefront-contracts';
 import { registerCompany } from './utils/auth-helpers';
 import { switchRole } from './utils/role-helpers';
+
+// O segredo pode ter "_": separa pelo formato da credencial, não pelo "_".
+const secretOf = (credential: string) =>
+  CREDENTIAL_PATTERN.exec(credential)![2];
 
 // Rota de canal com efeito, só para teste: ainda não existe rota de canal
 // com efeito na Fase 1, mas a idempotência obrigatória já precisa ser
@@ -119,7 +126,7 @@ describe('Porta de canal (integração, multiempresa)', () => {
         .expect(200);
       expect(list.body).toHaveLength(1);
       const serialized = JSON.stringify(list.body);
-      expect(serialized).not.toContain(created.credential.split('_').pop());
+      expect(serialized).not.toContain(secretOf(created.credential));
       expect(list.body[0].secretHash).toBeUndefined();
       expect(list.body[0].credential).toBeUndefined();
 
@@ -136,9 +143,7 @@ describe('Porta de canal (integração, multiempresa)', () => {
       expect(audit.map((a) => a.action)).toEqual([
         'integration_client.created',
       ]);
-      expect(JSON.stringify(audit)).not.toContain(
-        created.credential.split('_').pop(),
-      );
+      expect(JSON.stringify(audit)).not.toContain(secretOf(created.credential));
     });
 
     it('só o proprietário gerencia credenciais', async () => {
@@ -332,7 +337,7 @@ describe('Porta de canal (integração, multiempresa)', () => {
       const output = written.join('');
       expect(output).toContain('/api/v1/storefront/ping');
       expect(output).toContain('integrationClientId');
-      expect(output).not.toContain(credential.split('_').pop());
+      expect(output).not.toContain(secretOf(credential));
     });
   });
 

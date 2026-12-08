@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AppIcon } from '@/components/layout/app-icon';
 import { CurrencyInput } from '@/components/ui/currency-input';
 import {
@@ -32,6 +32,8 @@ export type OrderListItem = {
   total: string;
   itemCount: number;
   hasOnOrderItems: boolean;
+  backorderDueAt: string | null;
+  backorderOverdue: boolean;
 };
 
 type Method = { id: string; name: string };
@@ -58,6 +60,12 @@ type OrderDetail = OrderListItem & {
       quantity: string;
       unitPrice: string;
       fulfillment: 'reserved' | 'on_order' | null;
+      purchaseItemId: string | null;
+      purchase: {
+        id: string;
+        status: string;
+        supplierName: string | null;
+      } | null;
     }>;
   };
   advance: {
@@ -109,6 +117,174 @@ const actorLabel = (item: OrderDetail['history'][number]) =>
       : (item.changedByName ?? 'Equipe');
 
 type Mode = 'view' | 'payment' | 'cancel';
+
+const purchaseStatus: Record<string, string> = {
+  draft: 'em rascunho',
+  ordered: 'pedida',
+  partially_received: 'recebida em parte',
+  received: 'recebida',
+  cancelled: 'cancelada',
+};
+
+type BackorderOptions = {
+  items: Array<{
+    saleItemId: string;
+    quantity: string;
+    purchaseItemId: string | null;
+    freeStock: string;
+    purchases: Array<{
+      purchaseItemId: string;
+      purchaseId: string;
+      purchaseStatus: string;
+      supplierName: string | null;
+      createdAt: string;
+      open: string;
+    }>;
+  }>;
+};
+
+// Fase 3, PR-G: liga o item por encomenda à compra que vai trazê-lo, ou
+// reserva do estoque se já houver unidade livre. O recebimento da compra
+// ligada reserva a mercadoria para o pedido.
+function BackorderPanel({
+  orderId,
+  onChanged,
+}: {
+  orderId: string;
+  onChanged: () => void;
+}) {
+  const [options, setOptions] = useState<BackorderOptions>();
+  const [choice, setChoice] = useState<Record<string, string>>({});
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string>();
+
+  useEffect(() => {
+    let active = true;
+    void fetch(`/api/orders/${orderId}/backorders`)
+      .then((response) => response.json() as Promise<BackorderOptions>)
+      .then((result) => {
+        if (active) setOptions(result);
+      });
+    return () => {
+      active = false;
+    };
+  }, [orderId]);
+
+  async function post(path: string, body?: object) {
+    setPending(true);
+    setError(undefined);
+    try {
+      const response = await fetch(`/api/orders/${orderId}/items/${path}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Idempotency-Key': crypto.randomUUID(),
+        },
+        body: JSON.stringify(body ?? {}),
+      });
+      const result = (await response.json()) as { message?: string };
+      if (!response.ok)
+        throw new Error(result.message ?? 'Não foi possível salvar.');
+      onChanged();
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : 'Não foi possível salvar.',
+      );
+    } finally {
+      setPending(false);
+    }
+  }
+
+  if (!options) return null;
+  return (
+    <section className="sale-detail-card">
+      <h3>Encomenda</h3>
+      <p className="table-detail">
+        Ligue o item à compra que vai trazê-lo: no recebimento, a mercadoria já
+        fica reservada para este pedido.
+      </p>
+      {options.items.map((item) => {
+        const usable = item.purchases.filter(
+          (purchase) => Number(purchase.open) >= Number(item.quantity),
+        );
+        const selected =
+          choice[item.saleItemId] ??
+          item.purchaseItemId ??
+          usable[0]?.purchaseItemId ??
+          '';
+        return (
+          <div key={item.saleItemId} className="order-backorder-row">
+            <div className="field">
+              <label htmlFor={`backorder-${item.saleItemId}`}>
+                Compra para {Number(item.quantity)} un.
+              </label>
+              {usable.length === 0 ? (
+                <p className="table-detail">
+                  Nenhuma compra aberta deste produto com unidades livres.
+                  Registre a compra em Compras.
+                </p>
+              ) : (
+                <select
+                  id={`backorder-${item.saleItemId}`}
+                  value={selected}
+                  onChange={(event) =>
+                    setChoice((current) => ({
+                      ...current,
+                      [item.saleItemId]: event.target.value,
+                    }))
+                  }
+                >
+                  {usable.map((purchase) => (
+                    <option
+                      key={purchase.purchaseItemId}
+                      value={purchase.purchaseItemId}
+                    >
+                      {purchase.supplierName ?? 'Sem fornecedor'} ·{' '}
+                      {purchaseStatus[purchase.purchaseStatus] ??
+                        purchase.purchaseStatus}{' '}
+                      · {Number(purchase.open)} livres
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+            <div className="dialog-actions">
+              {usable.length > 0 && (
+                <button
+                  type="button"
+                  className="button button-secondary"
+                  disabled={pending || !selected}
+                  onClick={() =>
+                    post(`${item.saleItemId}/link`, {
+                      purchaseItemId: selected,
+                    })
+                  }
+                >
+                  {item.purchaseItemId ? 'Trocar compra' : 'Ligar à compra'}
+                </button>
+              )}
+              {Number(item.freeStock) >= Number(item.quantity) && (
+                <button
+                  type="button"
+                  className="button button-primary"
+                  disabled={pending}
+                  onClick={() => post(`${item.saleItemId}/reserve`)}
+                >
+                  Reservar do estoque ({Number(item.freeStock)} livres)
+                </button>
+              )}
+            </div>
+          </div>
+        );
+      })}
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      )}
+    </section>
+  );
+}
 
 export function OrderActions({
   order,
@@ -228,6 +404,21 @@ export function OrderActions({
           <div className="order-detail-body">
             {!detail && !error && <p className="table-detail">Carregando…</p>}
             {detail && mode === 'view' && <OrderSummary detail={detail} />}
+            {detail &&
+              mode === 'view' &&
+              canManage &&
+              (detail.status === 'paid' || detail.status === 'preparing') &&
+              detail.sale.items.some(
+                (item) => item.fulfillment === 'on_order',
+              ) && (
+                <BackorderPanel
+                  orderId={order.id}
+                  onChanged={() => {
+                    void load();
+                    router.refresh();
+                  }}
+                />
+              )}
             {detail && mode === 'payment' && (
               <PaymentForm
                 total={detail.sale.total}
@@ -307,6 +498,20 @@ function OrderSummary({ detail }: { detail: OrderDetail }) {
           {Number(detail.advance.balance) > 0 && (
             <small>Pago a entregar: {money(detail.advance.balance)}</small>
           )}
+          {detail.backorderDueAt && (
+            <small
+              className={
+                new Date(detail.backorderDueAt) < new Date()
+                  ? 'order-overdue'
+                  : undefined
+              }
+            >
+              Prazo da encomenda: {dateTime(detail.backorderDueAt)}
+              {new Date(detail.backorderDueAt) < new Date()
+                ? ' · atrasada'
+                : ''}
+            </small>
+          )}
         </div>
       </section>
 
@@ -329,7 +534,9 @@ function OrderSummary({ detail }: { detail: OrderDetail }) {
                     <span className="table-detail">
                       {item.variant}
                       {item.fulfillment === 'on_order'
-                        ? ' · por encomenda'
+                        ? item.purchase
+                          ? ` · por encomenda, compra ${purchaseStatus[item.purchase.status] ?? item.purchase.status}${item.purchase.supplierName ? ` (${item.purchase.supplierName})` : ''}`
+                          : ' · por encomenda, sem compra ligada'
                         : ''}
                     </span>
                   </td>

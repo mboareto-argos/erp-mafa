@@ -1107,6 +1107,7 @@ model PurchaseItem {
   productVariant ProductVariant        @relation(fields: [productVariantId], references: [id])
   createdByUser  User?                 @relation("PurchaseItemCreatedBy", fields: [createdBy], references: [id])
   receiptItems   PurchaseReceiptItem[]
+  backorderItems SaleItem[]
 
   @@index([companyId, purchaseId])
   @@map("purchase_items")
@@ -1413,6 +1414,9 @@ model SaleItem {
   // Fase 3, PR-F (ADR-0022, item 5): só na venda do site. `reserved` tem
   // reserva desde o pedido; `on_order` espera a compra (PR-G).
   fulfillment      SaleItemFulfillment?
+  // Fase 3, PR-G (ADR-0005, item 4): item por encomenda ligado à compra
+  // que vai trazê-lo; o recebimento reserva a mercadoria para o pedido.
+  purchaseItemId   String?              @map("purchase_item_id") @db.Uuid
   createdAt        DateTime             @default(now()) @map("created_at")
   updatedAt        DateTime             @updatedAt @map("updated_at")
   createdBy        String?              @map("created_by") @db.Uuid
@@ -1423,8 +1427,10 @@ model SaleItem {
   productVariant ProductVariant   @relation(fields: [productVariantId], references: [id])
   createdByUser  User?            @relation("SaleItemCreatedBy", fields: [createdBy], references: [id])
   returnItems    SaleReturnItem[]
+  purchaseItem   PurchaseItem?    @relation(fields: [purchaseItemId], references: [id], onDelete: SetNull)
 
   @@index([companyId, saleId])
+  @@index([companyId, purchaseItemId])
   @@map("sale_items")
 }
 

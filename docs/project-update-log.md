@@ -113,6 +113,15 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
     (`SITE_SALE_LOCKED`). No web: tela Pedidos (menu Comercial), com filtro por estado,
     detalhe, histórico, registro de pagamento e cancelamento. Pagamento parcial fica para o
     gateway.
+  - **PR-G:** encomenda (ADR-0005, itens 3 a 5; ADR-0022, itens 5, 7 e 8; D19). Migration
+    `20261215120000_backorder_purchase_link` (só adição): `sale_items.purchase_item_id`. Com o
+    pedido pago, a equipe liga o item por encomenda à compra aberta do mesmo produto (limitado
+    ao que falta receber, descontado o já prometido a outros pedidos) ou reserva direto do
+    estoque livre. O recebimento da compra reserva a mercadoria para os pedidos ligados, sem
+    validade, do pagamento mais antigo ao mais novo; com tudo reservado, o pedido pode ser
+    enviado. Prazo de 15 dias úteis a partir do pagamento destacado na lista de pedidos e no
+    relatório de obrigações (`overdueBackorders`). No web: painel "Encomenda" no detalhe do
+    pedido e aviso "Encomenda atrasada" na lista. Feriados não entram no prazo.
 - **Motivo:** análise da Fase 3 feita em 2026-12-08 sobre a `main` (d661bb7): sem canal
   `site`, preço aceito do cliente da API (C4), reserva sem validade, sem adiantamento (C1,
   C7, C10), sem área atendida, promoções nem eventos.
@@ -140,9 +149,13 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
   cancelamento pelo canal liberando a reserva, pagamento vencido recusado; cancelamento pela
   equipe com reembolso e envio bloqueado com encomenda; concorrência de chave e de número;
   isolamento entre empresas e credenciais e permissão), teste unitário das ações da tela e
-  conferência no navegador (pagamento, envio e entrega).
+  conferência no navegador (pagamento, envio e entrega). PR-G: `backorders-tenant`
+  (4 cenários: encomenda de ponta a ponta com recebimento parcial livre e completo reservado,
+  envio com receita e CMV uma vez e sem nova entrada de caixa; ligação limitada ao que falta
+  receber e reserva do estoque; prazo vencido nas obrigações e cancelamento com reembolso;
+  isolamento) e teste unitário do prazo em dias úteis.
 - **Pendências / retomada:**
-  - PR-G em seguida;
+  - PR-H em seguida;
   - conferir as faixas de CEP do ABC na tela de configurações (vêm dos Correios, sem
     validação por endereço);
   - `CRON_SECRET` no projeto Vercel da API antes do PR-H (D22), pelo proprietário.
