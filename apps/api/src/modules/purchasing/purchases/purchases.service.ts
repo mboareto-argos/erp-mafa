@@ -13,6 +13,7 @@ import { CreatePurchaseDto } from './dto/create-purchase.schema';
 import { ReceivePurchaseDto } from './dto/receive-purchase.schema';
 import { allocateAdditionalCosts, ReceivedItemInput } from './cost-allocation';
 import { PayablesService } from '../../payables/payables.service';
+import { BackordersService } from '../../sales/orders/backorders.service';
 
 const INCLUDE_DETAILS = {
   supplier: true,
@@ -34,6 +35,7 @@ export class PurchasesService {
     private readonly inventory: InventoryService,
     private readonly audit: AuditService,
     private readonly payables: PayablesService,
+    private readonly backorders: BackordersService,
   ) {}
 
   // Rascunho — RN 10.6.1: nao altera estoque.
@@ -400,6 +402,15 @@ export class PurchasesService {
           companyId: tenant.companyId,
           productVariantId: item.productVariantId,
           quantity: received.quantityReceived,
+        });
+
+        // Fase 3, PR-G (ADR-0005, item 4): o que chega para um pedido do
+        // site já fica reservado para ele.
+        await this.backorders.reserveReceived(tx, {
+          companyId: tenant.companyId,
+          purchaseItemId: item.id,
+          quantity: received.quantityReceived,
+          createdBy: tenant.userId,
         });
       }
 
