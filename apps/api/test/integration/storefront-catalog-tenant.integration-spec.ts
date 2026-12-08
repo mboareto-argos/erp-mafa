@@ -252,6 +252,9 @@ describe('Catálogo do canal (integração, multiempresa)', () => {
         type: 'frasco',
         volumeMl: '100',
         price: '249.9',
+        // Fase 3, PR-C: sem promoção, sem "de/por".
+        referencePrice: null,
+        promotionEndsAt: null,
       },
       {
         id: decantId,
@@ -259,6 +262,9 @@ describe('Catálogo do canal (integração, multiempresa)', () => {
         type: 'decant',
         volumeMl: '5',
         price: '29.9',
+        // Fase 3, PR-C: sem promoção, sem "de/por".
+        referencePrice: null,
+        promotionEndsAt: null,
       },
     ]);
     expect(JSON.stringify(list.body)).not.toContain(hiddenId);

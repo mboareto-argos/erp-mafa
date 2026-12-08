@@ -386,6 +386,39 @@ custo médio (D3) é calculado por variação. Tirar o preço do site faz soft d
 `VARIANT_REQUIRED`) e `channel: 'site'`. `cost_price` é
 calculado por recebimentos/ajustes autorizados, nunca digitado nesse comando (DS-FORM-004).
 
+### `product_promotions`
+Fase 3, PR-C (ADR-0018, itens 2 e 3): promoção do site por variação, com início e fim.
+Migration `20261211120000_product_promotions`. Nesta fase `channel` é sempre `site` (a API não
+aceita outro); promoção na loja fica para depois.
+
+| Coluna | Tipo | Regras |
+| --- | --- | --- |
+| id | uuid | PK |
+| company_id | uuid | FK `companies`; RLS com `FORCE` |
+| product_variant_id | uuid | FK `product_variants` |
+| channel | enum `price_channel` | `site` |
+| promo_price | numeric(14,2) | `CHECK` > 0 (TA-DOMAIN-001) |
+| starts_at / ends_at | timestamptz | `CHECK` fim > início. A API recusa início mais de 5 minutos no passado (`PROMOTION_IN_PAST`) |
+| reason | text? | até 500 caracteres |
+| created_at / created_by | timestamptz / uuid | |
+| cancelled_at / cancelled_by | timestamptz? / uuid? | cancelar nunca apaga (regra de integridade nº 9) |
+
+Índice: `(company_id, product_variant_id, starts_at)`. Promoções da mesma variação não se
+sobrepõem (validado na API com trava da variação, erro 409 `PROMOTION_OVERLAP`). Para mudar uma
+promoção, cancela e cria outra.
+
+**Preço final do site** (`PromotionsService.finalSitePrices`): o preço do site vigente (linha
+`site`, senão a da loja); com promoção ativa, o preço da promoção. O **preço de referência**
+("de") é o menor preço do site praticado nos 30 dias antes do início, contando promoções
+anteriores; só sai se houver 30 dias de histórico e se for maior que o preço da promoção.
+
+**API:** `GET /catalog/products/:id/promotions` (`view_catalog`), com `referencePrice` e
+`status` (`agendada`, `ativa`, `encerrada`, `cancelada`); `POST /catalog/products/:id/promotions`
+e `POST /catalog/products/:id/promotions/:promotionId/cancel` (`manage_catalog`), com auditoria
+`product_promotion.created` e `product_promotion.cancelled`. Cancelar promoção encerrada ou já
+cancelada dá 409 `PROMOTION_CLOSED`. Canal: cada variação do catálogo sai com `price` já final,
+`referencePrice` e `promotionEndsAt` (nulos sem promoção).
+
 ### `product_kit_components`
 Composição do kit (BR §10.3, regra 11) — migration `20261116204001_kits_and_gifts`. Trocar a
 composição inativa as linhas atuais (`deleted_at`) e cria novas; o que foi vendido fica

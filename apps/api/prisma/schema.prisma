@@ -122,6 +122,7 @@ model Company {
   importRows                 ImportRow[]
   profitDistributionPolicies ProfitDistributionPolicy[]
   deliveryAreas              DeliveryArea[]
+  productPromotions          ProductPromotion[]
 
   @@map("companies")
 }
@@ -608,6 +609,7 @@ model ProductVariant {
   channelListings      VariantChannelListing[]
   openBottles          OpenBottle[]
   fractionings         Fractioning[]           @relation("FractioningDecant")
+  promotions           ProductPromotion[]
 
   @@unique([companyId, skuVariant])
   @@unique([companyId, barcode])
@@ -2093,4 +2095,31 @@ model DeliveryArea {
 
   @@index([companyId, cepStart])
   @@map("delivery_areas")
+}
+
+// Fase 3, PR-C (ADR-0018, itens 2, 3 e 5): preço promocional por variação e
+// canal, com início e fim obrigatórios. Fora do período, vale o preço do
+// canal sem edição manual. Duas promoções não canceladas da mesma variação e
+// canal não se sobrepõem. Nunca é editada nem apagada: cancelar grava
+// cancelled_at (regra de integridade nº 9); para mudar, cancela e cria outra.
+// O preço de referência ("de") é calculado na leitura, a partir do histórico.
+model ProductPromotion {
+  id               String       @id @default(uuid()) @db.Uuid
+  companyId        String       @map("company_id") @db.Uuid
+  productVariantId String       @map("product_variant_id") @db.Uuid
+  channel          PriceChannel
+  promoPrice       Decimal      @map("promo_price") @db.Decimal(14, 2)
+  startsAt         DateTime     @map("starts_at")
+  endsAt           DateTime     @map("ends_at")
+  reason           String?
+  createdAt        DateTime     @default(now()) @map("created_at")
+  createdBy        String?      @map("created_by") @db.Uuid
+  cancelledAt      DateTime?    @map("cancelled_at")
+  cancelledBy      String?      @map("cancelled_by") @db.Uuid
+
+  company        Company        @relation(fields: [companyId], references: [id])
+  productVariant ProductVariant @relation(fields: [productVariantId], references: [id])
+
+  @@index([companyId, productVariantId, startsAt])
+  @@map("product_promotions")
 }

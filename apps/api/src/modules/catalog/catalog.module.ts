@@ -19,6 +19,8 @@ import {
 } from './olfactory/olfactory.controller';
 import { OlfactoryTermsService } from './olfactory/olfactory-terms.service';
 import { OlfactoryProfilesService } from './olfactory/olfactory-profiles.service';
+import { PromotionsController } from './promotions/promotions.controller';
+import { PromotionsService } from './promotions/promotions.service';
 
 @Module({
   imports: [TenancyModule],
@@ -31,6 +33,7 @@ import { OlfactoryProfilesService } from './olfactory/olfactory-profiles.service
     FragranceLinesController,
     OlfactoryTermsController,
     OlfactoryProfileController,
+    PromotionsController,
   ],
   providers: [
     CategoriesService,
@@ -42,7 +45,8 @@ import { OlfactoryProfilesService } from './olfactory/olfactory-profiles.service
     FragranceLinesService,
     OlfactoryTermsService,
     OlfactoryProfilesService,
+    PromotionsService,
   ],
-  exports: [ProductsService],
+  exports: [ProductsService, PromotionsService],
 })
 export class CatalogModule {}
