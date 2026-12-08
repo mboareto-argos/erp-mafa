@@ -127,6 +127,8 @@ model Company {
   profitDistributionPolicies ProfitDistributionPolicy[]
   deliveryAreas              DeliveryArea[]
   productPromotions          ProductPromotion[]
+  customerAdvances           CustomerAdvance[]
+  customerAdvanceMovements   CustomerAdvanceMovement[]
 
   @@map("companies")
 }
@@ -576,28 +578,28 @@ model Product {
 }
 
 model ProductVariant {
-  id         String        @id @default(uuid()) @db.Uuid
-  companyId  String        @map("company_id") @db.Uuid
-  productId  String        @map("product_id") @db.Uuid
-  skuVariant String        @map("sku_variant")
+  id               String        @id @default(uuid()) @db.Uuid
+  companyId        String        @map("company_id") @db.Uuid
+  productId        String        @map("product_id") @db.Uuid
+  skuVariant       String        @map("sku_variant")
   // Código de barras (EAN/UPC/QR) da variação — BR §10.3: único na empresa
   // quando informado. Opcional: produtos antigos não têm.
-  barcode    String?
-  attributes Json
+  barcode          String?
+  attributes       Json
   // Atributos estruturados (ADR-0009, item 3; ADR-0019, D4). Obrigatórios em
   // variação criada pela Fase 2; nulos na variação implícita antiga.
-  type       VariantType?
-  volumeMl   Decimal?      @map("volume_ml") @db.Decimal(10, 2)
+  type             VariantType?
+  volumeMl         Decimal?      @map("volume_ml") @db.Decimal(10, 2)
   // Inativar nunca apaga (RN 10.3.3): a variação inativa sai de venda, compra
   // e kit, mas o estoque e o histórico continuam.
-  status     VariantStatus @default(active)
+  status           VariantStatus @default(active)
   // Fase 3, PR-D (ADR-0022, item 4): sem saldo livre, o site oferece por
   // encomenda. Começa desligada.
-  acceptsBackorder Boolean @default(false) @map("accepts_backorder")
-  createdAt  DateTime      @default(now()) @map("created_at")
-  updatedAt  DateTime      @updatedAt @map("updated_at")
-  createdBy  String?       @map("created_by") @db.Uuid
-  deletedAt  DateTime?     @map("deleted_at")
+  acceptsBackorder Boolean       @default(false) @map("accepts_backorder")
+  createdAt        DateTime      @default(now()) @map("created_at")
+  updatedAt        DateTime      @updatedAt @map("updated_at")
+  createdBy        String?       @map("created_by") @db.Uuid
+  deletedAt        DateTime?     @map("deleted_at")
 
   company              Company                 @relation(fields: [companyId], references: [id])
   product              Product                 @relation(fields: [productId], references: [id])
@@ -1371,7 +1373,9 @@ model Sale {
   receivables       Receivable[]
   stockReservations StockReservation[]
 
-  receiptLinks SaleReceiptLink[]
+  receiptLinks    SaleReceiptLink[]
+  // Fase 3, PR-E (ADR-0021, item 2): adiantamento do cliente, 1:1.
+  customerAdvance CustomerAdvance?
 
   @@index([companyId, status])
   @@index([companyId, confirmedAt])
@@ -1546,15 +1550,16 @@ model FinancialAccount {
   createdBy String?                @map("created_by") @db.Uuid
   deletedAt DateTime?              @map("deleted_at")
 
-  company               Company                @relation(fields: [companyId], references: [id])
-  createdByUser         User?                  @relation("FinancialAccountCreatedBy", fields: [createdBy], references: [id])
-  paymentMethods        PaymentMethod[]
-  financialTransactions FinancialTransaction[]
-  transfersFrom         Transfer[]             @relation("TransferFromAccount")
-  transfersTo           Transfer[]             @relation("TransferToAccount")
-  receivablePayments    ReceivablePayment[]
-  payablePayments       PayablePayment[]
-  expenses              Expense[]
+  company                  Company                   @relation(fields: [companyId], references: [id])
+  createdByUser            User?                     @relation("FinancialAccountCreatedBy", fields: [createdBy], references: [id])
+  paymentMethods           PaymentMethod[]
+  financialTransactions    FinancialTransaction[]
+  transfersFrom            Transfer[]                @relation("TransferFromAccount")
+  transfersTo              Transfer[]                @relation("TransferToAccount")
+  receivablePayments       ReceivablePayment[]
+  payablePayments          PayablePayment[]
+  expenses                 Expense[]
+  customerAdvanceMovements CustomerAdvanceMovement[]
 
   @@index([companyId, status])
   @@map("financial_accounts")
@@ -1579,6 +1584,9 @@ enum FinancialTransactionOriginType {
   opening_balance
   balance_adjustment
   owner_contribution
+  // Fase 3, PR-E (ADR-0021, item 2): nenhum dos dois é receita nem despesa.
+  customer_advance
+  customer_refund
 }
 
 // Lancamento realizado de caixa — IMUTAVEL apos criado (regra de
@@ -2134,4 +2142,63 @@ model ProductPromotion {
 
   @@index([companyId, productVariantId, startsAt])
   @@map("product_promotions")
+}
+
+// Fase 3, PR-E (ADR-0021, item 2; ADR-0014): adiantamento do cliente, um por
+// venda. O dinheiro entra no caixa e o saldo fica como obrigação de entrega,
+// fora da receita, da DRE e de "quem me deve". Consumido na confirmação;
+// reembolsado no cancelamento.
+enum CustomerAdvanceMovementType {
+  // Pagamento recebido antes da venda (aumenta o saldo).
+  credit
+  // Consumo na confirmação da venda (reduz o saldo, sem caixa).
+  consume
+  // Reembolso antes da confirmação (reduz o saldo, saída de caixa).
+  refund
+  // Reembolso do valor já consumido, no cancelamento ou na devolução de venda
+  // confirmada (saída de caixa; o saldo não muda).
+  refund_after_sale
+}
+
+model CustomerAdvance {
+  id        String   @id @default(uuid()) @db.Uuid
+  companyId String   @map("company_id") @db.Uuid
+  saleId    String   @unique @map("sale_id") @db.Uuid
+  // Saldo em aberto: a obrigação de entrega. Nunca negativo.
+  balance   Decimal  @default(0) @db.Decimal(14, 2)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  company   Company                   @relation(fields: [companyId], references: [id])
+  sale      Sale                      @relation(fields: [saleId], references: [id])
+  movements CustomerAdvanceMovement[]
+
+  @@index([companyId, createdAt])
+  @@map("customer_advances")
+}
+
+model CustomerAdvanceMovement {
+  id                 String                      @id @default(uuid()) @db.Uuid
+  companyId          String                      @map("company_id") @db.Uuid
+  customerAdvanceId  String                      @map("customer_advance_id") @db.Uuid
+  type               CustomerAdvanceMovementType
+  amount             Decimal                     @db.Decimal(14, 2)
+  // Tarifa do provedor no crédito: despesa do período da aprovação (item 3).
+  feeAmount          Decimal                     @default(0) @map("fee_amount") @db.Decimal(14, 2)
+  financialAccountId String?                     @map("financial_account_id") @db.Uuid
+  paymentMethodId    String?                     @map("payment_method_id") @db.Uuid
+  reason             String?
+  // Identificador ou comprovante do provedor (ADR-0014).
+  reference          String?
+  occurredAt         DateTime                    @default(now()) @map("occurred_at")
+  createdAt          DateTime                    @default(now()) @map("created_at")
+  createdBy          String?                     @map("created_by") @db.Uuid
+
+  company          Company           @relation(fields: [companyId], references: [id])
+  customerAdvance  CustomerAdvance   @relation(fields: [customerAdvanceId], references: [id])
+  financialAccount FinancialAccount? @relation(fields: [financialAccountId], references: [id], onDelete: SetNull)
+
+  @@index([companyId, customerAdvanceId])
+  @@index([companyId, type, occurredAt])
+  @@map("customer_advance_movements")
 }

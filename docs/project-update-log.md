@@ -87,6 +87,18 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
     "Aceita encomenda no site" na edição da variação e seção "Pedido do site" nas
     configurações. A rota do pedido que chama `place` é do PR-F. Corrige também o fuso das
     datas do painel de promoções (PR-C), que quebrava a hidratação da página do produto.
+  - **PR-E:** adiantamento do cliente, reembolso, obrigações e perdas na DRE (ADR-0021; ADR-0014).
+    Migration `20261213120000_customer_advances`: tabelas `customer_advances` (saldo por venda) e
+    `customer_advance_movements` (crédito, consumo, reembolso e reembolso após a venda), origens
+    de caixa `customer_advance` e `customer_refund`. `CustomerAdvancesService`: o crédito entra
+    no caixa líquido da tarifa e vira obrigação de entrega, e a reserva deixa de expirar; a
+    confirmação consome o saldo sem nova entrada de caixa; cancelamento e devolução reembolsam.
+    DRE: tarifa do pagamento antecipado no período da aprovação e linha "Perdas no
+    fracionamento" (`fractioningLosses`) abaixo do CMV; o dashboard também desconta a perda e
+    mostra `deliveryObligations`. Relatório `GET /reporting/obligations` por venda e por idade.
+    No web: card "Pago a entregar" no início e nomes das origens novas no fluxo de caixa. A venda
+    presencial não muda. Reembolso registrado já concluído (a equipe estorna no provedor e
+    registra no ERP); as etapas "solicitado" e "falhou" do ADR-0014 ficam para o gateway.
 - **Motivo:** análise da Fase 3 feita em 2026-12-08 sobre a `main` (d661bb7): sem canal
   `site`, preço aceito do cliente da API (C4), reserva sem validade, sem adiantamento (C1,
   C7, C10), sem área atendida, promoções nem eventos.
@@ -103,9 +115,13 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
   gravar; reserva de 30 minutos, vencida livre na consulta e liberada na nova reserva sem job,
   confirmação de reserva vencida recusada; última unidade disputada dá um pedido e uma recusa,
   encomenda e pedido misto; venda presencial sem validade; isolamento e permissão) e
-  conferência no navegador.
+  conferência no navegador. PR-E: `customer-advances-tenant` (5 cenários: exemplo da seção 4
+  de ponta a ponta com tarifa no período da aprovação e receita e CMV só na confirmação;
+  cancelamento com reembolso sem receita; reembolso parcial limitado ao pago e cancelamento de
+  venda confirmada devolvendo o consumido; perda do fracionamento na DRE, mantida na
+  reversão; isolamento e permissão) e teste unitário da DRE com a perda.
 - **Pendências / retomada:**
-  - PR-E em seguida;
+  - PR-F em seguida;
   - conferir as faixas de CEP do ABC na tela de configurações (vêm dos Correios, sem
     validação por endereço);
   - `CRON_SECRET` no projeto Vercel da API antes do PR-H (D22), pelo proprietário.
