@@ -44,6 +44,26 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
 
 ## Estado inicial — 2026-08-05
 
+### Bloco 34 — Fase 3 da integração: preços, disponibilidade e pedidos
+
+- **Período:** 2026-12-08 (em andamento)
+- **Status:** em andamento; plano aprovado pelo proprietário em 2026-12-08 ("Aprovo tudo")
+- **Objetivo:** cumprir os critérios da Fase 3 em `docs/architecture/ecommerce-integration.md`,
+  em oito PRs (A a H), com as decisões D11 a D22 (seção 6, "Plano da Fase 3").
+- **Modificado:**
+  - **PR-A:** ADR-0022 (pedido online ligado 1:1 a uma venda `site`, preço sempre do ERP,
+    reserva por item com validade de 30 minutos, disponibilidade por estado com limite de 3
+    por pedido, pedido misto num pedido só, número a partir de 1001, pagamento registrado
+    pela equipe até o gateway, encomenda com prazo de 15 dias úteis) e o plano da fase.
+    Nenhum código mudou.
+- **Motivo:** análise da Fase 3 feita em 2026-12-08 sobre a `main` (d661bb7): sem canal
+  `site`, preço aceito do cliente da API (C4), reserva sem validade, sem adiantamento (C1,
+  C7, C10), sem área atendida, promoções nem eventos.
+- **Validação:** revisão de texto.
+- **Pendências / retomada:**
+  - PRs B, C e D em seguida;
+  - `CRON_SECRET` no projeto Vercel da API antes do PR-H (D22), pelo proprietário.
+
 ### Bloco 33 — Backup do Neon falhando no Release (HTTP 422)
 
 - **Período:** 2026-12-08
