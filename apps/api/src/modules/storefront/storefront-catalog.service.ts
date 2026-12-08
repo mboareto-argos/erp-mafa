@@ -11,6 +11,8 @@ import {
 import { AppError } from '../../common/errors/app-error';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SITE_CHANNEL } from '../catalog/products/site-publication';
+import type { FinalSitePrice } from '../catalog/promotions/channel-price';
+import { PromotionsService } from '../catalog/promotions/promotions.service';
 
 // Fase 2, PR-F (ADR-0008, decisão 5; ADR-0009; ADR-0019): catálogo lido pelo
 // site. Toda consulta escolhe os campos um a um (`select`), nunca o registro
@@ -109,7 +111,10 @@ type ProfileRow = Prisma.OlfactoryProfileGetPayload<{
 
 @Injectable()
 export class StorefrontCatalogService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly promotions: PromotionsService,
+  ) {}
 
   async list(companyId: string): Promise<StorefrontCatalogResponse> {
     const rows = await this.prisma.product.findMany({
@@ -139,7 +144,9 @@ export class StorefrontCatalogService {
       where: { ...this.visibleWhere(companyId), slug },
       select: { ...SUMMARY_SELECT, longDescription: true },
     });
-    const prices = row ? await this.sitePrices(companyId, [row]) : new Map();
+    const prices = row
+      ? await this.sitePrices(companyId, [row])
+      : new Map<string, FinalSitePrice>();
     const summary = row ? this.summary(row, prices) : null;
     if (!row || !summary)
       throw new AppError(
@@ -182,49 +189,33 @@ export class StorefrontCatalogService {
     };
   }
 
-  // Preço de venda no site por variação: o próprio do site, se houver; senão
-  // o da loja (ADR-0018). Só `salePrice` é lido.
-  private async sitePrices(companyId: string, rows: SummaryRow[]) {
-    const ids = rows.flatMap((row) =>
-      row.variants.map((variant) => variant.id),
+  // Preço final no site por variação (ADR-0018): promoção válida, senão o
+  // próprio do site, senão o da loja. Custo nunca é lido.
+  private sitePrices(companyId: string, rows: SummaryRow[]) {
+    return this.promotions.finalSitePrices(
+      companyId,
+      rows.flatMap((row) => row.variants.map((variant) => variant.id)),
     );
-    const prices = await this.prisma.productPrice.findMany({
-      where: { companyId, productVariantId: { in: ids }, deletedAt: null },
-      orderBy: { effectiveFrom: 'desc' },
-      select: { productVariantId: true, channel: true, salePrice: true },
-    });
-    const site = new Map<string, Prisma.Decimal>();
-    const store = new Map<string, Prisma.Decimal>();
-    for (const price of prices) {
-      if (!price.productVariantId) continue;
-      const target = price.channel === SITE_CHANNEL ? site : store;
-      if (!target.has(price.productVariantId))
-        target.set(price.productVariantId, price.salePrice);
-    }
-    const result = new Map<string, Prisma.Decimal>();
-    for (const id of ids) {
-      const price = site.get(id) ?? store.get(id);
-      if (price) result.set(id, price);
-    }
-    return result;
   }
 
   private summary(
     row: SummaryRow,
-    prices: Map<string, Prisma.Decimal>,
+    prices: Map<string, FinalSitePrice>,
   ): { item: StorefrontProductSummary; position: number } | null {
     const variants = row.variants
       .filter((variant) => variant.channelListings[0]?.published !== false)
       .flatMap((variant) => {
-        const price = prices.get(variant.id);
-        if (!price || !price.greaterThan(0)) return [];
+        const final = prices.get(variant.id);
+        if (!final || !final.price.greaterThan(0)) return [];
         return [
           {
             id: variant.id,
             sku: variant.skuVariant,
             type: variant.type,
             volumeMl: variant.volumeMl?.toString() ?? null,
-            price: price.toString(),
+            price: final.price.toString(),
+            referencePrice: final.referencePrice?.toString() ?? null,
+            promotionEndsAt: final.promotionEndsAt?.toISOString() ?? null,
           },
         ];
       });
