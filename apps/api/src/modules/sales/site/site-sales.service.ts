@@ -155,6 +155,7 @@ export class SiteSalesService {
               unitPrice: line.price,
               discount: 0,
               isGift: false,
+              fulfillment: line.fulfillment,
               createdBy: options.createdBy,
             })),
           },

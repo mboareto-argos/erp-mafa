@@ -4,6 +4,7 @@ import {
   Controller,
   Get,
   Headers,
+  HttpStatus,
   Param,
   Patch,
   Post,
@@ -27,6 +28,8 @@ import {
 import { ReceiptsService } from './receipts/receipts.service';
 import { returnSaleSchema, type ReturnSaleDto } from './dto/return-sale.schema';
 import { IdempotencyService } from '../idempotency/idempotency.service';
+import { AppError } from '../../common/errors/app-error';
+import { OnlineOrdersService } from './orders/online-orders.service';
 
 @Controller('sales')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
@@ -35,7 +38,22 @@ export class SalesController {
     private readonly sales: SalesService,
     private readonly idempotency: IdempotencyService,
     private readonly receipts: ReceiptsService,
+    private readonly orders: OnlineOrdersService,
   ) {}
+
+  // Fase 3, PR-F: a venda de um pedido online só anda pela tela Pedidos,
+  // que mantém o estado do pedido junto (ADR-0012, item 6).
+  private async assertNotOnlineOrder(
+    tenant: CurrentTenantContext,
+    saleId: string,
+  ) {
+    if (await this.orders.isOnlineOrderSale(tenant.companyId, saleId))
+      throw new AppError(
+        'SITE_SALE_LOCKED',
+        'Esta venda é de um pedido do site. Use a tela Pedidos.',
+        HttpStatus.CONFLICT,
+      );
+  }
 
   @Post()
   @RequirePermission('manage_sales')
@@ -83,7 +101,10 @@ export class SalesController {
       tenant.companyId,
       `sales.reserve:${id}`,
       idempotencyKey,
-      () => this.sales.reserve(tenant, id),
+      async () => {
+        await this.assertNotOnlineOrder(tenant, id);
+        return this.sales.reserve(tenant, id);
+      },
     );
   }
 
@@ -111,7 +132,10 @@ export class SalesController {
       tenant.companyId,
       `sales.confirm:${id}`,
       idempotencyKey,
-      () => this.sales.confirm(tenant, id, dto),
+      async () => {
+        await this.assertNotOnlineOrder(tenant, id);
+        return this.sales.confirm(tenant, id, dto);
+      },
     );
   }
 
@@ -126,7 +150,10 @@ export class SalesController {
       tenant.companyId,
       `sales.cancel:${id}`,
       idempotencyKey,
-      () => this.sales.cancel(tenant, id),
+      async () => {
+        await this.assertNotOnlineOrder(tenant, id);
+        return this.sales.cancel(tenant, id);
+      },
     );
   }
 

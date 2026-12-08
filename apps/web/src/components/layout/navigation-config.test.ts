@@ -29,7 +29,7 @@ describe('navegação condicionada por permissão (DS-PERM-001)', () => {
   it('oculta itens sem permissão em vez de mostrá-los bloqueados', () => {
     const groups = visibleGroups(['view_sales']);
     const hrefs = groups.flatMap((g) => g.items.map((i) => i.href));
-    expect(hrefs).toEqual(['/inicio', '/vendas']);
+    expect(hrefs).toEqual(['/inicio', '/vendas', '/pedidos']);
     expect(groups.map((g) => g.label)).not.toContain('Financeiro');
   });
 
@@ -42,6 +42,7 @@ describe('navegação condicionada por permissão (DS-PERM-001)', () => {
     ]);
     expect(tabs.map((t) => t.href)).toEqual(['/inicio', '/vendas', '/estoque']);
     expect(more.map((m) => m.href)).toEqual([
+      '/pedidos',
       '/clientes',
       '/campanhas',
       '/produtos',

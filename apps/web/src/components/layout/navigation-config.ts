@@ -38,6 +38,12 @@ export const navigationGroups: readonly NavigationGroup[] = [
         permission: 'view_sales',
       },
       {
+        href: '/pedidos',
+        label: 'Pedidos',
+        icon: 'orders',
+        permission: 'view_sales',
+      },
+      {
         href: '/clientes',
         label: 'Clientes',
         icon: 'customers',

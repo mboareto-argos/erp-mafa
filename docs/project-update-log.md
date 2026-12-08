@@ -99,6 +99,20 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
     No web: card "Pago a entregar" no início e nomes das origens novas no fluxo de caixa. A venda
     presencial não muda. Reembolso registrado já concluído (a equipe estorna no provedor e
     registra no ERP); as etapas "solicitado" e "falhou" do ADR-0014 ficam para o gateway.
+  - **PR-F:** pedido online (ADR-0012; ADR-0022, itens 1, 6, 7, 9 e 10; D16, D17). Migration
+    `20261214120000_online_orders` (só adições): tabelas `online_orders` (número por empresa a
+    partir de 1001, referência do canal única, retrato do cliente e da entrega, datas de cada
+    estado) e `online_order_status_changes` (histórico imutável com quem moveu), ambas com RLS;
+    `companies.online_order_last_number`; `sale_items.fulfillment` (`reserved`/`on_order`).
+    Canal: `POST /storefront/orders` (idempotência obrigatória, CEP da área atendida, CPF
+    opcional validado), `GET /storefront/orders/:number` (só da própria credencial) e
+    `POST .../cancel` (só não pago). Equipe: `GET/POST /orders...` para lista, detalhe,
+    pagamento recebido (valor total, vira adiantamento), preparo, envio (confirma a venda;
+    recusado com item por encomenda) e cancelamento com reembolso. Expiração preguiçosa do
+    pedido não pago na leitura. As rotas de venda não movem a venda de um pedido
+    (`SITE_SALE_LOCKED`). No web: tela Pedidos (menu Comercial), com filtro por estado,
+    detalhe, histórico, registro de pagamento e cancelamento. Pagamento parcial fica para o
+    gateway.
 - **Motivo:** análise da Fase 3 feita em 2026-12-08 sobre a `main` (d661bb7): sem canal
   `site`, preço aceito do cliente da API (C4), reserva sem validade, sem adiantamento (C1,
   C7, C10), sem área atendida, promoções nem eventos.
@@ -119,9 +133,16 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
   de ponta a ponta com tarifa no período da aprovação e receita e CMV só na confirmação;
   cancelamento com reembolso sem receita; reembolso parcial limitado ao pago e cancelamento de
   venda confirmada devolvendo o consumido; perda do fracionamento na DRE, mantida na
-  reversão; isolamento e permissão) e teste unitário da DRE com a perda.
+  reversão; isolamento e permissão) e teste unitário da DRE com a perda. PR-F: `online-orders-tenant`
+  (6 cenários: ciclo completo com idempotência, número 1001, cliente achado por e-mail, venda
+  travada nas rotas de venda, pagamento no valor total, preparo, envio e entrega sem nova
+  entrada de caixa; recusas de CEP, preço e CPF sem gravar; expiração preguiçosa e
+  cancelamento pelo canal liberando a reserva, pagamento vencido recusado; cancelamento pela
+  equipe com reembolso e envio bloqueado com encomenda; concorrência de chave e de número;
+  isolamento entre empresas e credenciais e permissão), teste unitário das ações da tela e
+  conferência no navegador (pagamento, envio e entrega).
 - **Pendências / retomada:**
-  - PR-F em seguida;
+  - PR-G em seguida;
   - conferir as faixas de CEP do ABC na tela de configurações (vêm dos Correios, sem
     validação por endereço);
   - `CRON_SECRET` no projeto Vercel da API antes do PR-H (D22), pelo proprietário.
