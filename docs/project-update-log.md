@@ -44,10 +44,35 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
 
 ## Estado inicial — 2026-08-05
 
+### Bloco 35 — Fase 4: comparativo de provedores e plano do gateway
+
+- **Período:** 2026-12-11 (em andamento)
+- **Status:** em andamento; plano proposto, aguardando a aprovação das decisões D23 a D31 e
+  a proposta por escrito da InfinitePay
+- **Objetivo:** preparar a escolha do provedor de pagamento e o plano da Fase 4.
+- **Modificado:** só documentação.
+  - `docs/architecture/ecommerce-integration.md`: seção 5, "Revisão de 11/12/2026", com
+    seis provedores (InfinitePay, Mercado Pago, PagBank, Efí, Asaas e Pagar.me), taxas,
+    critérios técnicos e simulação de custo; seção 6, "Plano da Fase 4", com o fluxo de
+    pagamento, cinco PRs (A a E) e as decisões D23 a D31; seções 8 e 9 e fontes
+    atualizadas.
+  - `docs/operations/negociacao-gateway.md`: mensagem pronta para a InfinitePay e o que
+    cada resposta decide.
+- **Motivo:** a Fase 4 começa pela escolha do provedor com proposta por escrito (critério da
+  fase). A revisão confirmou que só a InfinitePay entrega o cartão em 1 dia útil sem pagar
+  "na hora", e que a API dela não tem assinatura, sandbox nem estorno.
+- **Validação:** leitura das páginas oficiais de tarifas e da documentação técnica em
+  11/12/2026 (fontes no fim do plano). Nenhum código mudou.
+- **Pendências / retomada:**
+  - proprietário aprova (ou ajusta) D23 a D31, em especial o parcelamento em até 3x (D28);
+  - proprietário envia o roteiro à InfinitePay e guarda a resposta por escrito;
+  - com as duas coisas, o PR-A da Fase 4 escreve o ADR-0024 e marca o plano como aprovado.
+
 ### Bloco 34 — Fase 3 da integração: preços, disponibilidade e pedidos
 
-- **Período:** 2026-12-08 (em andamento)
-- **Status:** em andamento; plano aprovado pelo proprietário em 2026-12-08 ("Aprovo tudo")
+- **Período:** 2026-12-08 a 2026-12-11
+- **Status:** concluído; plano aprovado pelo proprietário em 2026-12-08 ("Aprovo tudo"),
+  PRs #39 a #46 publicados em produção pelo Release
 - **Objetivo:** cumprir os critérios da Fase 3 em `docs/architecture/ecommerce-integration.md`,
   em oito PRs (A a H), com as decisões D11 a D22 (seção 6, "Plano da Fase 3").
 - **Modificado:**
@@ -174,11 +199,10 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
   tentativas, teste da tela e conferência no navegador (credencial, webhook com segredo
   mostrado uma vez, evento falho e reenvio).
 - **Pendências / retomada:**
-  - Fase 3 concluída com o PR-H; a seguir, revisão e aceite da fase;
+  - Fase 3 concluída com o PR-H. `CRON_SECRET` cadastrado e cron conferido pelo
+    proprietário em Settings → Cron Jobs (a cada minuto);
   - conferir as faixas de CEP do ABC na tela de configurações (vêm dos Correios, sem
     validação por endereço);
-  - `CRON_SECRET` no projeto Vercel da API antes de aprovar a produção do PR-H (D22), pelo
-    proprietário; depois do deploy, conferir o cron em Settings → Cron Jobs;
   - webhook da credencial do site configurado quando o site receber eventos (Fase 5).
 
 ### Bloco 33 — Backup do Neon falhando no Release (HTTP 422)
