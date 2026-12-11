@@ -434,6 +434,74 @@ páginas: todos os valores são indicativos e precisam de proposta comercial por
 de cartão (e possivelmente Pix), Efí como alternativa de Pix com melhor API, e NuPay como
 meio adicional futuro. A arquitetura do ADR-0007 permite começar com um e somar outro.
 
+### Revisão de 11/12/2026 (preparação da Fase 4)
+
+A comparação acima foi refeita com seis provedores, lendo as páginas de tarifas e a
+documentação técnica de cada um. **As taxas continuam indicativas:** várias páginas do
+mesmo provedor divergem, nenhuma traz data, e todas dizem que o contrato pode mudar os
+valores. A decisão final depende da proposta por escrito
+([roteiro de negociação](../operations/negociacao-gateway.md)).
+
+**Taxas para venda online, crédito à vista, em pagamento único:**
+
+| Provedor | Pix | Crédito em até 1 dia útil | Crédito sem antecipação | Fonte |
+| --- | --- | --- | --- | --- |
+| InfinitePay | Grátis | **4,20%** (1 dia útil); 5,49% na hora | 2,29% a 2,89%, em 30 dias, só acima de R$ 20 mil por mês | Tabela oficial (`/.well-known/taxas.md`) |
+| Mercado Pago | 0,99% | 4,98% na hora; vendedor novo pode começar em 7 dias | 3,99% em 30 dias | Páginas comerciais; a tabela de ajuda recusou a leitura |
+| PagBank | 1,89% | 4,99% na hora | 3,19% a 3,99% em 30 dias | Blog oficial, sem data |
+| Efí Bank | 1,19% (API) | Não existe; antecipação de 1,29% por parcela | 3,49%, em até 31 dias | Tabela oficial (`sejaefi.com.br/tarifas`) |
+| Asaas | Não confirmado na página lida | Não existe; antecipação a partir de 1,25% ao mês, em 2 dias úteis | 2,99% (1,99% + R$ 0,49 nos 3 primeiros meses), em 32 dias | Páginas oficiais, divergentes entre si |
+| Pagar.me | Não publicada | Não publicada | Não publicada | Só por proposta comercial |
+
+**Critérios técnicos:**
+
+| Critério | InfinitePay | Mercado Pago | Efí Bank | Asaas | Pagar.me |
+| --- | --- | --- | --- | --- | --- |
+| Tela de pagamento | Hospedada (link), sem iframe e sem personalização | Hospedada ou transparente | Transparente ou link | Hospedada ou transparente | Hospedada ou transparente |
+| QR Code Pix pela API | Não | Sim | Sim | Sim | Sim |
+| Webhook assinado | **Não**; confirmar pela consulta (`payment_check`) | Sim (`x-signature`, HMAC) | Pix com mTLS; cobrança manda só um token, e o estado vem da consulta | Token fixo no cabeçalho | Não encontrado |
+| Evento de liquidação | Sim (`settled`) | Relatório de liberações | Não encontrado | Sim | Recebíveis por API (`/payables`) |
+| Sandbox | **Não**; teste com pagamento real a partir de R$ 1,00 | Sim, com contas e credenciais de teste | Sim, com cenários por final de cartão e Pix até R$ 10,00 | Sim, com simulação de pagamento e estorno | Sim (chaves de teste) |
+| Estorno por API | **Não**; só pelo app ou pela conta web | Sim, total e parcial, até 180 dias | Cartão sim (parcial até 90 dias); devolução Pix não confirmada | Sim, total e parcial, cartão e Pix | Sim (estados de estorno parcial) |
+| Idempotência | Não documentada | Cabeçalho de idempotência (não confirmado na leitura) | `txid` e `idEnvio` | `id` do evento | Não confirmada |
+
+**Leitura:**
+- **Só a InfinitePay entrega o requisito prioritário com o menor custo.** O Pix é grátis e
+  o cartão cai em 1 dia útil por 4,20%. Os outros chegam a D+1 no cartão só pagando
+  "na hora" (4,98% a 5,49%) ou antecipação.
+- **O preço da InfinitePay é a API mais limitada:** sem assinatura, sem sandbox, sem
+  estorno por API e sem QR Code próprio. Nenhum desses pontos bloqueia, porque o ADR-0007
+  já exige a consulta ao provedor antes de aceitar qualquer aviso, e o ADR-0014 já prevê
+  o estorno manual. O site leva o cliente para a página da InfinitePay e volta depois do
+  pagamento.
+- **O Mercado Pago é a melhor alternativa técnica** (webhook assinado, sandbox e estorno por
+  API), por cerca de 50% a mais em tarifas no cenário abaixo. Fica como segundo provedor,
+  se a InfinitePay recusar a MAFA ou mudar as condições.
+- **Efí e Asaas** têm boas APIs, mas o cartão leva cerca de um mês. Ficam fora enquanto o
+  requisito de 1 dia útil valer.
+- **PagBank** cobra mais que a InfinitePay nos dois meios, e **Pagar.me** não publica
+  preço. Nenhum dos dois ganha em algum critério.
+
+**Simulação de custo mensal.** Hipótese para comparar, não um dado da MAFA: ticket médio
+de R$ 200,00 (o do exemplo da seção 4), 60% dos pedidos em Pix e 40% em crédito à vista,
+tudo disponível em até 1 dia útil. No Asaas, a antecipação de um mês e um Pix de R$ 1,99
+(não confirmado).
+
+| Provedor | Custo por pedido | 30 pedidos por mês | 80 pedidos por mês |
+| --- | --- | --- | --- |
+| InfinitePay (cartão em 1 dia útil) | R$ 3,36 | R$ 100,80 | R$ 268,80 |
+| Asaas (cartão antecipado) | R$ 4,59 | R$ 137,58 | R$ 366,88 |
+| Mercado Pago (cartão na hora) | R$ 5,17 | R$ 155,16 | R$ 413,76 |
+| Efí (cartão antecipado) | R$ 5,25 | R$ 157,56 | R$ 420,16 |
+| PagBank (cartão na hora) | R$ 6,26 | R$ 187,80 | R$ 500,80 |
+
+O parcelado muda bastante a conta: na InfinitePay, 3x custa 7,01% e 12x custa 16,66%.
+Por isso o parcelamento é uma decisão do plano (D28).
+
+**Recomendação:** InfinitePay como provedor único na Fase 4, para Pix e cartão, no plano
+de 1 dia útil, condicionada à proposta por escrito. O Mercado Pago fica documentado como
+segundo provedor, sem implementação agora.
+
 ### O que se verifica na documentação e o que depende de negociação
 
 | Verificável na documentação técnica | Depende de negociação comercial |
@@ -705,6 +773,89 @@ Ordem: A; depois B, C e D, que podem andar em paralelo; depois E, F, e por fim G
 **Riscos:**
 - O PR-E muda o financeiro: a suíte atual de vendas, caixa e DRE precisa passar sem mudar
   expectativas.
+
+### Plano da Fase 4 (proposto em 11/12/2026, aguardando aprovação)
+
+A Fase 3 foi concluída (PRs #39 a #46, publicados pelo Release). Este plano parte da
+revisão dos provedores (seção 5, "Revisão de 11/12/2026") e só começa depois de dois
+passos do proprietário:
+1. aprovar as decisões abaixo;
+2. receber a proposta por escrito da InfinitePay, com as perguntas do
+   [roteiro de negociação](../operations/negociacao-gateway.md).
+
+Se a proposta mudar o que está aqui (por exemplo, sem plano de 1 dia útil para a MAFA), o
+plano volta para revisão antes do PR-B.
+
+**Como fica o fluxo de pagamento:**
+1. O cliente fecha o pedido no site. O pedido nasce `awaiting_payment`, com a reserva de
+   30 minutos (D13).
+2. O site pede ao ERP a cobrança do pedido pela API de canal. O ERP cria o link na
+   InfinitePay, de uso único, que vence junto com a reserva, e devolve só a URL.
+3. O cliente paga na página da InfinitePay e volta ao site.
+4. A InfinitePay avisa o ERP. O ERP ignora o conteúdo do aviso e consulta o pagamento
+   (`payment_check`). Só com a consulta confirmando, e com o valor igual ao do pedido, o
+   pedido vai para `paid`, e o pagamento vira adiantamento na conta "InfinitePay a
+   liquidar" (ADR-0007 e ADR-0021).
+5. No aviso de liquidação (`settled`), o ERP transfere o líquido da conta "a liquidar" para
+   a conta bancária, sem efeito em resultado.
+6. A volta do cliente ao site também dispara a mesma consulta, então o pedido é confirmado
+   mesmo se o aviso atrasar.
+
+**Entregas, em cinco PRs:**
+- **A:** ADR-0024 (provedor, onde fica a chamada, confirmação sem assinatura, estorno
+  manual e tarifa) e a versão aprovada deste plano.
+- **B:** pagamento externo sem provedor real:
+  - tabela de pagamento externo (provedor, ids externos, estado normalizado, bruto, tarifa,
+    líquido, aprovação e liquidação), única por empresa, provedor e id externo;
+  - a porta `ProvedorDePagamento` (seção 5) e um adaptador falso para os testes;
+  - conta "a liquidar" por provedor e liquidação por transferência;
+  - tarifa do provedor como despesa do período da aprovação (ADR-0021);
+  - o registro manual de pagamento (D17) continua, para Pix direto e para quando o
+    provedor falhar.
+- **C:** adaptador da InfinitePay:
+  - criação do link com o número do pedido como `order_nsu`;
+  - rota de aviso com um token secreto por empresa no endereço, porque o aviso não é
+    assinado (D25);
+  - consulta obrigatória antes de qualquer efeito; aviso repetido não gera novo efeito
+    (inbox, ADR-0013);
+  - valor divergente não confirma o pedido e aparece como pendência para a equipe;
+  - liquidação pelo evento `settled` e estorno conciliado pelo evento `refunded`.
+- **D:** canal e telas:
+  - rota de canal para pedir a cobrança e consultar o pagamento do pedido;
+  - na tela Pedidos, o pagamento do pedido, as divergências e o atalho para registrar um
+    estorno feito no app;
+  - saldo "a liquidar" no financeiro;
+  - chave da InfinitePay nas configurações de integrações, guardada como segredo e nunca
+    exibida de novo.
+- **E:** validação em homologação com pagamentos reais de R$ 1,00 em Pix e cartão,
+  estorno pelo app conciliado no ERP, e o passo a passo no runbook.
+
+Ordem: A; depois B; depois C e D, que podem andar em paralelo; por fim E.
+
+**Decisões:**
+
+| # | Decisão | Onde fica registrada |
+| --- | --- | --- |
+| D23 | Provedor único na Fase 4: InfinitePay, para Pix e cartão, no plano de 1 dia útil, condicionado à proposta por escrito. O Mercado Pago fica como segundo provedor, sem implementação | ADR-0024 |
+| D24 | A chamada ao provedor fica no ERP, num módulo de pagamentos. O site recebe só a URL da cobrança e nunca tem a chave do provedor. O critério da Fase 5 sobre as chaves do provedor passa a valer para o ERP | ADR-0024 (fecha o item pendente do ADR-0007) |
+| D25 | Aviso sem assinatura: o endereço do aviso leva um token secreto por empresa, e nada muda no ERP sem a consulta `payment_check` confirmar | ADR-0024 |
+| D26 | Estorno feito pela equipe no app da InfinitePay e registrado no ERP como reembolso manual (ADR-0014); o evento `refunded` confere os dois | ADR-0024 |
+| D27 | Tarifa: a real, quando o provedor informar; senão a da tabela contratada, cadastrada nas configurações e marcada como estimada, conferida todo mês com o extrato | ADR-0024 |
+| D28 | Cartão à vista e parcelado em até 3x sem juros para o cliente, com a tarifa paga pela loja. A margem do site considera a tarifa de 3x (7,01%) | ADR-0024 |
+| D29 | Sem desconto no Pix por enquanto. O Pix grátis aumenta a margem da loja, e o desconto pode ser ligado depois pelo próprio link | este plano |
+| D30 | Sem sandbox: a homologação usa uma chave de API própria da conta real, com pagamentos de R$ 1,00 estornados pelo app | ADR-0024 |
+| D31 | O link de pagamento é de uso único e vence junto com a reserva do pedido (30 minutos, D13). Pedido vencido não pode ser pago | ADR-0024 |
+
+**Riscos:**
+- **Sem sandbox:** os testes automáticos usam os exemplos de aviso da documentação, que
+  pode mudar sem aviso. A validação real do PR-E é a única prova do contrato.
+- **Tarifa real:** se o aviso e a consulta não trouxerem o líquido, a DRE usa a tarifa
+  estimada até a conferência do mês (D27).
+- **Link vencido com pagamento:** se a InfinitePay aceitar pagamento depois de
+  `valid_until`, o pedido já expirou. Esse pagamento entra como divergência, e a equipe
+  estorna pelo app.
+- **Mudança comercial:** a tabela da InfinitePay mudou mais de uma vez em 2026, segundo
+  terceiros. A porta do ADR-0007 limita o custo de trocar de provedor ao PR-C.
 - Vendas `site` em rascunho ou reservadas por dias aparecem nas telas de venda e precisam de
   filtro.
 
@@ -735,8 +886,8 @@ Ordem: A; depois B, C e D, que podem andar em paralelo; depois E, F, e por fim G
 | --- | --- | --- |
 | ~~Gatilho da receita e tratamento do adiantamento~~ | Decidido pelo proprietário no ADR-0021 (a MAFA não tem contador) | — |
 | ~~Obrigação de emitir nota fiscal no MVP~~ | Decidido pelo proprietário em 08/12/2026: por enquanto, sem nota; o pedido online usa o recibo do ERP, como a venda presencial | — |
-| Taxas, liquidação, estorno e aceite de cada gateway | Comercial dos provedores | G2 |
-| Assinatura de webhook, sandbox e estorno por API | Suporte técnico dos provedores | G2 |
+| Taxas, liquidação, estorno e aceite da InfinitePay (D23) | Comercial da InfinitePay, pelo [roteiro de negociação](../operations/negociacao-gateway.md) | Fase 4, PR-B |
+| ~~Assinatura de webhook, sandbox e estorno por API~~ | Confirmado na documentação em 11/12/2026 (seção 5): a InfinitePay não tem nenhum dos três, e o plano da Fase 4 contorna cada um | — |
 | Listas de famílias, ocasiões, sensações e escalas | Curadoria MAFA | O1 |
 | ~~Custo logístico estimado por pedido~~ | Informado pelo proprietário em 08/12/2026: R$ 10,00 a R$ 15,00 (transporte e embalagem de presente). Valor inicial da configuração: R$ 15,00, o teto da faixa, revisto pelas despesas reais de `frete` e `transporte` | — |
 | Política de arrependimento e trocas | Jurídico e proprietário | R1, L1 |
@@ -767,7 +918,11 @@ Ficou para depois, de propósito:
 O gatilho da receita e o adiantamento foram definidos no ADR-0021 (08/12/2026). No mesmo
 dia o proprietário decidiu vender sem nota fiscal, só com recibo, informou o custo logístico
 (R$ 15,00 por pedido como valor inicial) e aprovou o plano da Fase 3 (seção 6, "Plano da
-Fase 3"), que está em andamento.
+Fase 3").
+
+A Fase 3 foi concluída com os PRs #39 a #46, publicados em produção pelo Release. A
+próxima etapa é a Fase 4 (gateway): o plano está proposto na seção 6 ("Plano da Fase 4")
+e depende da aprovação das decisões D23 a D31 e da proposta por escrito da InfinitePay.
 
 ## Fontes consultadas (gateways)
 - InfinitePay: [documentação do Checkout](https://www.infinitepay.io/checkout-documentacao),
@@ -786,3 +941,25 @@ Fase 3"), que está em andamento.
   [tarifas](https://sejaefi.com.br/tarifas),
   [taxas e prazos](https://sejaefi.com.br/central-de-ajuda/tarifas-e-prazos/tarifas-cobradas-pela-gerencianet),
   [taxas de estorno Pix (comunidade)](https://comunidade.sejaefi.com.br/discussao/taxas-estorno-pix-transferencias-api-20).
+
+**Revisão de 11/12/2026:**
+- InfinitePay: [tabela de taxas](https://www.infinitepay.io/.well-known/taxas.md),
+  [documentação do Checkout](https://www.infinitepay.io/checkout-documentacao),
+  [llms.txt](https://infinitepay.io/llms.txt).
+- Mercado Pago: [webhooks](https://www.mercadopago.com.br/developers/pt/docs/your-integrations/notifications/webhooks),
+  [contas de teste](https://www.mercadopago.com.br/developers/pt/docs/checkout-api-payments/additional-content/your-integrations/test/accounts),
+  [cancelamentos e reembolsos](https://www.mercadopago.com.br/developers/pt/docs/checkout-api-payments/payment-management/cancellations-and-refunds/introduction),
+  [relatório de liberações](https://www.mercadopago.com.br/developers/pt/docs/checkout-api-payments/additional-content/reports/released-money/introduction),
+  [taxas do Checkout](https://www.mercadopago.com.br/blog/taxas-checkout-o-que-e-cobrado).
+- Efí Bank: [tarifas](https://sejaefi.com.br/tarifas),
+  [notificações de cobranças](https://dev.efipay.com.br/docs/api-cobrancas/notificacoes),
+  [cartão](https://dev.efipay.com.br/docs/api-cobrancas/cartao),
+  [webhooks Pix](https://dev.efipay.com.br/docs/api-pix/webhooks).
+- Asaas: [cobrança por cartão](https://www.asaas.com/cobranca-cartao),
+  [preços e taxas](https://www.asaas.com/precos-e-taxas),
+  [eventos de webhooks](https://docs.asaas.com/docs/eventos-de-webhooks),
+  [estornar cobrança](https://docs.asaas.com/reference/estornar-cobranca.md).
+- Pagar.me: [webhooks](https://docs.pagar.me/docs/webhooks.md),
+  [chaves de acesso](https://docs.pagar.me/docs/chaves-de-acesso.md),
+  [recebíveis](https://docs.pagar.me/reference/retornando-receb%C3%ADveis.md).
+- PagBank: [taxas de maquininha e vendas online (blog oficial)](https://blog.pagbank.com.br/taxa-de-maquininha-pagseguro-confira-os-valores-para-debito-credito-e-compras-parceladas).
