@@ -9,6 +9,6 @@ import { TransfersService } from './transfers/transfers.service';
   imports: [TenancyModule],
   controllers: [TransactionsController, TransfersController],
   providers: [CashFlowService, TransfersService],
-  exports: [CashFlowService],
+  exports: [CashFlowService, TransfersService],
 })
 export class CashFlowModule {}

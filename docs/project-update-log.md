@@ -47,8 +47,8 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
 ### Bloco 35 — Fase 4: comparativo de provedores e plano do gateway
 
 - **Período:** 2026-12-11 (em andamento)
-- **Status:** em andamento; plano proposto, aguardando a aprovação das decisões D23 a D31 e
-  a proposta por escrito da InfinitePay
+- **Status:** em andamento; plano e decisões D23 a D31 aprovados pelo proprietário em
+  2026-12-11 ("Aprovo tudo"); aguardando a proposta por escrito da InfinitePay
 - **Objetivo:** preparar a escolha do provedor de pagamento e o plano da Fase 4.
 - **Modificado:** só documentação.
   - `docs/architecture/ecommerce-integration.md`: seção 5, "Revisão de 11/12/2026", com
@@ -63,10 +63,22 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
   "na hora", e que a API dela não tem assinatura, sandbox nem estorno.
 - **Validação:** leitura das páginas oficiais de tarifas e da documentação técnica em
   11/12/2026 (fontes no fim do plano). Nenhum código mudou.
+  - **PR-B (adiantado, não depende do provedor):** migration
+    `20261218120000_external_payments` (`payment_provider_accounts` e `external_payments`,
+    com RLS); porta `PaymentProvider` e adaptador falso (só fora de produção) em
+    `src/modules/payments/gateway`; `ExternalPaymentsService` (configuração do provedor,
+    cobrança que vence com a reserva, confirmação só pela consulta, divergências, recusa em
+    `payment_failed`, liquidação por transferência); `TransfersService.record` dentro da
+    transação do chamador; `OnlineOrdersService.chargeable`, `applyGatewayPayment` e
+    `markPaymentFailed`. O registro manual (D17) não mudou. Sem rotas nem telas (PR-D).
+- **Validação (PR-B):** `external-payments-tenant` (6 cenários: ciclo completo com tarifa
+  estimada, liquidação única e consulta repetida sem efeito; tarifa real; divergências de
+  valor, pedido já pago e pedido vencido; recusa e nova tentativa; provedor fora do ar e
+  configuração inválida; isolamento e RLS) e teste unitário da tabela de tarifas.
 - **Pendências / retomada:**
-  - proprietário aprova (ou ajusta) D23 a D31, em especial o parcelamento em até 3x (D28);
   - proprietário envia o roteiro à InfinitePay e guarda a resposta por escrito;
-  - com as duas coisas, o PR-A da Fase 4 escreve o ADR-0024 e marca o plano como aprovado.
+  - com a resposta, o PR-A escreve o ADR-0024; depois, PR-C (adaptador da InfinitePay) e
+    PR-D (rotas do canal e telas), em paralelo, e o PR-E (validação com R$ 1,00).
 
 ### Bloco 34 — Fase 3 da integração: preços, disponibilidade e pedidos
 
