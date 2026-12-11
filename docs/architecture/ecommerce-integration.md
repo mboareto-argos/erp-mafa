@@ -774,17 +774,17 @@ Ordem: A; depois B, C e D, que podem andar em paralelo; depois E, F, e por fim G
 - O PR-E muda o financeiro: a suíte atual de vendas, caixa e DRE precisa passar sem mudar
   expectativas.
 
-### Plano da Fase 4 (proposto em 11/12/2026, aguardando aprovação)
+### Plano da Fase 4 (aprovado em 11/12/2026)
 
-A Fase 3 foi concluída (PRs #39 a #46, publicados pelo Release). Este plano parte da
-revisão dos provedores (seção 5, "Revisão de 11/12/2026") e só começa depois de dois
-passos do proprietário:
-1. aprovar as decisões abaixo;
-2. receber a proposta por escrito da InfinitePay, com as perguntas do
-   [roteiro de negociação](../operations/negociacao-gateway.md).
+O proprietário aprovou o plano e as decisões abaixo ("Aprovo tudo", 11/12/2026). A Fase 3
+foi concluída antes (PRs #39 a #46, publicados pelo Release). Este plano parte da revisão dos
+provedores (seção 5, "Revisão de 11/12/2026").
 
-Se a proposta mudar o que está aqui (por exemplo, sem plano de 1 dia útil para a MAFA), o
-plano volta para revisão antes do PR-B.
+Falta a proposta por escrito da InfinitePay, pedida com o
+[roteiro de negociação](../operations/negociacao-gateway.md). Ela bloqueia o PR-A (ADR-0024)
+e o PR-C (adaptador da InfinitePay). O PR-B não depende do provedor e foi adiantado, a
+pedido do proprietário. Se a proposta mudar o que está aqui (por exemplo, sem plano de 1 dia
+útil para a MAFA), o plano volta para revisão antes do PR-C.
 
 **Como fica o fluxo de pagamento:**
 1. O cliente fecha o pedido no site. O pedido nasce `awaiting_payment`, com a reserva de
@@ -830,7 +830,8 @@ plano volta para revisão antes do PR-B.
 - **E:** validação em homologação com pagamentos reais de R$ 1,00 em Pix e cartão,
   estorno pelo app conciliado no ERP, e o passo a passo no runbook.
 
-Ordem: A; depois B; depois C e D, que podem andar em paralelo; por fim E.
+Ordem: A; depois B; depois C e D, que podem andar em paralelo; por fim E. O B foi adiantado
+para antes do A, porque não usa nada do provedor (11/12/2026).
 
 **Decisões:**
 
@@ -922,7 +923,8 @@ Fase 3").
 
 A Fase 3 foi concluída com os PRs #39 a #46, publicados em produção pelo Release. A
 próxima etapa é a Fase 4 (gateway): o plano está proposto na seção 6 ("Plano da Fase 4")
-e depende da aprovação das decisões D23 a D31 e da proposta por escrito da InfinitePay.
+e foi aprovado em 11/12/2026. O PR-B (pagamento externo sem provedor real) foi adiantado; o
+resto espera a proposta por escrito da InfinitePay.
 
 ## Fontes consultadas (gateways)
 - InfinitePay: [documentação do Checkout](https://www.infinitepay.io/checkout-documentacao),

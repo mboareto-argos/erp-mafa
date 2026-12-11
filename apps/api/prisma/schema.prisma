@@ -102,6 +102,8 @@ model Company {
   saleReceiptLinks           SaleReceiptLink[]
   integrationClients         IntegrationClient[]
   outboxEvents               OutboxEvent[]
+  paymentProviderAccounts    PaymentProviderAccount[]
+  externalPayments           ExternalPayment[]
   inventoryCountItems        InventoryCountItem[]
   suppliers                  Supplier[]
   purchases                  Purchase[]
@@ -1325,10 +1327,11 @@ model PaymentMethod {
   createdBy          String?             @map("created_by") @db.Uuid
   deletedAt          DateTime?           @map("deleted_at")
 
-  company          Company           @relation(fields: [companyId], references: [id])
-  financialAccount FinancialAccount? @relation(fields: [financialAccountId], references: [id])
-  createdByUser    User?             @relation("PaymentMethodCreatedBy", fields: [createdBy], references: [id])
+  company          Company                  @relation(fields: [companyId], references: [id])
+  financialAccount FinancialAccount?        @relation(fields: [financialAccountId], references: [id])
+  createdByUser    User?                    @relation("PaymentMethodCreatedBy", fields: [createdBy], references: [id])
   salePayments     SalePayment[]
+  providerAccounts PaymentProviderAccount[]
 
   @@index([companyId, status])
   @@map("payment_methods")
@@ -1576,6 +1579,7 @@ model FinancialAccount {
   payablePayments          PayablePayment[]
   expenses                 Expense[]
   customerAdvanceMovements CustomerAdvanceMovement[]
+  providerSettlements      PaymentProviderAccount[]
 
   @@index([companyId, status])
   @@map("financial_accounts")
@@ -2290,6 +2294,7 @@ model OnlineOrder {
   sale              Sale                      @relation(fields: [saleId], references: [id])
   integrationClient IntegrationClient?        @relation(fields: [integrationClientId], references: [id], onDelete: SetNull)
   statusChanges     OnlineOrderStatusChange[]
+  externalPayments  ExternalPayment[]
 
   @@unique([companyId, number])
   @@unique([companyId, channel, externalReference])
@@ -2353,4 +2358,95 @@ model OutboxEvent {
   @@index([companyId, status, nextAttemptAt])
   @@index([companyId, status, createdAt])
   @@map("outbox_events")
+}
+
+// ---------------------------------------------------------------------------
+// Fase 4, PR-B (ADR-0007; D23 a D31): pagamento externo pelo provedor.
+
+enum PaymentProviderId {
+  // Adaptador falso, só para os testes (nunca registrado em produção).
+  fake
+  infinitepay
+}
+
+enum ExternalPaymentStatus {
+  pending
+  approved
+  refused
+  expired
+  refunded
+  partially_refunded
+  chargeback
+}
+
+enum ExternalPaymentMethod {
+  pix
+  credit_card
+}
+
+// Configuração do provedor por empresa. A forma de pagamento aponta para a
+// conta "a liquidar" do provedor (onde o adiantamento entra); a liquidação
+// transfere o líquido para `settlementAccountId` (ADR-0007, item 3).
+model PaymentProviderAccount {
+  id                  String            @id @default(uuid()) @db.Uuid
+  companyId           String            @map("company_id") @db.Uuid
+  provider            PaymentProviderId
+  paymentMethodId     String            @map("payment_method_id") @db.Uuid
+  settlementAccountId String            @map("settlement_account_id") @db.Uuid
+  // Tabela contratada (D27), usada quando o provedor não informa a tarifa:
+  // { pix: { rate, fixed }, credit_card: { "1": { rate, fixed }, ... } }.
+  feeSchedule         Json              @map("fee_schedule")
+  maxInstallments     Int               @default(1) @map("max_installments")
+  active              Boolean           @default(true)
+  createdAt           DateTime          @default(now()) @map("created_at")
+  updatedAt           DateTime          @updatedAt @map("updated_at")
+
+  company           Company          @relation(fields: [companyId], references: [id])
+  paymentMethod     PaymentMethod    @relation(fields: [paymentMethodId], references: [id])
+  settlementAccount FinancialAccount @relation(fields: [settlementAccountId], references: [id])
+
+  @@unique([companyId, provider])
+  @@map("payment_provider_accounts")
+}
+
+// Uma cobrança no provedor para um pedido online. O estado vem sempre da
+// consulta ao provedor, nunca do conteúdo de um aviso (ADR-0007, item 5).
+model ExternalPayment {
+  id                   String                 @id @default(uuid()) @db.Uuid
+  companyId            String                 @map("company_id") @db.Uuid
+  provider             PaymentProviderId
+  onlineOrderId        String                 @map("online_order_id") @db.Uuid
+  saleId               String                 @map("sale_id") @db.Uuid
+  externalId           String?                @map("external_id")
+  checkoutUrl          String?                @map("checkout_url")
+  status               ExternalPaymentStatus  @default(pending)
+  method               ExternalPaymentMethod?
+  installments         Int?
+  amount               Decimal                @db.Decimal(14, 2)
+  paidAmount           Decimal?               @map("paid_amount") @db.Decimal(14, 2)
+  feeAmount            Decimal?               @map("fee_amount") @db.Decimal(14, 2)
+  feeEstimated         Boolean                @default(false) @map("fee_estimated")
+  netAmount            Decimal?               @map("net_amount") @db.Decimal(14, 2)
+  refundedAmount       Decimal                @default(0) @map("refunded_amount") @db.Decimal(14, 2)
+  // Código da divergência que impediu a confirmação (valor, pedido vencido).
+  divergence           String?
+  lastError            String?                @map("last_error")
+  // Ids e dados do provedor necessários à consulta (ex.: slug, NSU).
+  providerData         Json?                  @map("provider_data")
+  expiresAt            DateTime?              @map("expires_at")
+  approvedAt           DateTime?              @map("approved_at")
+  settledAt            DateTime?              @map("settled_at")
+  // Efeitos já aplicados: garantem que cada um acontece uma vez só.
+  advanceMovementId    String?                @unique @map("advance_movement_id") @db.Uuid
+  settlementTransferId String?                @unique @map("settlement_transfer_id") @db.Uuid
+  createdAt            DateTime               @default(now()) @map("created_at")
+  updatedAt            DateTime               @updatedAt @map("updated_at")
+
+  company     Company     @relation(fields: [companyId], references: [id])
+  onlineOrder OnlineOrder @relation(fields: [onlineOrderId], references: [id])
+
+  @@unique([companyId, provider, externalId])
+  @@index([companyId, onlineOrderId])
+  @@index([companyId, status])
+  @@map("external_payments")
 }

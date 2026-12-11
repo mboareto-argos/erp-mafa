@@ -28,6 +28,7 @@ import { StorefrontModule } from './modules/storefront/storefront.module';
 import { DeliveryModule } from './modules/delivery/delivery.module';
 import { OutboxModule } from './modules/events/outbox.module';
 import { EventsModule } from './modules/events/events.module';
+import { PaymentGatewayModule } from './modules/payments/gateway/payment-gateway.module';
 
 @Module({
   imports: [
@@ -57,6 +58,7 @@ import { EventsModule } from './modules/events/events.module';
     DeliveryModule,
     StorefrontModule,
     EventsModule,
+    PaymentGatewayModule,
   ],
   controllers: [AppController],
   providers: [AppService],
