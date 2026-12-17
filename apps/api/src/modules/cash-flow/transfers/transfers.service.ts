@@ -44,52 +44,79 @@ export class TransfersService {
       );
     }
 
-    return this.prisma.$transaction(async (tx) => {
-      const transfer = await tx.transfer.create({
-        data: {
-          companyId: tenant.companyId,
-          fromAccountId: dto.fromAccountId,
-          toAccountId: dto.toAccountId,
-          amount: dto.amount,
-          reason: dto.reason,
-          createdBy: tenant.userId,
-        },
-      });
-
-      await this.cashFlow.recordTransaction(tx, {
+    return this.prisma.$transaction((tx) =>
+      this.record(tx, {
         companyId: tenant.companyId,
-        financialAccountId: dto.fromAccountId,
-        type: 'transfer',
-        amount: new Prisma.Decimal(dto.amount).negated(),
-        originType: 'transfer',
-        originId: transfer.id,
-        createdBy: tenant.userId,
-      });
-      await this.cashFlow.recordTransaction(tx, {
-        companyId: tenant.companyId,
-        financialAccountId: dto.toAccountId,
-        type: 'transfer',
+        fromAccountId: dto.fromAccountId,
+        toAccountId: dto.toAccountId,
         amount: dto.amount,
-        originType: 'transfer',
-        originId: transfer.id,
-        createdBy: tenant.userId,
-      });
-
-      await this.audit.record(tx, {
-        companyId: tenant.companyId,
-        userId: tenant.userId,
-        action: 'transfer.created',
-        entityType: 'transfer',
-        entityId: transfer.id,
-        afterData: {
-          amount: transfer.amount.toString(),
-          fromAccountId: transfer.fromAccountId,
-          toAccountId: transfer.toAccountId,
-        },
         reason: dto.reason,
-      });
-      return transfer;
+        userId: tenant.userId,
+      }),
+    );
+  }
+
+  // Dentro da transação do chamador (TA-ARCH-003). Também usada na
+  // liquidação do provedor de pagamento (ADR-0007, item 3), que não tem
+  // usuário: o dinheiro sai da conta "a liquidar" e entra no banco.
+  async record(
+    tx: Prisma.TransactionClient,
+    params: {
+      companyId: string;
+      fromAccountId: string;
+      toAccountId: string;
+      amount: Prisma.Decimal.Value;
+      reason?: string;
+      userId?: string;
+      occurredAt?: Date;
+    },
+  ) {
+    const transfer = await tx.transfer.create({
+      data: {
+        companyId: params.companyId,
+        fromAccountId: params.fromAccountId,
+        toAccountId: params.toAccountId,
+        amount: params.amount,
+        reason: params.reason,
+        createdBy: params.userId,
+      },
     });
+
+    await this.cashFlow.recordTransaction(tx, {
+      companyId: params.companyId,
+      financialAccountId: params.fromAccountId,
+      type: 'transfer',
+      amount: new Prisma.Decimal(params.amount).negated(),
+      originType: 'transfer',
+      originId: transfer.id,
+      createdBy: params.userId,
+      occurredAt: params.occurredAt,
+    });
+    await this.cashFlow.recordTransaction(tx, {
+      companyId: params.companyId,
+      financialAccountId: params.toAccountId,
+      type: 'transfer',
+      amount: params.amount,
+      originType: 'transfer',
+      originId: transfer.id,
+      createdBy: params.userId,
+      occurredAt: params.occurredAt,
+    });
+
+    await this.audit.record(tx, {
+      companyId: params.companyId,
+      userId: params.userId,
+      action: 'transfer.created',
+      entityType: 'transfer',
+      entityId: transfer.id,
+      afterData: {
+        amount: transfer.amount.toString(),
+        fromAccountId: transfer.fromAccountId,
+        toAccountId: transfer.toAccountId,
+      },
+      reason: params.reason,
+    });
+    return transfer;
   }
 
   list(companyId: string) {

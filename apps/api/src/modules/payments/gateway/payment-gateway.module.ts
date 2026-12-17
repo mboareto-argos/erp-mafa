@@ -1,0 +1,26 @@
+import { Module } from '@nestjs/common';
+import { CashFlowModule } from '../../cash-flow/cash-flow.module';
+import { SalesModule } from '../../sales/sales.module';
+import { TenancyModule } from '../../tenancy/tenancy.module';
+import { ExternalPaymentsService } from './external-payments.service';
+import { FakePaymentProvider } from './fake-payment-provider';
+import { PAYMENT_PROVIDERS, type PaymentProvider } from './payment-provider';
+
+// Fase 4 (ADR-0007): pagamento online pelo provedor. O adaptador falso só
+// existe fora de produção; o da InfinitePay entra no PR-C.
+const fakeAllowed = process.env.NODE_ENV !== 'production';
+
+@Module({
+  imports: [TenancyModule, SalesModule, CashFlowModule],
+  providers: [
+    ...(fakeAllowed ? [FakePaymentProvider] : []),
+    {
+      provide: PAYMENT_PROVIDERS,
+      useFactory: (...providers: PaymentProvider[]) => providers,
+      inject: fakeAllowed ? [FakePaymentProvider] : [],
+    },
+    ExternalPaymentsService,
+  ],
+  exports: [ExternalPaymentsService],
+})
+export class PaymentGatewayModule {}
