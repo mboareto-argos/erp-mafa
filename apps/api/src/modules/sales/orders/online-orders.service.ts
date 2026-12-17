@@ -463,6 +463,113 @@ export class OnlineOrdersService {
     });
   }
 
+  // Fase 4, PR-B (D31): pedido que ainda pode receber cobrança do provedor,
+  // com o valor em aberto. Vencido, recusa (a expiração preguiçosa libera a
+  // reserva na próxima leitura ou no job).
+  async chargeable(tx: Tx, companyId: string, id: string, now = new Date()) {
+    await this.findById(tx, companyId, id);
+    const order = await this.lock(tx, id);
+    if (this.isExpired(order, now))
+      throw new AppError(
+        'ORDER_EXPIRED',
+        'O prazo de pagamento deste pedido venceu e a reserva foi liberada.',
+        HttpStatus.CONFLICT,
+        'status',
+      );
+    if (!UNPAID.includes(order.status))
+      throw invalidTransition(order.status, 'paid');
+    const sale = await tx.sale.findUniqueOrThrow({
+      where: { id: order.saleId },
+      select: { total: true },
+    });
+    const open = new Prisma.Decimal(sale.total).sub(
+      await this.advances.balance(tx, order.saleId),
+    );
+    return { order, open };
+  }
+
+  // Fase 4, PR-B (ADR-0007, itens 3 e 8): pagamento aprovado pelo provedor,
+  // já conferido pela consulta. Vira adiantamento na conta "a liquidar" da
+  // forma do provedor e o pedido passa a `paid`. Não lança erro: o que
+  // impede a confirmação volta como divergência, para a equipe tratar.
+  async applyGatewayPayment(
+    tx: Tx,
+    companyId: string,
+    id: string,
+    payment: {
+      amount: Prisma.Decimal;
+      paymentMethodId: string;
+      feeAmount: Prisma.Decimal;
+      reference: string;
+    },
+    now = new Date(),
+  ): Promise<
+    | { ok: true; movementId: string }
+    | {
+        ok: false;
+        reason: 'order_expired' | 'order_not_payable' | 'amount_mismatch';
+      }
+  > {
+    await this.findById(tx, companyId, id);
+    let order = await this.lock(tx, id);
+    if (this.isExpired(order, now))
+      return { ok: false, reason: 'order_expired' };
+    if (!UNPAID.includes(order.status))
+      return { ok: false, reason: 'order_not_payable' };
+    const sale = await tx.sale.findUniqueOrThrow({
+      where: { id: order.saleId },
+      select: { total: true },
+    });
+    const open = new Prisma.Decimal(sale.total).sub(
+      await this.advances.balance(tx, order.saleId),
+    );
+    if (!payment.amount.equals(open))
+      return { ok: false, reason: 'amount_mismatch' };
+    const movement = await this.advances.credit(tx, {
+      companyId,
+      saleId: order.saleId,
+      amount: payment.amount,
+      paymentMethodId: payment.paymentMethodId,
+      feeAmount: payment.feeAmount,
+      reference: payment.reference,
+      occurredAt: now,
+    });
+    order = await this.transition(
+      tx,
+      order,
+      'paid',
+      { actor: 'system' },
+      undefined,
+      { expiresAt: null },
+      now,
+    );
+    return { ok: true, movementId: movement.id };
+  }
+
+  // Recusa no provedor: o pedido fica `payment_failed` e o cliente pode
+  // tentar de novo enquanto a reserva valer (ADR-0012).
+  async markPaymentFailed(
+    tx: Tx,
+    companyId: string,
+    id: string,
+    reason: string,
+    now = new Date(),
+  ) {
+    await this.findById(tx, companyId, id);
+    const order = await this.lock(tx, id);
+    if (order.status !== 'awaiting_payment' || this.isExpired(order, now))
+      return order;
+    return this.transition(
+      tx,
+      order,
+      'payment_failed',
+      { actor: 'system' },
+      reason,
+      {},
+      now,
+    );
+  }
+
   async moveTo(
     tenant: CurrentTenantContext,
     id: string,
