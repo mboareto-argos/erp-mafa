@@ -1581,7 +1581,7 @@ que podem ter dado pessoal.
 | body_hash | text | SHA-256 do corpo; o aviso repetido só soma em `attempts` |
 | event | text? | `paid`, `settled` ou `refunded`; nulo quando o aviso não informa |
 | fields | text[] | nomes dos campos recebidos |
-| status | enum `PaymentNotificationStatus` | `received`, `processed`, `ignored` (sem cobrança), `failed` (consulta não confirmou; o provedor reenvia) |
+| status | enum `PaymentNotificationStatus` | `received`, `processed`, `ignored` (sem cobrança), `failed` (consulta não confirmou ou formato não reconhecido; o provedor reenvia) |
 | attempts / last_error | int / text? | |
 | received_at / processed_at | timestamp / timestamp? | |
 

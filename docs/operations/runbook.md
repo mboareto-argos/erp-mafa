@@ -391,6 +391,7 @@ avisa início e fim de promoções e envia os eventos ao site.
 7. **Pagamentos para conferir** (tela Pedidos): valor diferente, pedido vencido ou já pago.
    Estorne pelo app da InfinitePay e confirme no pedido. O reembolso de pedido confirmado
    começa pelo cancelamento no ERP; depois, estorne no app e confirme.
+8. **Teste com pagamento real:** siga o [roteiro de validação](validacao-infinitepay.md).
 
 ## 3.3 Carga do catálogo do protótipo (ADR-0019, item 5)
 

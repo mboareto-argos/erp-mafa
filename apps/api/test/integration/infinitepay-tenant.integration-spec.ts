@@ -472,7 +472,29 @@ describe('InfinitePay: cobrança, avisos e liquidação (integração, multiempr
       .post(hook.replace(owner.company.id, 'nao-e-uuid'))
       .send(notice(nsu))
       .expect(401);
-    await http().post(hook).send({ order_nsu: nsu }).expect(400);
+    // Fica gravado com os nomes dos campos, sem os valores (PR-E).
+    for (let i = 0; i < 2; i += 1)
+      await http()
+        .post(hook)
+        .send({ order_nsu: nsu, event_type: 'refunded' })
+        .expect(400);
+    const rejected = await prisma.withTenant(owner.company.id, () =>
+      prisma.paymentNotification.findMany({
+        where: {
+          companyId: owner.company.id,
+          lastError: 'Formato não reconhecido.',
+        },
+      }),
+    );
+    expect(rejected).toMatchObject([
+      {
+        status: 'failed',
+        attempts: 2,
+        fields: ['order_nsu', 'event_type'],
+        externalPaymentId: null,
+      },
+    ]);
+    expect(JSON.stringify(rejected)).not.toContain(nsu);
     await http().post(hook).send(notice('999999-abcdef12')).expect(200);
     expect(received.filter((r) => r.path === '/payment_check')).toHaveLength(0);
     expect((await order(owner, placed.id)).status).toBe('awaiting_payment');
@@ -494,7 +516,7 @@ describe('InfinitePay: cobrança, avisos e liquidação (integração, multiempr
       payments.startCharge(owner.company.id, placed.id),
     ).rejects.toMatchObject({ code: 'PAYMENT_PROVIDER_UNAVAILABLE' });
     expect((await one(owner, placed.id)).lastError).toBe(
-      'A InfinitePay respondeu 403 (external_checkout_not_enabled).',
+      'A InfinitePay respondeu 403 (external_checkout_not_enabled). Ligue "Habilitar checkout integrado" nas Configurações do Checkout e confira a InfiniteTag.',
     );
     linkReply = { status: 200, body: { data: 'sem link' } };
     await expect(

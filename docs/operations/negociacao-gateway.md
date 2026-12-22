@@ -18,9 +18,11 @@ proprietário informou as condições da conta que a MAFA já usa. As decisões 
 | Assinatura do aviso, sandbox e estorno pela API | Não existem | Documentação do Checkout |
 
 ## A confirmar com pagamento real (PR-E)
-1. O Checkout Integrado está liberado na conta?
-2. O aviso `settled` chega no cartão e no Pix? Quando? Em que campo vem o tipo do evento? A
-   documentação não diz. Os nomes dos campos ficam em `payment_notifications.fields`.
+Passo a passo no [roteiro de validação](validacao-infinitepay.md).
+
+1. O Checkout Integrado está liberado na conta? **Sim**, com Pix real em 22/12/2026.
+2. O aviso `settled` chega no cartão e no Pix? Quando? **Em aberto.** O tipo do evento vem em
+   `event_type`. No estorno do Pix de 22/12/2026, nenhum aviso `refunded` foi registrado.
 3. Um link vencido (`valid_until`) recusa o pagamento?
 4. Numa venda de 7x ou mais, a loja recebe o valor cheio?
 5. No estorno, a taxa volta para a loja? O ERP supõe que não: no cartão estornado antes de
