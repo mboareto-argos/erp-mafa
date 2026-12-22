@@ -2500,6 +2500,27 @@ td .status-badge {
   padding: 0;
   list-style: none;
 }
+.order-timeline .settings-row-actions {
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.to-settle-list {
+  padding: 4px 24px 12px;
+}
+.to-settle-list .button {
+  white-space: nowrap;
+}
+.order-review {
+  margin-bottom: 20px;
+}
+.order-review-list {
+  padding: 12px 24px 20px;
+}
+.settings-company-form > .settings-check,
+.settings-company-form > .form-error,
+.settings-company-form > .form-success {
+  margin: 18px 24px 0;
+}
 .order-detail-body > .sale-detail-card:not(.sale-detail-overview) {
   display: grid;
   gap: 12px;

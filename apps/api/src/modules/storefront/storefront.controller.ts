@@ -13,7 +13,13 @@ import {
 import {
   storefrontCancelOrderRequestSchema,
   storefrontCreateOrderRequestSchema,
+  storefrontCheckPaymentRequestSchema,
   storefrontPingResponseSchema,
+  storefrontStartPaymentRequestSchema,
+  type StorefrontCheckPaymentRequest,
+  type StorefrontPaymentCharge,
+  type StorefrontPaymentStatus,
+  type StorefrontStartPaymentRequest,
   type StorefrontCancelOrderRequest,
   type StorefrontOrder,
   type StorefrontCatalogResponse,
@@ -33,6 +39,7 @@ import {
 import { RequireScope } from '../integrations/channel-route.decorators';
 import { IntegrationAuthGuard } from '../integrations/integration-auth.guard';
 import { DeliveryService } from '../delivery/delivery.service';
+import { StorefrontPaymentsService } from './storefront-payments.service';
 import { StorefrontCatalogService } from './storefront-catalog.service';
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -48,6 +55,7 @@ export class StorefrontController {
     private readonly delivery: DeliveryService,
     private readonly orders: OnlineOrdersService,
     private readonly idempotency: IdempotencyService,
+    private readonly payments: StorefrontPaymentsService,
   ) {}
 
   @Get('ping')
@@ -138,6 +146,33 @@ export class StorefrontController {
       channel.integrationClientId,
       number,
     );
+  }
+
+  // Fase 4, PR-D (ADR-0024): página de pagamento do pedido. Repetir devolve a
+  // mesma cobrança enquanto ela valer.
+  @Post('orders/:number/payment')
+  @HttpCode(HttpStatus.OK)
+  @RequireScope('orders:write')
+  startPayment(
+    @CurrentChannel() channel: ChannelPrincipal,
+    @Param('number') number: string,
+    @Body(new ZodValidationPipe(storefrontStartPaymentRequestSchema))
+    body: StorefrontStartPaymentRequest,
+  ): Promise<StorefrontPaymentCharge> {
+    return this.payments.start(channel, number, body.returnUrl);
+  }
+
+  // Volta do cliente: os ids da URL só dizem o que consultar (D25).
+  @Post('orders/:number/payment/check')
+  @HttpCode(HttpStatus.OK)
+  @RequireScope('orders:write')
+  checkPayment(
+    @CurrentChannel() channel: ChannelPrincipal,
+    @Param('number') number: string,
+    @Body(new ZodValidationPipe(storefrontCheckPaymentRequestSchema))
+    body: StorefrontCheckPaymentRequest,
+  ): Promise<StorefrontPaymentStatus> {
+    return this.payments.check(channel, number, body);
   }
 
   @Post('orders/:number/cancel')

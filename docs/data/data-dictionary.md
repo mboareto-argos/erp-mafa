@@ -1561,7 +1561,7 @@ da consulta ao provedor, nunca do conteúdo de um aviso.
 | provider_data | jsonb? | dados do provedor para a consulta (InfinitePay: `assuredInstallments` na criação; `slug` e `transactionNsu` só depois de confirmados pela consulta) |
 | expires_at | timestamp? | vence junto com a reserva do pedido (D31) |
 | approved_at / settled_at | timestamp? | no Pix da InfinitePay, a liquidação é na aprovação; no cartão, no aviso `settled` |
-| refund_notified_at | timestamp? | o provedor avisou um estorno; conferir com o reembolso do ERP (D26) |
+| refund_notified_at | timestamp? | o provedor avisou um estorno, ou a equipe confirmou o que fez no app; conferir com o reembolso do ERP (D26) |
 | advance_movement_id | uuid? único | crédito do adiantamento gerado (uma vez só) |
 | settlement_transfer_id | uuid? único | transferência da liquidação (uma vez só) |
 | created_at / updated_at | timestamp | |
@@ -1589,8 +1589,11 @@ Efeitos no financeiro: a aprovação conferida cria o crédito do adiantamento n
 do provedor (origem `customer_advance`, líquido da tarifa) e leva o pedido a `paid`; a
 liquidação gera uma `transfers` da conta "a liquidar" para `settlement_account_id`, sem receita
 nem despesa. Auditoria: `payment_provider.configured`, `external_payment.approved`,
-`external_payment.divergence`, `external_payment.status_changed` e
-`external_payment.refund_notified`.
+`external_payment.divergence`, `external_payment.status_changed`,
+`external_payment.refund_notified` e `external_payment.refund_confirmed` (equipe).
+O reembolso sai da conta onde o dinheiro está: "a liquidar" antes da liquidação e
+`settlement_account_id` depois (ADR-0014, item 4). A liquidação transfere o líquido menos o que
+já foi reembolsado.
 
 ## Infraestrutura
 

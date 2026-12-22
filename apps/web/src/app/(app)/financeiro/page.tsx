@@ -10,6 +10,10 @@ import {
   ExpenseList,
   type ExpenseItem,
 } from '@/components/finance/expense-list';
+import {
+  ToSettleCard,
+  type ToSettle,
+} from '@/components/finance/to-settle-card';
 import { FinancialSetup } from '@/components/finance/financial-setup';
 import { CashFlow, type Transaction } from '@/components/finance/cash-flow';
 import { OpenItemForm } from '@/components/finance/open-item-form';
@@ -74,33 +78,43 @@ export default async function FinancialPage({
     session?.permissions.includes(permission) ?? false;
   const query = await searchParams;
   const requestedTab = query.tab as Tab | undefined;
-  const [rawAccounts, methods, expenses, receivables, payables, transactions] =
-    await Promise.all([
-      has('view_financial_accounts')
-        ? (backendAuthenticatedRequest('/financial-accounts') as Promise<
-            Account[]
-          >)
-        : Promise.resolve([]),
-      has('view_payment_methods')
-        ? (backendAuthenticatedRequest('/payments/methods') as Promise<
-            Method[]
-          >)
-        : Promise.resolve([]),
-      has('view_expenses')
-        ? (backendAuthenticatedRequest('/expenses') as Promise<ExpenseItem[]>)
-        : Promise.resolve([]),
-      has('view_receivables')
-        ? (backendAuthenticatedRequest('/receivables') as Promise<Receivable[]>)
-        : Promise.resolve([]),
-      has('view_payables')
-        ? (backendAuthenticatedRequest('/payables') as Promise<Payable[]>)
-        : Promise.resolve([]),
-      has('view_cash_flow')
-        ? (backendAuthenticatedRequest('/cash-flow/transactions') as Promise<
-            Transaction[]
-          >)
-        : Promise.resolve([]),
-    ]);
+  const [
+    rawAccounts,
+    methods,
+    expenses,
+    receivables,
+    payables,
+    transactions,
+    toSettle,
+  ] = await Promise.all([
+    has('view_financial_accounts')
+      ? (backendAuthenticatedRequest('/financial-accounts') as Promise<
+          Account[]
+        >)
+      : Promise.resolve([]),
+    has('view_payment_methods')
+      ? (backendAuthenticatedRequest('/payments/methods') as Promise<Method[]>)
+      : Promise.resolve([]),
+    has('view_expenses')
+      ? (backendAuthenticatedRequest('/expenses') as Promise<ExpenseItem[]>)
+      : Promise.resolve([]),
+    has('view_receivables')
+      ? (backendAuthenticatedRequest('/receivables') as Promise<Receivable[]>)
+      : Promise.resolve([]),
+    has('view_payables')
+      ? (backendAuthenticatedRequest('/payables') as Promise<Payable[]>)
+      : Promise.resolve([]),
+    has('view_cash_flow')
+      ? (backendAuthenticatedRequest('/cash-flow/transactions') as Promise<
+          Transaction[]
+        >)
+      : Promise.resolve([]),
+    has('view_financial_accounts')
+      ? (backendAuthenticatedRequest(
+          '/payment-gateway/to-settle',
+        ) as Promise<ToSettle>)
+      : Promise.resolve(undefined),
+  ]);
   // A API já devolve o saldo de cada conta (calculado pelas movimentações).
   const accounts = has('view_financial_accounts') ? rawAccounts : [];
   // Para pagar, a conta do proprietário aparece como "Do meu bolso".
@@ -258,6 +272,12 @@ export default async function FinancialPage({
             canSeePayables={has('view_payables')}
           />
           <div className="finance-overview-grid">
+            {toSettle && toSettle.items.length > 0 && (
+              <ToSettleCard
+                toSettle={toSettle}
+                canSettle={has('manage_financial_accounts')}
+              />
+            )}
             <section className="data-card">
               <div className="data-card-heading">
                 <div>

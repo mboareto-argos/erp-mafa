@@ -15,6 +15,7 @@ const allowed = [
   /^integrations\/events\/[0-9a-f-]{36}\/retry$/,
   /^integrations\/settings$/,
   /^delivery\/settings$/,
+  /^payment-gateway\/infinitepay$/,
 ];
 
 type SettingsContext = { params: Promise<{ path: string[] }> };

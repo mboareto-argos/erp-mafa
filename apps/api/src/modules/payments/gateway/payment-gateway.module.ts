@@ -4,6 +4,7 @@ import { SalesModule } from '../../sales/sales.module';
 import { TenancyModule } from '../../tenancy/tenancy.module';
 import { ExternalPaymentsService } from './external-payments.service';
 import { InfinitePayProvider } from './infinitepay-provider';
+import { PaymentGatewayController } from './payment-gateway.controller';
 import { PaymentNotificationsController } from './payment-notifications.controller';
 import { PaymentNotificationsService } from './payment-notifications.service';
 import { FakePaymentProvider } from './fake-payment-provider';
@@ -15,7 +16,7 @@ const fakeAllowed = process.env.NODE_ENV !== 'production';
 
 @Module({
   imports: [TenancyModule, SalesModule, CashFlowModule],
-  controllers: [PaymentNotificationsController],
+  controllers: [PaymentNotificationsController, PaymentGatewayController],
   providers: [
     InfinitePayProvider,
     ...(fakeAllowed ? [FakePaymentProvider] : []),

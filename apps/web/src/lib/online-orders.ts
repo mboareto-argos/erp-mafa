@@ -76,6 +76,108 @@ export function orderActions(
   }
 }
 
+// Pagamento online pelo provedor (Fase 4, PR-D; ADR-0024).
+export type GatewayPayment = {
+  id: string;
+  status:
+    | 'pending'
+    | 'approved'
+    | 'refused'
+    | 'expired'
+    | 'refunded'
+    | 'partially_refunded'
+    | 'chargeback';
+  method: 'pix' | 'credit_card' | null;
+  installments: number | null;
+  amount: string;
+  paidAmount: string | null;
+  feeAmount: string | null;
+  feeEstimated: boolean;
+  netAmount: string | null;
+  divergence: string | null;
+  lastError: string | null;
+  createdAt: string;
+  expiresAt: string | null;
+  approvedAt: string | null;
+  settledAt: string | null;
+  refundNotifiedAt: string | null;
+  awaitingSettlement: boolean;
+  refundReview: 'none' | 'missing_in_erp' | 'missing_in_provider' | 'ok';
+};
+
+export type PaymentReviewItem = {
+  id: string;
+  orderId: string;
+  orderNumber: number;
+  paidAmount: string | null;
+  divergence: string | null;
+  refundReview: GatewayPayment['refundReview'];
+};
+
+const DIVERGENCE_REASONS: Record<string, string> = {
+  amount_mismatch: 'o valor pago é diferente do valor do pedido',
+  order_expired: 'o pagamento chegou depois do prazo da reserva',
+  order_not_payable: 'o pedido já estava pago ou cancelado',
+  invalid_fee: 'a taxa calculada é maior que o valor pago',
+};
+
+/** O que a equipe precisa fazer; `null` quando não há nada pendente. */
+export function paymentReviewText(
+  payment: Pick<
+    GatewayPayment,
+    'divergence' | 'refundReview' | 'refundNotifiedAt'
+  >,
+): string | null {
+  if (payment.divergence && !payment.refundNotifiedAt)
+    return `O pedido não foi confirmado porque ${DIVERGENCE_REASONS[payment.divergence] ?? 'houve uma diferença'}. Devolva o valor pelo app da InfinitePay.`;
+  if (payment.refundReview === 'missing_in_erp')
+    return 'A InfinitePay avisou um estorno que não está registrado no ERP. Cancele o pedido para registrar o reembolso.';
+  if (payment.refundReview === 'missing_in_provider')
+    return 'O reembolso está registrado no ERP. Faça o estorno pelo app da InfinitePay e confirme aqui.';
+  return null;
+}
+
+/** A equipe confirma à mão o estorno feito no app. */
+export const canConfirmRefund = (
+  payment: Pick<
+    GatewayPayment,
+    'divergence' | 'refundReview' | 'refundNotifiedAt'
+  >,
+) =>
+  !payment.refundNotifiedAt &&
+  (Boolean(payment.divergence) ||
+    payment.refundReview === 'missing_in_provider');
+
+export function paymentStateLabel(
+  payment: Pick<GatewayPayment, 'status' | 'divergence' | 'refundNotifiedAt'>,
+) {
+  if (payment.refundNotifiedAt) return 'Estornado';
+  if (payment.divergence) return 'A conferir';
+  switch (payment.status) {
+    case 'pending':
+      return 'Aguardando o cliente';
+    case 'approved':
+      return 'Aprovado';
+    case 'expired':
+      return 'Vencido';
+    case 'refused':
+      return 'Não concluído';
+    case 'chargeback':
+      return 'Contestado';
+    default:
+      return 'Estornado';
+  }
+}
+
+export const paymentMethodLabel = (
+  payment: Pick<GatewayPayment, 'method' | 'installments'>,
+) =>
+  payment.method === 'pix'
+    ? 'Pix'
+    : payment.method === 'credit_card'
+      ? `Cartão em ${payment.installments ?? 1}x`
+      : 'Link de pagamento';
+
 export function formatCep(cep: string) {
   return /^\d{8}$/.test(cep) ? `${cep.slice(0, 5)}-${cep.slice(5)}` : cep;
 }

@@ -260,13 +260,27 @@ export class CustomerAdvancesService {
     } else {
       await this.decrement(tx, advance.id, amount);
     }
+    // ADR-0014, item 4: se o provedor já liquidou, o dinheiro saiu da conta "a
+    // liquidar" e o reembolso sai da conta de destino.
+    const settled = await tx.externalPayment.findUnique({
+      where: { advanceMovementId: credit.id },
+      select: { settlementTransferId: true },
+    });
+    const transfer = settled?.settlementTransferId
+      ? await tx.transfer.findUniqueOrThrow({
+          where: { id: settled.settlementTransferId },
+          select: { toAccountId: true },
+        })
+      : null;
+    const financialAccountId =
+      transfer?.toAccountId ?? credit.financialAccountId;
     const movement = await tx.customerAdvanceMovement.create({
       data: {
         companyId: params.companyId,
         customerAdvanceId: advance.id,
         type: params.afterSale ? 'refund_after_sale' : 'refund',
         amount,
-        financialAccountId: credit.financialAccountId,
+        financialAccountId,
         reason: params.reason,
         reference: params.reference,
         createdBy: params.createdBy,
@@ -274,7 +288,7 @@ export class CustomerAdvancesService {
     });
     await this.cashFlow.recordTransaction(tx, {
       companyId: params.companyId,
-      financialAccountId: credit.financialAccountId,
+      financialAccountId,
       type: 'out',
       amount: amount.negated(),
       originType: 'customer_refund',

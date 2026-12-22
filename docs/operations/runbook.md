@@ -376,13 +376,21 @@ avisa início e fim de promoções e envia os eventos ao site.
 1. **`API_PUBLIC_URL`:** cadastre em **Vercel → erp-mafa-api → Settings → Environment
    Variables**, ambiente **Production**, com `https://erp-mafa-api.vercel.app`. Não é segredo.
    Sem ela, a API recusa criar a cobrança, porque o pagamento chegaria sem o ERP saber.
-2. **Chave da API e InfiniteTag:** são cadastradas por empresa, no ERP (tela no PR-D). Nunca
-   em chat, repositório ou variável de ambiente.
+2. **Chave da API, InfiniteTag e taxas:** o proprietário cadastra em **Configurações →
+   Integrações → Pagamento online**. A chave é enviada uma vez e não volta para a tela. Nunca
+   em chat, repositório ou variável de ambiente. Ao salvar pela primeira vez, o ERP cria a
+   conta "InfinitePay a liquidar" e uma forma de pagamento inativa, usada só pelo site.
 3. **Endereço do aviso:** o ERP o envia à InfinitePay em cada link, com um token secreto. O
    log da API oculta o token. O log de requisições do Vercel mostra o endereço completo, então
    não o compartilhe.
 4. **Avisos recebidos:** ficam em `payment_notifications`, com o estado, o erro e os nomes dos
    campos. `failed` quer dizer que a consulta não confirmou, e a InfinitePay reenvia.
+5. **Credencial do site:** precisa dos escopos `orders:read` e `orders:write`.
+6. **Dinheiro do cartão:** se o aviso de liberação não vier, use **Já caiu** no Financeiro ou
+   **Registrar dinheiro liberado** no pedido, depois de conferir no app.
+7. **Pagamentos para conferir** (tela Pedidos): valor diferente, pedido vencido ou já pago.
+   Estorne pelo app da InfinitePay e confirme no pedido. O reembolso de pedido confirmado
+   começa pelo cancelamento no ERP; depois, estorne no app e confirme.
 
 ## 3.3 Carga do catálogo do protótipo (ADR-0019, item 5)
 
