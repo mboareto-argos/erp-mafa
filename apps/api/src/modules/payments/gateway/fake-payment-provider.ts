@@ -27,6 +27,7 @@ export class FakePaymentProvider implements PaymentProvider {
       maxInstallments: 12,
       refundApi: false,
       signedNotifications: false,
+      instantSettlement: [],
       sandbox: true,
     };
   }
@@ -42,8 +43,10 @@ export class FakePaymentProvider implements PaymentProvider {
       ...input,
       tx: {
         status: 'pending',
+        chargedAmount: null,
         paidAmount: null,
         feeAmount: null,
+        feePaidByCustomer: false,
         method: null,
         installments: null,
         approvedAt: null,
@@ -67,7 +70,7 @@ export class FakePaymentProvider implements PaymentProvider {
   parseNotification(body: unknown): NotificationRef | null {
     const id = (body as { id?: unknown } | null)?.id;
     return typeof id === 'string' && this.charges.has(id)
-      ? { externalId: id }
+      ? { externalId: id, event: null }
       : null;
   }
 
