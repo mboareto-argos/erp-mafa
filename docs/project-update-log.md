@@ -81,11 +81,18 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
     para 6x sem juros. A releitura da documentação do Checkout mostrou que não dá para
     limitar as parcelas (até 12x sempre aparece) e que o valor pago pode passar do cobrado.
     Só documentação.
+  - **PR-C:** `InfinitePayProvider` (link e `payment_check`), rota pública
+    `POST /payment-notifications/:provider/:companyId/:token`, inbox `payment_notifications` e
+    migration `20261222120000_infinitepay_notifications`. Valor cobrado separado do pago; taxa
+    zero para a loja acima de 6x; Pix liquidado na aprovação e cartão no aviso `settled`;
+    estorno avisado só para conferência (`refundReview`). A configuração exige a taxa de cada
+    parcela que a loja paga.
+- **Validação (PR-C):** `infinitepay-tenant` (servidor local que responde como a documentação):
+  link, confirmação, repetição, 6x, 7x, divergências, estorno, token errado, segredos e
+  isolamento. Nada foi testado contra a InfinitePay real.
 - **Pendências / retomada:**
-  - PR-C (adaptador da InfinitePay): separar valor cobrado e valor pago na porta do provedor.
-    Hoje `ExternalPaymentsService` marcaria um pagamento de 7x ou mais como
-    `amount_mismatch` (ADR-0024, item 4);
-  - PR-D (rotas do canal e telas), que pode andar em paralelo com o PR-C;
+  - PR-D (rotas do canal e telas): incluir a liquidação à mão do cartão, caso o aviso
+    `settled` não venha ou não diga o tipo, e a variável `API_PUBLIC_URL` no Vercel;
   - PR-E (validação com pagamento real), com os pontos de
     `docs/operations/negociacao-gateway.md`.
 

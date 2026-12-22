@@ -49,7 +49,8 @@ export class RequestContextMiddleware implements NestMiddleware {
             // ter termos de busca com dados pessoais.
             route: req.route
               ? `${req.baseUrl}${(req.route as { path: string }).path}`
-              : req.path,
+              : // O endereço do aviso de pagamento leva um token (D25).
+                req.path.replace(/(\/payment-notifications\/).*/, '$1[oculto]'),
             status: res.statusCode,
             durationMs:
               Number((process.hrtime.bigint() - startedAt) / 1000n) / 1000,

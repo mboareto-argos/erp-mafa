@@ -20,6 +20,13 @@ export const feeScheduleSchema = z.object({
 
 export type FeeSchedule = z.infer<typeof feeScheduleSchema>;
 
+/** Parcelas de 1 a `upTo` sem taxa cadastrada: a loja pagaria sem saber. */
+export function missingInstallments(schedule: FeeSchedule, upTo: number) {
+  return Array.from({ length: upTo }, (_, i) => i + 1).filter(
+    (n) => !(String(n) in schedule.credit_card),
+  );
+}
+
 /** Tarifa estimada; `null` se a tabela não cobre o meio ou as parcelas. */
 export function estimateFee(
   schedule: FeeSchedule,

@@ -324,6 +324,7 @@ variáveis de ambiente de **Preview** podem ser limitadas a esse branch.
   | `RATE_LIMIT_LOGIN_PER_ACCOUNT` | 10 | tentativas de login por e-mail |
   | `RATE_LIMIT_LOGIN_PER_IP` | 100 | tentativas de login por IP |
   | `RATE_LIMIT_REFRESH_PER_IP` | 300 | renovações de sessão por IP |
+  | `RATE_LIMIT_PAYMENT_NOTIFICATION_PER_IP` | 300 | avisos de pagamento por IP de origem |
 
   O limite por IP é mais folgado porque todo login pelo web do ERP chega com o IP da
   função do web. Se alguém da equipe for bloqueada sem motivo, aumente a variável no Vercel
@@ -369,6 +370,19 @@ avisa início e fim de promoções e envia os eventos ao site.
    de erro no log da API (`EventDispatcherService`).
 5. **Homologação:** o Vercel Cron não roda em Preview. Para testar lá, chame a rota à mão
    com um `CRON_SECRET` próprio de Preview, se houver.
+
+## 3.2.2 Pagamento online pela InfinitePay (ADR-0024)
+
+1. **`API_PUBLIC_URL`:** cadastre em **Vercel → erp-mafa-api → Settings → Environment
+   Variables**, ambiente **Production**, com `https://erp-mafa-api.vercel.app`. Não é segredo.
+   Sem ela, a API recusa criar a cobrança, porque o pagamento chegaria sem o ERP saber.
+2. **Chave da API e InfiniteTag:** são cadastradas por empresa, no ERP (tela no PR-D). Nunca
+   em chat, repositório ou variável de ambiente.
+3. **Endereço do aviso:** o ERP o envia à InfinitePay em cada link, com um token secreto. O
+   log da API oculta o token. O log de requisições do Vercel mostra o endereço completo, então
+   não o compartilhe.
+4. **Avisos recebidos:** ficam em `payment_notifications`, com o estado, o erro e os nomes dos
+   campos. `failed` quer dizer que a consulta não confirmou, e a InfinitePay reenvia.
 
 ## 3.3 Carga do catálogo do protótipo (ADR-0019, item 5)
 
