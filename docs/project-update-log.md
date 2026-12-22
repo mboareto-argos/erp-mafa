@@ -87,12 +87,20 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
     zero para a loja acima de 6x; Pix liquidado na aprovação e cartão no aviso `settled`;
     estorno avisado só para conferência (`refundReview`). A configuração exige a taxa de cada
     parcela que a loja paga.
+  - **PR-D:** rotas da equipe em `/payment-gateway` (configuração, pagamentos do pedido, a
+    conferir, a liquidar, liquidação à mão e confirmação de estorno) e do canal
+    (`POST /storefront/orders/:number/payment` e `/payment/check`, com contratos). Telas:
+    pagamento online em Configurações, pagamentos e pendências em Pedidos e valor a receber no
+    Financeiro. Correção: o reembolso de pagamento já liquidado sai da conta de destino, não da
+    conta "a liquidar".
+- **Validação (PR-D):** `infinitepay-tenant` com mais 4 cenários (configuração e permissão,
+  canal e credenciais, liquidação à mão, reembolso e estorno) e telas conferidas no navegador
+  com dados de teste. Nada foi testado contra a InfinitePay real.
 - **Validação (PR-C):** `infinitepay-tenant` (servidor local que responde como a documentação):
   link, confirmação, repetição, 6x, 7x, divergências, estorno, token errado, segredos e
   isolamento. Nada foi testado contra a InfinitePay real.
 - **Pendências / retomada:**
-  - PR-D (rotas do canal e telas): incluir a liquidação à mão do cartão, caso o aviso
-    `settled` não venha ou não diga o tipo, e a variável `API_PUBLIC_URL` no Vercel;
+  - antes de publicar o PR-D: cadastrar `API_PUBLIC_URL` no Vercel (runbook, 3.2.2);
   - PR-E (validação com pagamento real), com os pontos de
     `docs/operations/negociacao-gateway.md`.
 

@@ -8,6 +8,11 @@ import { TeamSettings } from '@/components/settings/team-settings';
 import { ProfitDistributionSettings } from '@/components/settings/profit-distribution-settings';
 import { IntegrationSettings } from '@/components/settings/integration-settings';
 import {
+  PaymentGatewaySettings,
+  type PaymentGatewayConfig,
+  type SettlementAccount,
+} from '@/components/settings/payment-gateway-settings';
+import {
   DeliverySettings,
   type DeliverySettingsValue,
 } from '@/components/settings/delivery-settings';
@@ -57,6 +62,8 @@ export default async function SettingsPage({
     channelSettings,
     delivery,
     events,
+    gateway,
+    financialAccounts,
   ] = await Promise.all([
     active === 'catalog'
       ? (backendAuthenticatedRequest('/catalog/categories') as Promise<
@@ -105,6 +112,16 @@ export default async function SettingsPage({
           '/integrations/events?status=failed&page=1',
         ) as Promise<OutboxEventPage>)
       : Promise.resolve(undefined),
+    active === 'integrations'
+      ? (backendAuthenticatedRequest(
+          '/payment-gateway/infinitepay',
+        ) as Promise<PaymentGatewayConfig>)
+      : Promise.resolve(undefined),
+    active === 'integrations'
+      ? (backendAuthenticatedRequest('/financial-accounts') as Promise<
+          SettlementAccount[]
+        >)
+      : Promise.resolve([]),
   ]);
   return (
     <main className="page-content">
@@ -163,6 +180,12 @@ export default async function SettingsPage({
           roles={team.roles}
           currentUserId={session.user.id}
           currentRole={session.roleName}
+        />
+      )}
+      {active === 'integrations' && gateway && (
+        <PaymentGatewaySettings
+          initialConfig={gateway}
+          accounts={financialAccounts}
         />
       )}
       {active === 'integrations' && (

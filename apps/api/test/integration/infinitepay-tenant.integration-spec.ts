@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-argument -- respostas HTTP de supertest/Nest não são tipadas neste nível de teste de integração */
+/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-return -- respostas HTTP de supertest/Nest não são tipadas neste nível de teste de integração */
 import { INestApplication } from '@nestjs/common';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -8,6 +8,7 @@ import { ExternalPaymentsService } from '../../src/modules/payments/gateway/exte
 import { InfinitePayProvider } from '../../src/modules/payments/gateway/infinitepay-provider';
 import { createTestApp } from './utils/test-app';
 import { registerCompany } from './utils/auth-helpers';
+import { switchRole } from './utils/role-helpers';
 import { createProduct } from './utils/catalog-helpers';
 import { getAccountBalance } from './utils/finance-helpers';
 import { createPaymentMethod, receiveStock } from './utils/sales-helpers';
@@ -567,5 +568,283 @@ describe('InfinitePay: cobrança, avisos e liquidação (integração, multiempr
       prisma.paymentNotification.count(),
     );
     expect(seen).toBe(0);
+  });
+
+  // ------------------------------------------------ PR-D: equipe e canal
+
+  const api = '/api/v1/payment-gateway';
+  const RATES = [4.2, 6.09, 7.01, 7.91, 8.8, 9.67];
+
+  it('configuração pela equipe: cria a conta a liquidar, mantém a chave e só o proprietário acessa', async () => {
+    const owner = await registerCompany(app);
+    const token = owner.accessToken;
+    const bank = await http()
+      .post('/api/v1/financial-accounts')
+      .set(auth(token))
+      .send({ name: 'InfinitePay' })
+      .expect(201);
+    const empty = await http()
+      .get(`${api}/infinitepay`)
+      .set(auth(token))
+      .expect(200);
+    expect(empty.body).toEqual({ ready: true, account: null });
+
+    const body = {
+      handle: '$mafa-teste',
+      settlementAccountId: bank.body.id,
+      installmentRates: RATES,
+      active: true,
+    };
+    // Sem chave na primeira vez, nada é criado.
+    await http()
+      .put(`${api}/infinitepay`)
+      .set(auth(token))
+      .send(body)
+      .expect(400);
+    const saved = await http()
+      .put(`${api}/infinitepay`)
+      .set(auth(token))
+      .send({ ...body, apiKey: API_KEY })
+      .expect(200);
+    expect(saved.body.account).toMatchObject({
+      handle: 'mafa-teste',
+      hasApiKey: true,
+      maxInstallments: 6,
+      toSettleAccountName: 'InfinitePay a liquidar',
+    });
+    expect(JSON.stringify(saved.body)).not.toContain(API_KEY);
+    expect(saved.body.account).not.toHaveProperty('webhookToken');
+
+    // Salvar de novo sem a chave mantém a chave, o token, a forma e a conta.
+    const row = () =>
+      prisma.withTenant(owner.company.id, () =>
+        prisma.paymentProviderAccount.findFirstOrThrow(),
+      );
+    const before = await row();
+    await http()
+      .put(`${api}/infinitepay`)
+      .set(auth(token))
+      .send({ ...body, active: false })
+      .expect(200);
+    expect(await row()).toMatchObject({
+      apiKey: API_KEY,
+      webhookToken: before.webhookToken,
+      paymentMethodId: before.paymentMethodId,
+      active: false,
+    });
+    const accounts = await http()
+      .get('/api/v1/financial-accounts')
+      .set(auth(token))
+      .expect(200);
+    expect(
+      accounts.body.filter(
+        (a: { name: string }) => a.name === 'InfinitePay a liquidar',
+      ),
+    ).toHaveLength(1);
+
+    const admin = await switchRole(app, owner, 'admin');
+    await http().get(`${api}/infinitepay`).set(auth(admin)).expect(403);
+    await http()
+      .put(`${api}/infinitepay`)
+      .set(auth(admin))
+      .send(body)
+      .expect(403);
+  });
+
+  it('canal: pede a cobrança, confirma na volta do cliente e só vê os próprios pedidos', async () => {
+    const owner = await registerCompany(app);
+    const ctx = await setup(owner);
+    const placed = await newOrder(owner, ctx.key, ctx.variantId);
+    const base = `/api/v1/storefront/orders/${placed.number}/payment`;
+    const returnUrl = 'https://site.example.test/pedido';
+
+    await http()
+      .post(base)
+      .set(auth(ctx.key))
+      .send({ returnUrl: 'http://site.example.test' })
+      .expect(400);
+    const charge = await http()
+      .post(base)
+      .set(auth(ctx.key))
+      .send({ returnUrl })
+      .expect(200);
+    expect(charge.body).toEqual({
+      checkoutUrl: 'https://checkout.example.test/mafa/abc',
+      amount: '200.00',
+      expiresAt: placed.expiresAt!.toISOString(),
+    });
+    await http().post(base).set(auth(ctx.key)).send({ returnUrl }).expect(200);
+    expect(received.filter((r) => r.path === '/links')).toHaveLength(1);
+
+    const refs = {
+      orderNsu: received[0].body.order_nsu as string,
+      slug: 'fatura-1',
+      transactionNsu: 'transacao-1',
+    };
+    const check = (key: string, body: object = refs) =>
+      http().post(`${base}/check`).set(auth(key)).send(body);
+
+    // Outra credencial da mesma empresa e outra empresa não alcançam o pedido.
+    const other = await http()
+      .post('/api/v1/integrations/clients')
+      .set(auth(owner.accessToken))
+      .send({ name: 'Outro canal', scopes: ['orders:read', 'orders:write'] })
+      .expect(201);
+    const stranger = await setup(await registerCompany(app));
+    checkReply = paidCheck('pix');
+    for (const key of [other.body.credential as string, stranger.key]) {
+      await check(key).expect(404);
+      await http().post(base).set(auth(key)).send({ returnUrl }).expect(404);
+    }
+    await check(ctx.key, { ...refs, orderNsu: '1-deadbeef' }).expect(404);
+
+    checkReply = { status: 500, body: {} };
+    expect((await check(ctx.key).expect(200)).body).toEqual({
+      payment: 'pending',
+      orderStatus: 'awaiting_payment',
+    });
+    checkReply = { status: 200, body: { success: true, paid: false } };
+    expect((await check(ctx.key).expect(200)).body.payment).toBe('pending');
+    checkReply = paidCheck('pix');
+    for (let i = 0; i < 2; i += 1)
+      expect((await check(ctx.key).expect(200)).body).toEqual({
+        payment: 'confirmed',
+        orderStatus: 'paid',
+      });
+    expect(await transfers(owner)).toBe(1);
+
+    // Credencial sem orders:write não cobra.
+    const reader = await http()
+      .post('/api/v1/integrations/clients')
+      .set(auth(owner.accessToken))
+      .send({ name: 'Leitura', scopes: ['orders:read'] })
+      .expect(201);
+    await check(reader.body.credential as string).expect(403);
+  });
+
+  it('liquidação à mão: aparece a receber, baixa uma vez só e respeita a permissão', async () => {
+    const owner = await registerCompany(app);
+    const ctx = await setup(owner);
+    const { placed, nsu, hook } = await charged(owner, ctx);
+    checkReply = paidCheck('credit_card', 6);
+    await http().post(hook).send(notice(nsu)).expect(200);
+
+    const pending = await http()
+      .get(`${api}/to-settle`)
+      .set(auth(owner.accessToken))
+      .expect(200);
+    expect(pending.body.total).toBe('180.66');
+    expect(pending.body.items).toHaveLength(1);
+    expect(pending.body.items[0].orderNumber).toBe(placed.number);
+    const id = pending.body.items[0].id as string;
+
+    // Outra empresa não vê nem baixa.
+    const stranger = await registerCompany(app);
+    await http()
+      .post(`${api}/payments/${id}/settle`)
+      .set(auth(stranger.accessToken))
+      .expect(404);
+    expect(
+      (
+        await http()
+          .get(`${api}/orders/${placed.id}`)
+          .set(auth(stranger.accessToken))
+          .expect(200)
+      ).body,
+    ).toEqual([]);
+
+    const token = owner.accessToken;
+    await Promise.all(
+      [1, 2].map(() =>
+        http()
+          .post(`${api}/payments/${id}/settle`)
+          .set(auth(token))
+          .expect(200),
+      ),
+    );
+    // O aviso atrasado não baixa de novo.
+    await http()
+      .post(hook)
+      .send(notice(nsu, { event: 'settled' }))
+      .expect(200);
+    expect(await transfers(owner)).toBe(1);
+    expect(await balance(owner, ctx.toSettleId)).toBe(0);
+    expect(await balance(owner, ctx.bankId)).toBe(180.66);
+    const list = await http()
+      .get(`${api}/orders/${placed.id}`)
+      .set(auth(token))
+      .expect(200);
+    expect(list.body[0]).toMatchObject({
+      awaitingSettlement: false,
+      feeEstimated: true,
+    });
+    expect(list.body[0]).not.toHaveProperty('providerData');
+    expect(list.body[0]).not.toHaveProperty('checkoutUrl');
+
+    const seller = await switchRole(app, owner, 'sales');
+    await http()
+      .post(`${api}/payments/${id}/settle`)
+      .set(auth(seller))
+      .expect(403);
+    await http().get(`${api}/to-settle`).set(auth(seller)).expect(403);
+  });
+
+  it('reembolso sai da conta onde o dinheiro está e a equipe confirma o estorno', async () => {
+    const owner = await registerCompany(app);
+    const ctx = await setup(owner);
+    const token = owner.accessToken;
+    const review = async () =>
+      (await http().get(`${api}/review`).set(auth(token)).expect(200)).body;
+    const confirm = (id: string) =>
+      http().post(`${api}/payments/${id}/confirm-refund`).set(auth(token));
+    const cancel = (id: string) =>
+      http()
+        .post(`/api/v1/orders/${id}/cancel`)
+        .set(auth(token))
+        .send({ reason: 'Cliente desistiu' })
+        .expect(201);
+
+    // Pix já liquidado: o reembolso sai do banco (ADR-0014, item 4).
+    const pix = await charged(owner, ctx);
+    checkReply = paidCheck('pix');
+    await http().post(pix.hook).send(notice(pix.nsu)).expect(200);
+    expect(await review()).toEqual([]);
+    await confirm(pix.charge.id).expect(409);
+    await cancel(pix.placed.id);
+    expect(await balance(owner, ctx.bankId)).toBe(0);
+    expect(await balance(owner, ctx.toSettleId)).toBe(0);
+    expect(await review()).toMatchObject([
+      { id: pix.charge.id, refundReview: 'missing_in_provider' },
+    ]);
+    await confirm(pix.charge.id).expect(200);
+    expect(await review()).toEqual([]);
+
+    // Cartão ainda a liquidar: sai da conta "a liquidar" e não há o que baixar.
+    const card = await charged(owner, ctx);
+    checkReply = paidCheck('credit_card', 1);
+    await http().post(card.hook).send(notice(card.nsu)).expect(200);
+    await cancel(card.placed.id);
+    expect(await balance(owner, ctx.bankId)).toBe(0);
+    expect(
+      (await http().get(`${api}/to-settle`).set(auth(token)).expect(200)).body,
+    ).toEqual({ total: '0.00', items: [] });
+    await http()
+      .post(`${api}/payments/${card.charge.id}/settle`)
+      .set(auth(token))
+      .expect(409);
+
+    // Divergente: aparece para conferir até a equipe confirmar o estorno.
+    const wrong = await charged(owner, ctx);
+    checkReply = paidCheck('pix', 1, 15000, 15000);
+    await http().post(wrong.hook).send(notice(wrong.nsu)).expect(200);
+    expect(await review()).toHaveLength(2);
+    await http()
+      .post(`${api}/payments/${wrong.charge.id}/settle`)
+      .set(auth(token))
+      .expect(409);
+    await confirm(wrong.charge.id).expect(200);
+    expect((await review()).map((r: { id: string }) => r.id)).toEqual([
+      card.charge.id,
+    ]);
   });
 });

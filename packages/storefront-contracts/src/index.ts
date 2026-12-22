@@ -376,6 +376,66 @@ export type StorefrontCancelOrderRequest = z.infer<
 >;
 
 // ---------------------------------------------------------------------------
+// Fase 4, PR-D (ADR-0024): pagamento do pedido na página do provedor.
+//
+// 1. `POST orders/:number/payment` devolve a URL; o site leva o cliente a ela.
+// 2. O provedor devolve o cliente à `returnUrl` com `order_nsu`, `slug` e
+//    `transaction_nsu`; o site repassa os três a `payment/check`.
+// 3. Só `confirmed` quer dizer pago. Em `pending`, o site mostra que está
+//    confirmando e consulta o pedido de novo; `under_review` é com a loja.
+export const storefrontStartPaymentRequestSchema = z
+  .object({
+    returnUrl: z
+      .string()
+      .trim()
+      .max(500)
+      .url()
+      .refine(
+        (value) =>
+          URL.canParse(value) &&
+          new URL(value).protocol === 'https:' &&
+          !new URL(value).username,
+      ),
+  })
+  .strict();
+export type StorefrontStartPaymentRequest = z.infer<
+  typeof storefrontStartPaymentRequestSchema
+>;
+
+export const storefrontPaymentChargeSchema = z
+  .object({
+    checkoutUrl: z.string().url(),
+    amount: decimalString,
+    expiresAt: z.string().datetime().nullable(),
+  })
+  .strict();
+export type StorefrontPaymentCharge = z.infer<
+  typeof storefrontPaymentChargeSchema
+>;
+
+const providerRef = z.string().trim().min(1).max(200);
+export const storefrontCheckPaymentRequestSchema = z
+  .object({
+    orderNsu: providerRef,
+    slug: providerRef,
+    transactionNsu: providerRef,
+  })
+  .strict();
+export type StorefrontCheckPaymentRequest = z.infer<
+  typeof storefrontCheckPaymentRequestSchema
+>;
+
+export const storefrontPaymentStatusSchema = z
+  .object({
+    payment: z.enum(['pending', 'confirmed', 'under_review']),
+    orderStatus: z.enum(STOREFRONT_ORDER_STATUSES),
+  })
+  .strict();
+export type StorefrontPaymentStatus = z.infer<
+  typeof storefrontPaymentStatusSchema
+>;
+
+// ---------------------------------------------------------------------------
 // Fase 3, PR-H (ADR-0013; ADR-0023): webhooks do ERP para o site.
 //
 // Cada envio é um POST JSON com os cabeçalhos abaixo. A assinatura é o

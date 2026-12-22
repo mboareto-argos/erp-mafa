@@ -35,7 +35,8 @@ const PAID_STATES = new Set([
 
 export type ConfigureProviderInput = {
   provider: PaymentProviderId;
-  paymentMethodId: string;
+  /** Sem valor, mantém a atual ou cria a conta "a liquidar" e a forma. */
+  paymentMethodId?: string;
   settlementAccountId: string;
   feeSchedule: unknown;
   maxInstallments: number;
@@ -124,35 +125,6 @@ export class ExternalPaymentsService {
         'apiKey',
       );
     return this.prisma.withTenant(companyId, async () => {
-      const [method, settlement] = await Promise.all([
-        this.prisma.paymentMethod.findFirst({
-          where: { id: input.paymentMethodId, companyId, deletedAt: null },
-        }),
-        this.prisma.financialAccount.findFirst({
-          where: { id: input.settlementAccountId, companyId, deletedAt: null },
-        }),
-      ]);
-      if (!method?.financialAccountId)
-        throw new AppError(
-          'PAYMENT_METHOD_WITHOUT_ACCOUNT',
-          'Escolha uma forma de pagamento ligada à conta "a liquidar" do provedor.',
-          HttpStatus.BAD_REQUEST,
-          'paymentMethodId',
-        );
-      if (!settlement)
-        throw new AppError(
-          'INVALID_FINANCIAL_ACCOUNT',
-          'Conta de destino da liquidação inválida.',
-          HttpStatus.BAD_REQUEST,
-          'settlementAccountId',
-        );
-      if (settlement.id === method.financialAccountId)
-        throw new AppError(
-          'SETTLEMENT_ACCOUNT_SAME_AS_PROVIDER',
-          'A liquidação precisa ir para outra conta, não para a conta "a liquidar".',
-          HttpStatus.BAD_REQUEST,
-          'settlementAccountId',
-        );
       const key = {
         companyId_provider: { companyId, provider: input.provider },
       };
@@ -170,6 +142,42 @@ export class ExternalPaymentsService {
           'Informe a InfiniteTag e a chave da API da InfinitePay.',
           HttpStatus.BAD_REQUEST,
           'apiKey',
+        );
+      const settlement = await this.prisma.financialAccount.findFirst({
+        where: {
+          id: input.settlementAccountId,
+          companyId,
+          deletedAt: null,
+          status: 'active',
+          kind: 'store',
+        },
+      });
+      if (!settlement)
+        throw new AppError(
+          'INVALID_FINANCIAL_ACCOUNT',
+          'Conta de destino da liquidação inválida.',
+          HttpStatus.BAD_REQUEST,
+          'settlementAccountId',
+        );
+      const methodId = input.paymentMethodId ?? current?.paymentMethodId;
+      const method = methodId
+        ? await this.prisma.paymentMethod.findFirst({
+            where: { id: methodId, companyId, deletedAt: null },
+          })
+        : await this.createProviderMethod(companyId, input.provider, userId);
+      if (!method?.financialAccountId)
+        throw new AppError(
+          'PAYMENT_METHOD_WITHOUT_ACCOUNT',
+          'Escolha uma forma de pagamento ligada à conta "a liquidar" do provedor.',
+          HttpStatus.BAD_REQUEST,
+          'paymentMethodId',
+        );
+      if (settlement.id === method.financialAccountId)
+        throw new AppError(
+          'SETTLEMENT_ACCOUNT_SAME_AS_PROVIDER',
+          'A liquidação precisa ir para outra conta, não para a conta "a liquidar".',
+          HttpStatus.BAD_REQUEST,
+          'settlementAccountId',
         );
       const data = {
         ...(handle !== undefined ? { handle } : {}),
@@ -207,6 +215,49 @@ export class ExternalPaymentsService {
         },
       });
       return toPublicAccount(account);
+    });
+  }
+
+  /** Configuração atual, sem os segredos; nulo se ainda não existe. */
+  async configuration(companyId: string, provider: PaymentProviderId) {
+    return this.prisma.withTenant(companyId, async () => {
+      const account = await this.prisma.paymentProviderAccount.findUnique({
+        where: { companyId_provider: { companyId, provider } },
+        include: {
+          paymentMethod: {
+            select: { financialAccount: { select: { name: true } } },
+          },
+        },
+      });
+      if (!account) return null;
+      const { paymentMethod, ...rest } = account;
+      return {
+        ...toPublicAccount(rest),
+        toSettleAccountName: paymentMethod.financialAccount?.name ?? null,
+      };
+    });
+  }
+
+  // Conta própria para o dinheiro que ainda não caiu. A forma nasce inativa:
+  // a equipe não a escolhe numa venda, só o provedor a usa.
+  private async createProviderMethod(
+    companyId: string,
+    provider: PaymentProviderId,
+    userId?: string,
+  ) {
+    const label = provider === 'infinitepay' ? 'InfinitePay' : provider;
+    const account = await this.prisma.financialAccount.create({
+      data: { companyId, name: `${label} a liquidar`, createdBy: userId },
+    });
+    return this.prisma.paymentMethod.create({
+      data: {
+        companyId,
+        type: 'other',
+        name: `${label} (site)`,
+        status: 'inactive',
+        financialAccountId: account.id,
+        createdBy: userId,
+      },
     });
   }
 
@@ -620,10 +671,254 @@ export class ExternalPaymentsService {
     return updated;
   }
 
+  /** Cartão aprovado cujo dinheiro ainda não caiu, do mais antigo ao novo. */
+  async toSettle(companyId: string) {
+    return this.prisma.withTenant(companyId, async () => {
+      const payments = await this.prisma.externalPayment.findMany({
+        where: {
+          companyId,
+          advanceMovementId: { not: null },
+          settlementTransferId: null,
+        },
+        include: { onlineOrder: { select: { number: true } } },
+        orderBy: { approvedAt: 'asc' },
+      });
+      const items = await Promise.all(
+        payments.map(async (payment) => ({
+          id: payment.id,
+          orderNumber: payment.onlineOrder.number,
+          approvedAt: payment.approvedAt,
+          installments: payment.installments,
+          // Acima de 6x a taxa é do cliente: não há estimativa.
+          feeEstimated: payment.feeEstimated && !payment.feeAmount?.isZero(),
+          amount: await this.amountToSettle(this.prisma, payment),
+        })),
+      );
+      const open = items.filter((item) => item.amount.greaterThan(0));
+      return {
+        total: Prisma.Decimal.sum(0, ...open.map((i) => i.amount)).toFixed(2),
+        items: open.map((item) => ({
+          ...item,
+          amount: item.amount.toFixed(2),
+        })),
+      };
+    });
+  }
+
+  /** Pagamentos que pedem ação da equipe: divergência ou estorno sem par. */
+  async needingReview(companyId: string) {
+    return this.prisma.withTenant(companyId, async () => {
+      const payments = await this.prisma.externalPayment.findMany({
+        where: {
+          companyId,
+          approvedAt: { not: null },
+          OR: [
+            { divergence: { not: null }, refundNotifiedAt: null },
+            { advanceMovementId: { not: null } },
+          ],
+        },
+        include: { onlineOrder: { select: { number: true } } },
+        orderBy: { approvedAt: 'desc' },
+      });
+      const refunded = await this.refundedSales(
+        companyId,
+        payments.map((payment) => payment.saleId),
+      );
+      return payments
+        .map((payment) => ({
+          id: payment.id,
+          orderId: payment.onlineOrderId,
+          orderNumber: payment.onlineOrder.number,
+          paidAmount: payment.paidAmount?.toFixed(2) ?? null,
+          divergence: payment.divergence,
+          refundReview: refundReview(payment, refunded.has(payment.saleId)),
+        }))
+        .filter(
+          (item) =>
+            item.divergence !== null ||
+            item.refundReview === 'missing_in_erp' ||
+            item.refundReview === 'missing_in_provider',
+        );
+    });
+  }
+
+  /** A equipe viu o dinheiro cair e o aviso não veio (ADR-0024, item 7). */
+  async settleByStaff(
+    companyId: string,
+    userId: string,
+    paymentId: string,
+    now = new Date(),
+  ) {
+    return this.prisma.withTenant(companyId, async () => {
+      const payment = await this.lockPayment(companyId, paymentId);
+      if (payment.settlementTransferId) return { ok: true };
+      if (!payment.advanceMovementId)
+        throw new AppError(
+          'PAYMENT_NOT_SETTLEABLE',
+          'Este pagamento não foi confirmado no pedido, então não há valor a liberar.',
+          HttpStatus.CONFLICT,
+        );
+      const settled = await this.settle(this.prisma, payment, now, userId);
+      if (!settled.settlementTransferId)
+        throw new AppError(
+          'NOTHING_TO_SETTLE',
+          'O valor deste pagamento já foi reembolsado.',
+          HttpStatus.CONFLICT,
+        );
+      return { ok: true };
+    });
+  }
+
+  /**
+   * A equipe estornou pelo app do provedor (D26). Vale para o pagamento
+   * divergente e para o reembolso já registrado no ERP. Não move dinheiro.
+   */
+  async confirmRefundByStaff(
+    companyId: string,
+    userId: string,
+    paymentId: string,
+    now = new Date(),
+  ) {
+    return this.prisma.withTenant(companyId, async () => {
+      const payment = await this.lockPayment(companyId, paymentId);
+      if (payment.refundNotifiedAt) return { ok: true };
+      const refunded = await this.refundedSales(companyId, [payment.saleId]);
+      if (
+        !payment.approvedAt ||
+        (!payment.divergence && !refunded.has(payment.saleId))
+      )
+        throw new AppError(
+          'REFUND_NOT_EXPECTED',
+          'Cancele o pedido antes: o reembolso precisa estar registrado no ERP.',
+          HttpStatus.CONFLICT,
+        );
+      await this.prisma.externalPayment.update({
+        where: { id: payment.id },
+        data: { refundNotifiedAt: now },
+      });
+      await this.audit.record(this.prisma, {
+        companyId,
+        userId,
+        action: 'external_payment.refund_confirmed',
+        entityType: 'external_payment',
+        entityId: payment.id,
+        afterData: { refundNotifiedAt: now.toISOString() },
+      });
+      return { ok: true };
+    });
+  }
+
+  private async lockPayment(companyId: string, paymentId: string) {
+    if (UUID.test(paymentId))
+      await this.prisma
+        .$queryRaw`SELECT id FROM external_payments WHERE id = ${paymentId}::uuid FOR UPDATE`;
+    const payment = UUID.test(paymentId)
+      ? await this.prisma.externalPayment.findFirst({
+          where: { id: paymentId, companyId },
+        })
+      : null;
+    if (!payment)
+      throw new AppError(
+        'PAYMENT_NOT_FOUND',
+        'Pagamento não encontrado.',
+        HttpStatus.NOT_FOUND,
+      );
+    return payment;
+  }
+
+  private async refundedSales(companyId: string, saleIds: string[]) {
+    const refunds = await this.prisma.customerAdvanceMovement.findMany({
+      where: {
+        companyId,
+        customerAdvance: { saleId: { in: saleIds } },
+        type: { in: ['refund', 'refund_after_sale'] },
+      },
+      select: { customerAdvance: { select: { saleId: true } } },
+    });
+    return new Set(refunds.map((refund) => refund.customerAdvance.saleId));
+  }
+
+  /** Só o que a tela usa: sem ids do provedor nem link. */
+  private toStaff(payment: ExternalPayment, refundedInErp: boolean) {
+    return {
+      id: payment.id,
+      status: payment.status,
+      method: payment.method,
+      installments: payment.installments,
+      amount: payment.amount.toFixed(2),
+      paidAmount: payment.paidAmount?.toFixed(2) ?? null,
+      feeAmount: payment.feeAmount?.toFixed(2) ?? null,
+      feeEstimated: payment.feeEstimated,
+      netAmount: payment.netAmount?.toFixed(2) ?? null,
+      divergence: payment.divergence,
+      lastError: payment.lastError,
+      createdAt: payment.createdAt,
+      expiresAt: payment.expiresAt,
+      approvedAt: payment.approvedAt,
+      settledAt: payment.settledAt,
+      refundNotifiedAt: payment.refundNotifiedAt,
+      awaitingSettlement:
+        payment.advanceMovementId !== null &&
+        payment.settlementTransferId === null,
+      refundReview: refundReview(payment, refundedInErp),
+    };
+  }
+
+  async listForStaff(companyId: string, orderId: string) {
+    if (!UUID.test(orderId)) return [];
+    return this.prisma.withTenant(companyId, async () => {
+      const payments = await this.prisma.externalPayment.findMany({
+        where: { companyId, onlineOrderId: orderId },
+        orderBy: { createdAt: 'desc' },
+      });
+      const refunded = await this.refundedSales(
+        companyId,
+        payments.map((payment) => payment.saleId),
+      );
+      return Promise.all(
+        payments.map(async (payment) => {
+          const view = this.toStaff(payment, refunded.has(payment.saleId));
+          return view.awaitingSettlement &&
+            (await this.amountToSettle(this.prisma, payment)).lessThanOrEqualTo(
+              0,
+            )
+            ? { ...view, awaitingSettlement: false }
+            : view;
+        }),
+      );
+    });
+  }
+
+  // O que o provedor ainda vai depositar: o líquido menos o que já foi
+  // reembolsado enquanto o dinheiro estava "a liquidar".
+  private async amountToSettle(tx: Tx, payment: ExternalPayment) {
+    const credit = await tx.customerAdvanceMovement.findUniqueOrThrow({
+      where: { id: payment.advanceMovementId! },
+      select: { customerAdvanceId: true, financialAccountId: true },
+    });
+    const refunds = await tx.customerAdvanceMovement.aggregate({
+      where: {
+        customerAdvanceId: credit.customerAdvanceId,
+        financialAccountId: credit.financialAccountId,
+        type: { in: ['refund', 'refund_after_sale'] },
+      },
+      _sum: { amount: true },
+    });
+    return payment.netAmount!.sub(refunds._sum.amount ?? 0);
+  }
+
   // Liquidação (ADR-0007, item 3): o líquido sai da conta "a liquidar" e
   // entra no banco, sem receita nem despesa. Só para o que virou
   // adiantamento: o divergente não entrou na conta "a liquidar".
-  private async settle(tx: Tx, payment: ExternalPayment, settledAt: Date) {
+  // Já reembolsado por inteiro, não há o que transferir.
+  private async settle(
+    tx: Tx,
+    payment: ExternalPayment,
+    settledAt: Date,
+    userId?: string,
+  ): Promise<ExternalPayment> {
+    const amount = await this.amountToSettle(tx, payment);
+    if (amount.lessThanOrEqualTo(0)) return payment;
     const account = await tx.paymentProviderAccount.findUniqueOrThrow({
       where: {
         companyId_provider: {
@@ -644,7 +939,8 @@ export class ExternalPaymentsService {
       companyId: payment.companyId,
       fromAccountId,
       toAccountId: account.settlementAccountId,
-      amount: payment.netAmount!,
+      amount,
+      userId,
       reason: `Liquidação ${payment.provider} ${payment.externalId ?? payment.id}`,
       occurredAt: settledAt,
     });
