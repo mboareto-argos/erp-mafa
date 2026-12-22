@@ -16,13 +16,27 @@ export type ProviderCapabilities = {
   maxInstallments: number;
   refundApi: boolean;
   signedNotifications: boolean;
+  /** Meios em que o dinheiro cai na aprovação, sem aviso de liquidação. */
+  instantSettlement: ExternalPaymentMethod[];
   sandbox: boolean;
 };
 
+/** Segredos da conta da empresa no provedor. Nunca em log nem em erro. */
+export type ProviderCredentials = {
+  handle: string | null;
+  apiKey: string | null;
+};
+
 export type CreateChargeInput = {
+  credentials: ProviderCredentials;
+  /** Endereço do aviso, com o token da empresa (D25); nulo sem aviso. */
+  notificationUrl: string | null;
+  /** Para onde o cliente volta depois de pagar. */
+  returnUrl: string | null;
   paymentId: string;
   orderNumber: number;
   amount: Prisma.Decimal;
+  /** Até quantas parcelas a loja paga a taxa (D28). */
   maxInstallments: number;
   expiresAt: Date | null;
   description: string;
@@ -37,10 +51,17 @@ export type CreatedCharge = {
 /** O que o provedor diz da cobrança. É a única fonte do estado. */
 export type ProviderTransaction = {
   status: ExternalPaymentStatus;
-  /** Valor pago pelo cliente; nulo enquanto não houver pagamento. */
+  /** Valor cobrado, que precisa ser o do pedido (ADR-0024, item 4). */
+  chargedAmount: Prisma.Decimal | null;
+  /**
+   * Valor pago pelo cliente; nulo enquanto não houver pagamento. Passa do
+   * cobrado quando a taxa do parcelamento é dele.
+   */
   paidAmount: Prisma.Decimal | null;
   /** Tarifa informada pelo provedor; nula quando ele não informa (D27). */
   feeAmount: Prisma.Decimal | null;
+  /** A taxa desta venda é do cliente: a loja recebe o valor cobrado. */
+  feePaidByCustomer: boolean;
   method: ExternalPaymentMethod | null;
   installments: number | null;
   approvedAt: Date | null;
@@ -51,13 +72,21 @@ export type ProviderTransaction = {
 };
 
 export type ChargeRef = {
+  credentials: ProviderCredentials;
   externalId: string | null;
   providerData: ProviderData;
 };
 
-/** Aviso recebido: só diz qual cobrança consultar, nunca o estado. */
+export type NotificationEvent = 'paid' | 'settled' | 'refunded';
+
+/**
+ * Aviso recebido: diz qual cobrança consultar, nunca que ela foi paga. O
+ * evento só vale para liquidação e estorno de cobrança já confirmada pela
+ * consulta (ADR-0024, itens 7 e 8); nulo quando o provedor não o informa.
+ */
 export type NotificationRef = {
   externalId: string;
+  event: NotificationEvent | null;
   providerData?: ProviderData;
 };
 

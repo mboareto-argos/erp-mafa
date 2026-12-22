@@ -3,23 +3,31 @@ import { CashFlowModule } from '../../cash-flow/cash-flow.module';
 import { SalesModule } from '../../sales/sales.module';
 import { TenancyModule } from '../../tenancy/tenancy.module';
 import { ExternalPaymentsService } from './external-payments.service';
+import { InfinitePayProvider } from './infinitepay-provider';
+import { PaymentNotificationsController } from './payment-notifications.controller';
+import { PaymentNotificationsService } from './payment-notifications.service';
 import { FakePaymentProvider } from './fake-payment-provider';
 import { PAYMENT_PROVIDERS, type PaymentProvider } from './payment-provider';
 
 // Fase 4 (ADR-0007): pagamento online pelo provedor. O adaptador falso só
-// existe fora de produção; o da InfinitePay entra no PR-C.
+// existe fora de produção.
 const fakeAllowed = process.env.NODE_ENV !== 'production';
 
 @Module({
   imports: [TenancyModule, SalesModule, CashFlowModule],
+  controllers: [PaymentNotificationsController],
   providers: [
+    InfinitePayProvider,
     ...(fakeAllowed ? [FakePaymentProvider] : []),
     {
       provide: PAYMENT_PROVIDERS,
       useFactory: (...providers: PaymentProvider[]) => providers,
-      inject: fakeAllowed ? [FakePaymentProvider] : [],
+      inject: fakeAllowed
+        ? [InfinitePayProvider, FakePaymentProvider]
+        : [InfinitePayProvider],
     },
     ExternalPaymentsService,
+    PaymentNotificationsService,
   ],
   exports: [ExternalPaymentsService],
 })

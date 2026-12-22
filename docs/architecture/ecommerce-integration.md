@@ -819,7 +819,8 @@ registra as condições e libera o PR-C. O que só se confirma com pagamento rea
   - o registro manual de pagamento (D17) continua, para Pix direto e para quando o
     provedor falhar.
 - **C:** adaptador da InfinitePay:
-  - criação do link com o número do pedido como `order_nsu`;
+  - criação do link com o número do pedido e o início do id da cobrança no `order_nsu`, porque
+    um pedido pode ter mais de um link;
   - rota de aviso com um token secreto por empresa no endereço, porque o aviso não é
     assinado (D25);
   - consulta obrigatória antes de qualquer efeito; aviso repetido não gera novo efeito
@@ -933,8 +934,9 @@ Fase 3").
 A Fase 3 foi concluída com os PRs #39 a #46, publicados em produção pelo Release. A
 próxima etapa é a Fase 4 (gateway): o plano está proposto na seção 6 ("Plano da Fase 4")
 e foi aprovado em 11/12/2026. O PR-B (pagamento externo sem provedor real) está em produção,
-e o ADR-0024 fixou as condições da InfinitePay. A seguir: PR-C (adaptador) e PR-D (rotas do
-canal e telas).
+o ADR-0024 fixou as condições da InfinitePay e o PR-C fez o adaptador. A seguir: PR-D (rotas
+do canal e telas), que precisa incluir a liquidação à mão do cartão, porque a documentação não
+diz como o aviso `settled` se identifica.
 
 ## Fontes consultadas (gateways)
 - InfinitePay: [documentação do Checkout](https://www.infinitepay.io/checkout-documentacao),

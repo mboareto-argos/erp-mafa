@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
 import {
   Prisma,
@@ -10,7 +11,11 @@ import { PrismaService } from '../../../prisma/prisma.service';
 import { AuditService } from '../../audit/audit.service';
 import { TransfersService } from '../../cash-flow/transfers/transfers.service';
 import { OnlineOrdersService } from '../../sales/orders/online-orders.service';
-import { estimateFee, feeScheduleSchema } from './fee-schedule';
+import {
+  estimateFee,
+  feeScheduleSchema,
+  missingInstallments,
+} from './fee-schedule';
 import {
   PAYMENT_PROVIDERS,
   type PaymentProvider,
@@ -35,9 +40,12 @@ export type ConfigureProviderInput = {
   feeSchedule: unknown;
   maxInstallments: number;
   active?: boolean;
+  /** InfinitePay: InfiniteTag e chave da API. Sem valor, mantém o atual. */
+  handle?: string;
+  apiKey?: string;
 };
 
-// Fase 4, PR-B (ADR-0007; plano da Fase 4, D24, D27 e D31): cobrança do
+// Fase 4, PR-B e PR-C (ADR-0007, ADR-0024; D24, D27 e D31): cobrança do
 // pedido online no provedor, confirmação pela consulta e liquidação.
 //
 // Regras:
@@ -46,6 +54,8 @@ export type ConfigureProviderInput = {
 //   aplicado com a cobrança travada, comparando com o que já foi gravado;
 // - cada efeito (adiantamento, transição, liquidação) acontece uma vez só:
 //   `advance_movement_id` e `settlement_transfer_id` são únicos;
+// - a exceção é o aviso de liquidação do cartão, que a consulta não informa:
+//   só vale para cobrança já confirmada (ADR-0024, item 7);
 // - o que impede a confirmação (valor diferente, pedido vencido ou já pago)
 //   vira `divergence`, sem erro e sem dinheiro no adiantamento.
 @Injectable()
@@ -90,6 +100,29 @@ export class ExternalPaymentsService {
         HttpStatus.BAD_REQUEST,
         'maxInstallments',
       );
+    if (missingInstallments(feeSchedule.data, input.maxInstallments).length > 0)
+      throw new AppError(
+        'INVALID_FEE_SCHEDULE',
+        'Informe a taxa de cada parcela que a loja vai pagar.',
+        HttpStatus.BAD_REQUEST,
+        'feeSchedule',
+      );
+    const handle = input.handle?.trim().replace(/^\$/, '');
+    const apiKey = input.apiKey?.trim();
+    if (handle !== undefined && !/^[\w.-]{1,60}$/.test(handle))
+      throw new AppError(
+        'INVALID_PROVIDER_CREDENTIALS',
+        'InfiniteTag inválida.',
+        HttpStatus.BAD_REQUEST,
+        'handle',
+      );
+    if (apiKey !== undefined && !/^[\x21-\x7e]{8,200}$/.test(apiKey))
+      throw new AppError(
+        'INVALID_PROVIDER_CREDENTIALS',
+        'Chave da API inválida.',
+        HttpStatus.BAD_REQUEST,
+        'apiKey',
+      );
     return this.prisma.withTenant(companyId, async () => {
       const [method, settlement] = await Promise.all([
         this.prisma.paymentMethod.findFirst({
@@ -120,18 +153,41 @@ export class ExternalPaymentsService {
           HttpStatus.BAD_REQUEST,
           'settlementAccountId',
         );
+      const key = {
+        companyId_provider: { companyId, provider: input.provider },
+      };
+      const current = await this.prisma.paymentProviderAccount.findUnique({
+        where: key,
+      });
+      const active = input.active ?? true;
+      if (
+        input.provider === 'infinitepay' &&
+        active &&
+        !((handle ?? current?.handle) && (apiKey ?? current?.apiKey))
+      )
+        throw new AppError(
+          'INVALID_PROVIDER_CREDENTIALS',
+          'Informe a InfiniteTag e a chave da API da InfinitePay.',
+          HttpStatus.BAD_REQUEST,
+          'apiKey',
+        );
       const data = {
+        ...(handle !== undefined ? { handle } : {}),
+        ...(apiKey !== undefined ? { apiKey } : {}),
         paymentMethodId: method.id,
         settlementAccountId: settlement.id,
         feeSchedule: feeSchedule.data,
         maxInstallments: input.maxInstallments,
-        active: input.active ?? true,
+        active,
       };
       const account = await this.prisma.paymentProviderAccount.upsert({
-        where: {
-          companyId_provider: { companyId, provider: input.provider },
+        where: key,
+        create: {
+          companyId,
+          provider: input.provider,
+          webhookToken: randomBytes(32).toString('base64url'),
+          ...data,
         },
-        create: { companyId, provider: input.provider, ...data },
         update: data,
       });
       await this.audit.record(this.prisma, {
@@ -146,9 +202,11 @@ export class ExternalPaymentsService {
           settlementAccountId: account.settlementAccountId,
           maxInstallments: account.maxInstallments,
           active: account.active,
+          // Só se a chave mudou, nunca o valor.
+          apiKeyChanged: apiKey !== undefined,
         },
       });
-      return account;
+      return toPublicAccount(account);
     });
   }
 
@@ -158,7 +216,12 @@ export class ExternalPaymentsService {
    * Cobrança do pedido no provedor. Reaproveita a pendente que ainda vale;
    * a nova vence junto com a reserva do pedido (D31).
    */
-  async startCharge(companyId: string, orderId: string, now = new Date()) {
+  async startCharge(
+    companyId: string,
+    orderId: string,
+    now = new Date(),
+    returnUrl: string | null = null,
+  ) {
     const prepared = await this.prisma.withTenant(companyId, async () => {
       const account = await this.activeAccount(companyId);
       const { order, open } = await this.orders.chargeable(
@@ -199,6 +262,9 @@ export class ExternalPaymentsService {
     const provider = this.provider(account.provider);
     try {
       const created = await provider.createCharge({
+        credentials: account,
+        notificationUrl: this.notificationUrl(account),
+        returnUrl,
         paymentId: payment.id,
         orderNumber,
         amount: payment.amount,
@@ -241,14 +307,30 @@ export class ExternalPaymentsService {
 
   // ---------------------------------------------------------- consulta
 
-  /** Pagamentos do pedido, do mais novo para o mais antigo. */
+  /**
+   * Pagamentos do pedido, do mais novo para o mais antigo. `refundReview`
+   * compara o estorno avisado pelo provedor com o reembolso do ERP (D26).
+   */
   listForOrder(companyId: string, orderId: string) {
-    return this.prisma.withTenant(companyId, () =>
-      this.prisma.externalPayment.findMany({
+    return this.prisma.withTenant(companyId, async () => {
+      const payments = await this.prisma.externalPayment.findMany({
         where: { companyId, onlineOrderId: orderId },
         orderBy: { createdAt: 'desc' },
-      }),
-    );
+      });
+      const refunds = payments.length
+        ? await this.prisma.customerAdvanceMovement.count({
+            where: {
+              companyId,
+              customerAdvance: { saleId: payments[0].saleId },
+              type: { in: ['refund', 'refund_after_sale'] },
+            },
+          })
+        : 0;
+      return payments.map((payment) => ({
+        ...payment,
+        refundReview: refundReview(payment, refunds > 0),
+      }));
+    });
   }
 
   /** Acha a cobrança pelo id do provedor (aviso recebido, PR-C). */
@@ -269,15 +351,34 @@ export class ExternalPaymentsService {
   /**
    * Consulta o provedor e aplica o que mudou. É o único caminho para o
    * dinheiro do provedor entrar no ERP; repetir não gera novo efeito.
+   *
+   * `refs`: ids da transação vindos do aviso ou da volta do cliente. Só são
+   * gravados quando a consulta confirma o pagamento com eles.
    */
-  async sync(companyId: string, paymentId: string, now = new Date()) {
-    const payment = UUID.test(paymentId)
-      ? await this.prisma.withTenant(companyId, () =>
-          this.prisma.externalPayment.findFirst({
-            where: { id: paymentId, companyId },
-          }),
-        )
-      : null;
+  async sync(
+    companyId: string,
+    paymentId: string,
+    now = new Date(),
+    refs: ProviderData = {},
+  ) {
+    const { payment, account } = await this.prisma.withTenant(
+      companyId,
+      async () => {
+        const payment = UUID.test(paymentId)
+          ? await this.prisma.externalPayment.findFirst({
+              where: { id: paymentId, companyId },
+            })
+          : null;
+        const account = payment
+          ? await this.prisma.paymentProviderAccount.findUnique({
+              where: {
+                companyId_provider: { companyId, provider: payment.provider },
+              },
+            })
+          : null;
+        return { payment, account };
+      },
+    );
     if (!payment)
       throw new AppError(
         'PAYMENT_NOT_FOUND',
@@ -286,9 +387,14 @@ export class ExternalPaymentsService {
       );
     if (!payment.externalId && !payment.checkoutUrl) return payment;
 
+    const providerData = {
+      ...((payment.providerData ?? {}) as ProviderData),
+      ...refs,
+    };
     const snapshot = await this.provider(payment.provider).getTransaction({
+      credentials: account ?? { handle: null, apiKey: null },
       externalId: payment.externalId,
-      providerData: (payment.providerData ?? {}) as ProviderData,
+      providerData,
     });
 
     return this.prisma.withTenant(companyId, async () => {
@@ -300,7 +406,53 @@ export class ExternalPaymentsService {
       const locked = await this.prisma.externalPayment.findUniqueOrThrow({
         where: { id: payment.id },
       });
-      return this.apply(this.prisma, locked, snapshot, now);
+      const firstApproval =
+        PAID_STATES.has(snapshot.status) && !locked.approvedAt;
+      const applied = await this.apply(this.prisma, locked, snapshot, now);
+      return firstApproval && Object.keys(refs).length > 0
+        ? this.prisma.externalPayment.update({
+            where: { id: applied.id },
+            data: { providerData },
+          })
+        : applied;
+    });
+  }
+
+  /**
+   * Aviso de liquidação ou de estorno (ADR-0024, itens 7 e 8). Só tem efeito
+   * em cobrança já confirmada pela consulta, e uma vez só. O estorno apenas
+   * marca a cobrança para conferência: nenhum dinheiro se move no ERP.
+   */
+  async applyNotice(
+    companyId: string,
+    paymentId: string,
+    event: 'settled' | 'refunded',
+    now = new Date(),
+  ) {
+    return this.prisma.withTenant(companyId, async () => {
+      await this.prisma
+        .$queryRaw`SELECT id FROM external_payments WHERE id = ${paymentId}::uuid FOR UPDATE`;
+      const payment = await this.prisma.externalPayment.findFirstOrThrow({
+        where: { id: paymentId, companyId },
+      });
+      if (!payment.approvedAt) return payment;
+      if (event === 'settled')
+        return payment.advanceMovementId && !payment.settlementTransferId
+          ? this.settle(this.prisma, payment, now)
+          : payment;
+      if (payment.refundNotifiedAt) return payment;
+      const updated = await this.prisma.externalPayment.update({
+        where: { id: payment.id },
+        data: { refundNotifiedAt: now },
+      });
+      await this.audit.record(this.prisma, {
+        companyId,
+        action: 'external_payment.refund_notified',
+        entityType: 'external_payment',
+        entityId: payment.id,
+        afterData: { refundNotifiedAt: now.toISOString() },
+      });
+      return updated;
     });
   }
 
@@ -333,12 +485,16 @@ export class ExternalPaymentsService {
         );
     }
 
-    if (
-      snapshot.settledAt &&
-      current.advanceMovementId &&
-      !current.settlementTransferId
-    )
-      current = await this.settle(tx, current, snapshot.settledAt);
+    // Pix cai na hora: liquida junto com a aprovação (ADR-0024, item 7).
+    const instant =
+      current.method !== null &&
+      this.provider(current.provider)
+        .capabilities()
+        .instantSettlement.includes(current.method);
+    const settledAt =
+      snapshot.settledAt ?? (instant ? current.approvedAt : null);
+    if (settledAt && current.advanceMovementId && !current.settlementTransferId)
+      current = await this.settle(tx, current, settledAt);
 
     // Estorno e contestação: aqui só o registro. O reembolso do pedido é
     // feito pela equipe (D26, ADR-0014); a conferência dos dois é do PR-C.
@@ -385,27 +541,34 @@ export class ExternalPaymentsService {
         },
       },
     });
+    // ADR-0024, item 4: o cobrado precisa ser o do pedido. O pago pode passar
+    // dele, quando a taxa do parcelamento é do cliente, e a diferença não
+    // entra no ERP.
     const paidAmount = snapshot.paidAmount ?? payment.amount;
-    const estimated = estimateFee(
-      feeScheduleSchema.parse(account.feeSchedule),
-      snapshot.method,
-      snapshot.installments,
-      paidAmount,
-    );
+    const charged = snapshot.chargedAmount ?? paidAmount;
+    const estimated = snapshot.feePaidByCustomer
+      ? new Prisma.Decimal(0)
+      : estimateFee(
+          feeScheduleSchema.parse(account.feeSchedule),
+          snapshot.method,
+          snapshot.installments,
+          charged,
+        );
     const fee = snapshot.feeAmount ?? estimated ?? new Prisma.Decimal(0);
     const feeEstimated = snapshot.feeAmount === null;
 
     let divergence: string | null = null;
     let advanceMovementId: string | null = null;
-    if (!paidAmount.equals(payment.amount)) divergence = 'amount_mismatch';
-    else if (fee.greaterThan(paidAmount)) divergence = 'invalid_fee';
+    if (!charged.equals(payment.amount) || paidAmount.lessThan(charged))
+      divergence = 'amount_mismatch';
+    else if (fee.greaterThan(charged)) divergence = 'invalid_fee';
     else {
       const result = await this.orders.applyGatewayPayment(
         tx,
         payment.companyId,
         payment.onlineOrderId,
         {
-          amount: paidAmount,
+          amount: charged,
           paymentMethodId: account.paymentMethodId,
           feeAmount: fee,
           reference: `${payment.provider}:${payment.externalId ?? payment.id}`,
@@ -426,7 +589,7 @@ export class ExternalPaymentsService {
         paidAmount,
         feeAmount: fee,
         feeEstimated,
-        netAmount: paidAmount.sub(fee),
+        netAmount: charged.sub(fee),
         advanceMovementId,
         divergence,
       },
@@ -441,6 +604,7 @@ export class ExternalPaymentsService {
       beforeData: { status: payment.status },
       afterData: {
         status: 'approved',
+        chargedAmount: charged.toString(),
         paidAmount: paidAmount.toString(),
         expected: payment.amount.toString(),
         feeAmount: fee.toString(),
@@ -512,6 +676,19 @@ export class ExternalPaymentsService {
     return account;
   }
 
+  // Provedor real sem endereço de aviso não cobra: o pagamento chegaria sem o
+  // ERP saber. O falso, dos testes, não precisa dele.
+  private notificationUrl(account: PaymentProviderAccount) {
+    const base = process.env.API_PUBLIC_URL?.trim().replace(/\/+$/, '');
+    if (!base || !account.webhookToken) {
+      if (account.provider === 'fake') return null;
+      throw new Error('API_PUBLIC_URL não configurada para receber avisos.');
+    }
+    if (!base.startsWith('https://') && process.env.NODE_ENV === 'production')
+      throw new Error('API_PUBLIC_URL precisa ser https://.');
+    return `${base}/api/v1/payment-notifications/${account.provider}/${account.companyId}/${account.webhookToken}`;
+  }
+
   private provider(id: PaymentProviderId) {
     const provider = this.providers.get(id);
     if (!provider)
@@ -532,6 +709,30 @@ export class ExternalPaymentsService {
       expiresAt: payment.expiresAt?.toISOString() ?? null,
     };
   }
+}
+
+export type RefundReview =
+  'none' | 'missing_in_erp' | 'missing_in_provider' | 'ok';
+
+function refundReview(
+  payment: ExternalPayment,
+  refundedInErp: boolean,
+): RefundReview {
+  const notified = payment.refundNotifiedAt !== null;
+  // Divergente não virou adiantamento: não há reembolso a registrar no ERP.
+  if (!payment.advanceMovementId) return notified ? 'ok' : 'none';
+  if (notified) return refundedInErp ? 'ok' : 'missing_in_erp';
+  return refundedInErp ? 'missing_in_provider' : 'none';
+}
+
+/** Conta do provedor sem os segredos. */
+function toPublicAccount(account: PaymentProviderAccount) {
+  const { apiKey, webhookToken, ...rest } = account;
+  return {
+    ...rest,
+    hasApiKey: apiKey !== null,
+    hasWebhookToken: webhookToken !== null,
+  };
 }
 
 function describe(error: unknown) {

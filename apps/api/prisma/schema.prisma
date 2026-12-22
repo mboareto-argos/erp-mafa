@@ -104,6 +104,7 @@ model Company {
   outboxEvents               OutboxEvent[]
   paymentProviderAccounts    PaymentProviderAccount[]
   externalPayments           ExternalPayment[]
+  paymentNotifications       PaymentNotification[]
   inventoryCountItems        InventoryCountItem[]
   suppliers                  Supplier[]
   purchases                  Purchase[]
@@ -2396,7 +2397,13 @@ model PaymentProviderAccount {
   // Tabela contratada (D27), usada quando o provedor não informa a tarifa:
   // { pix: { rate, fixed }, credit_card: { "1": { rate, fixed }, ... } }.
   feeSchedule         Json              @map("fee_schedule")
+  // Até quantas parcelas a loja paga a taxa (D28).
   maxInstallments     Int               @default(1) @map("max_installments")
+  // Segredos (Fase 4, PR-C): nunca saem em resposta, auditoria ou log.
+  handle              String?
+  apiKey              String?           @map("api_key")
+  // Vai no endereço do aviso, que não é assinado (D25).
+  webhookToken        String?           @map("webhook_token")
   active              Boolean           @default(true)
   createdAt           DateTime          @default(now()) @map("created_at")
   updatedAt           DateTime          @updatedAt @map("updated_at")
@@ -2436,17 +2443,51 @@ model ExternalPayment {
   expiresAt            DateTime?              @map("expires_at")
   approvedAt           DateTime?              @map("approved_at")
   settledAt            DateTime?              @map("settled_at")
+  // O provedor avisou um estorno: conferir com o reembolso do ERP (D26).
+  refundNotifiedAt     DateTime?              @map("refund_notified_at")
   // Efeitos já aplicados: garantem que cada um acontece uma vez só.
   advanceMovementId    String?                @unique @map("advance_movement_id") @db.Uuid
   settlementTransferId String?                @unique @map("settlement_transfer_id") @db.Uuid
   createdAt            DateTime               @default(now()) @map("created_at")
   updatedAt            DateTime               @updatedAt @map("updated_at")
 
-  company     Company     @relation(fields: [companyId], references: [id])
-  onlineOrder OnlineOrder @relation(fields: [onlineOrderId], references: [id])
+  company       Company               @relation(fields: [companyId], references: [id])
+  onlineOrder   OnlineOrder           @relation(fields: [onlineOrderId], references: [id])
+  notifications PaymentNotification[]
 
   @@unique([companyId, provider, externalId])
   @@index([companyId, onlineOrderId])
   @@index([companyId, status])
   @@map("external_payments")
+}
+
+enum PaymentNotificationStatus {
+  received
+  processed
+  ignored
+  failed
+}
+
+// Inbox dos avisos do provedor (Fase 4, PR-C; ADR-0013). Guarda o resumo do
+// corpo e os nomes dos campos, nunca os valores, que podem ter dado pessoal.
+model PaymentNotification {
+  id                String                    @id @default(uuid()) @db.Uuid
+  companyId         String                    @map("company_id") @db.Uuid
+  provider          PaymentProviderId
+  externalPaymentId String?                   @map("external_payment_id") @db.Uuid
+  bodyHash          String                    @map("body_hash")
+  event             String?
+  fields            String[]
+  status            PaymentNotificationStatus @default(received)
+  attempts          Int                       @default(1)
+  lastError         String?                   @map("last_error")
+  receivedAt        DateTime                  @default(now()) @map("received_at")
+  processedAt       DateTime?                 @map("processed_at")
+
+  company         Company          @relation(fields: [companyId], references: [id])
+  externalPayment ExternalPayment? @relation(fields: [externalPaymentId], references: [id])
+
+  @@unique([companyId, provider, bodyHash])
+  @@index([externalPaymentId])
+  @@map("payment_notifications")
 }

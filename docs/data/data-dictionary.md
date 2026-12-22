@@ -1514,9 +1514,10 @@ paginação, contagem por estado) e `POST /integrations/events/:id/retry` (só `
 `pending` com tentativas zeradas, ou `discarded` se já houver pendente do mesmo assunto).
 Auditoria: `outbox_event.retried`.
 
-### `payment_provider_accounts` e `external_payments` (Fase 4, PR-B)
+### `payment_provider_accounts`, `external_payments` e `payment_notifications` (Fase 4, PR-B e PR-C)
 Pagamento online pelo provedor (ADR-0007; plano da Fase 4, D23 a D31), migration
-`20261218120000_external_payments`. Só tabelas e tipos novos. RLS `tenant_isolation` nas duas;
+`20261218120000_external_payments`; segredos, inbox e estorno avisado (ADR-0024) na migration
+`20261222120000_infinitepay_notifications`. RLS `tenant_isolation` nas três;
 o papel `erp_mafa_app` tem `SELECT`, `INSERT` e `UPDATE` (sem `DELETE`).
 
 **`payment_provider_accounts`**: provedor configurado por empresa (D23: um só ativo).
@@ -1529,7 +1530,10 @@ o papel `erp_mafa_app` tem `SELECT`, `INSERT` e `UPDATE` (sem `DELETE`).
 | payment_method_id | uuid FK → payment_methods | forma ligada à conta "a liquidar" do provedor, onde o adiantamento entra |
 | settlement_account_id | uuid FK → financial_accounts | conta do banco que recebe a liquidação; diferente da conta "a liquidar" |
 | fee_schedule | jsonb | tabela contratada (D27): `{ pix: { rate, fixed }, credit_card: { "1": { rate, fixed }, … } }`, `rate` em %; usada quando o provedor não informa a tarifa |
-| max_installments | int | até quantas parcelas a loja paga a taxa (D28: 6); CHECK entre 1 e 12 |
+| max_installments | int | até quantas parcelas a loja paga a taxa (D28: 6); CHECK entre 1 e 12; `fee_schedule` precisa ter a taxa de cada uma |
+| handle | text? | InfiniteTag da conta, sem o `$` |
+| api_key | text? | **segredo**: chave da API do provedor; nunca sai em resposta, auditoria ou log |
+| webhook_token | text? | **segredo**: token no endereço do aviso, gerado pelo ERP (D25) |
 | active | bool | |
 | created_at / updated_at | timestamp | |
 
@@ -1543,20 +1547,21 @@ da consulta ao provedor, nunca do conteúdo de um aviso.
 | provider | enum `PaymentProviderId` | |
 | online_order_id | uuid FK → online_orders | |
 | sale_id | uuid | venda do pedido |
-| external_id | text? | id da cobrança no provedor; único com `company_id` e `provider` |
+| external_id | text? | id da cobrança no provedor (InfinitePay: o `order_nsu`, `<número do pedido>-<início do id da cobrança>`); único com `company_id` e `provider` |
 | checkout_url | text? | página de pagamento entregue ao site |
 | status | enum `ExternalPaymentStatus` | `pending`, `approved`, `refused`, `expired`, `refunded`, `partially_refunded`, `chargeback`; no máximo uma `pending` por pedido (índice único parcial) |
 | method / installments | enum `ExternalPaymentMethod`? / int? | `pix` ou `credit_card`, parcelas (CHECK entre 1 e 12) |
 | amount | numeric(14,2) | valor cobrado: o total em aberto do pedido |
-| paid_amount | numeric(14,2)? | valor pago, segundo o provedor |
+| paid_amount | numeric(14,2)? | valor pago, segundo o provedor; passa de `amount` quando a taxa do parcelamento é do cliente |
 | fee_amount / fee_estimated | numeric(14,2)? / bool | tarifa; `fee_estimated` quando veio da tabela, não do provedor (D27) |
-| net_amount | numeric(14,2)? | pago menos tarifa; valor da liquidação |
+| net_amount | numeric(14,2)? | cobrado menos tarifa; valor da liquidação |
 | refunded_amount | numeric(14,2) | estornado, segundo o provedor |
 | divergence | text? | por que a aprovação não confirmou o pedido: `amount_mismatch`, `order_expired`, `order_not_payable`, `invalid_fee` |
 | last_error | text? | falha ao criar a cobrança |
-| provider_data | jsonb? | dados do provedor para a consulta |
+| provider_data | jsonb? | dados do provedor para a consulta (InfinitePay: `assuredInstallments` na criação; `slug` e `transactionNsu` só depois de confirmados pela consulta) |
 | expires_at | timestamp? | vence junto com a reserva do pedido (D31) |
-| approved_at / settled_at | timestamp? | |
+| approved_at / settled_at | timestamp? | no Pix da InfinitePay, a liquidação é na aprovação; no cartão, no aviso `settled` |
+| refund_notified_at | timestamp? | o provedor avisou um estorno; conferir com o reembolso do ERP (D26) |
 | advance_movement_id | uuid? único | crédito do adiantamento gerado (uma vez só) |
 | settlement_transfer_id | uuid? único | transferência da liquidação (uma vez só) |
 | created_at / updated_at | timestamp | |
@@ -1564,11 +1569,28 @@ da consulta ao provedor, nunca do conteúdo de um aviso.
 Índices: `(company_id, online_order_id)`, `(company_id, status)` e o único parcial
 `(online_order_id) WHERE status = 'pending'`. CHECK: valores não negativos e `amount` > 0.
 
+**`payment_notifications`**: inbox dos avisos do provedor. Não guarda os valores recebidos,
+que podem ter dado pessoal.
+
+| Coluna | Tipo | Notas |
+|---|---|---|
+| id | uuid PK | |
+| company_id | uuid FK → companies | único com `provider` e `body_hash` |
+| provider | enum `PaymentProviderId` | |
+| external_payment_id | uuid? FK → external_payments | nulo quando a cobrança não foi achada |
+| body_hash | text | SHA-256 do corpo; o aviso repetido só soma em `attempts` |
+| event | text? | `paid`, `settled` ou `refunded`; nulo quando o aviso não informa |
+| fields | text[] | nomes dos campos recebidos |
+| status | enum `PaymentNotificationStatus` | `received`, `processed`, `ignored` (sem cobrança), `failed` (consulta não confirmou; o provedor reenvia) |
+| attempts / last_error | int / text? | |
+| received_at / processed_at | timestamp / timestamp? | |
+
 Efeitos no financeiro: a aprovação conferida cria o crédito do adiantamento na conta da forma
 do provedor (origem `customer_advance`, líquido da tarifa) e leva o pedido a `paid`; a
 liquidação gera uma `transfers` da conta "a liquidar" para `settlement_account_id`, sem receita
 nem despesa. Auditoria: `payment_provider.configured`, `external_payment.approved`,
-`external_payment.divergence` e `external_payment.status_changed`.
+`external_payment.divergence`, `external_payment.status_changed` e
+`external_payment.refund_notified`.
 
 ## Infraestrutura
 
