@@ -1529,7 +1529,7 @@ o papel `erp_mafa_app` tem `SELECT`, `INSERT` e `UPDATE` (sem `DELETE`).
 | payment_method_id | uuid FK → payment_methods | forma ligada à conta "a liquidar" do provedor, onde o adiantamento entra |
 | settlement_account_id | uuid FK → financial_accounts | conta do banco que recebe a liquidação; diferente da conta "a liquidar" |
 | fee_schedule | jsonb | tabela contratada (D27): `{ pix: { rate, fixed }, credit_card: { "1": { rate, fixed }, … } }`, `rate` em %; usada quando o provedor não informa a tarifa |
-| max_installments | int | parcelas oferecidas (D28: 3); CHECK entre 1 e 12 |
+| max_installments | int | até quantas parcelas a loja paga a taxa (D28: 6); CHECK entre 1 e 12 |
 | active | bool | |
 | created_at / updated_at | timestamp | |
 

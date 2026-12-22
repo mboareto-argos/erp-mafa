@@ -46,9 +46,10 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
 
 ### Bloco 35 — Fase 4: comparativo de provedores e plano do gateway
 
-- **Período:** 2026-12-11 (em andamento)
+- **Período:** 2026-12-11 a 2026-12-22 (em andamento)
 - **Status:** em andamento; plano e decisões D23 a D31 aprovados pelo proprietário em
-  2026-12-11 ("Aprovo tudo"); aguardando a proposta por escrito da InfinitePay
+  2026-12-11 ("Aprovo tudo"); condições da InfinitePay confirmadas em 2026-12-22; PR-B em
+  produção
 - **Objetivo:** preparar a escolha do provedor de pagamento e o plano da Fase 4.
 - **Modificado:** só documentação.
   - `docs/architecture/ecommerce-integration.md`: seção 5, "Revisão de 11/12/2026", com
@@ -75,10 +76,18 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
   estimada, liquidação única e consulta repetida sem efeito; tarifa real; divergências de
   valor, pedido já pago e pedido vencido; recusa e nova tentativa; provedor fora do ar e
   configuração inválida; isolamento e RLS) e teste unitário da tabela de tarifas.
+  - **PR-A:** ADR-0024 com as condições da conta que a MAFA já usa (cartão em 1 dia útil, Pix
+    na hora e sem taxa, taxas de 1x a 7x da tela do app). O proprietário mudou a D28 de 3x
+    para 6x sem juros. A releitura da documentação do Checkout mostrou que não dá para
+    limitar as parcelas (até 12x sempre aparece) e que o valor pago pode passar do cobrado.
+    Só documentação.
 - **Pendências / retomada:**
-  - proprietário envia o roteiro à InfinitePay e guarda a resposta por escrito;
-  - com a resposta, o PR-A escreve o ADR-0024; depois, PR-C (adaptador da InfinitePay) e
-    PR-D (rotas do canal e telas), em paralelo, e o PR-E (validação com R$ 1,00).
+  - PR-C (adaptador da InfinitePay): separar valor cobrado e valor pago na porta do provedor.
+    Hoje `ExternalPaymentsService` marcaria um pagamento de 7x ou mais como
+    `amount_mismatch` (ADR-0024, item 4);
+  - PR-D (rotas do canal e telas), que pode andar em paralelo com o PR-C;
+  - PR-E (validação com pagamento real), com os pontos de
+    `docs/operations/negociacao-gateway.md`.
 
 ### Bloco 34 — Fase 3 da integração: preços, disponibilidade e pedidos
 

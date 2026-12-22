@@ -36,7 +36,7 @@ atendidos.**
 | --- | --- | --- | --- |
 | ADR-001 | [ADR-0005](decisions/0005-disponibilidade-e-encomendas.md) | Disponibilidade comercial e venda por encomenda | Aceito; receita e adiantamento definidos no ADR-0021 |
 | ADR-002 | [ADR-0006](decisions/0006-decants-por-fracionamento.md) | Decants por fracionamento | Aceito; perda como custo da operação (ADR-0021) |
-| ADR-003 | [ADR-0007](decisions/0007-gateway-de-pagamento.md) | Gateway desacoplado | Proposto: arquitetura aceita, provedor pendente |
+| ADR-003 | [ADR-0007](decisions/0007-gateway-de-pagamento.md) | Gateway desacoplado | Arquitetura aceita; provedor definido no ADR-0024 |
 | ADR-004 | [ADR-0008](decisions/0008-api-de-integracao-por-canal.md) | API de integração por canal | Aceito |
 | ADR-005 | [ADR-0009](decisions/0009-catalogo-e-inteligencia-olfativa.md) | Catálogo e inteligência olfativa | Aceito; listas e escalas dependem da curadoria |
 | ADR-006 | [ADR-0010](decisions/0010-nota-fiscal-fora-do-mvp.md) | Nota fiscal fora do MVP | Adiado; o proprietário decidiu vender só com recibo (08/12/2026) |
@@ -52,6 +52,8 @@ atendidos.**
 | Operação | [ADR-0020](decisions/0020-pipeline-de-release.md) | Pipeline de release: homologação automática e produção com aprovação | Aceito |
 | Fase 3 | [ADR-0021](decisions/0021-regras-contabeis-gerenciais.md) | Regras contábeis gerenciais: receita, adiantamento e perda do fracionamento | Aceito; nota fiscal fora |
 | Fase 3 | [ADR-0022](decisions/0022-modelagem-do-pedido-online.md) | Modelagem do pedido online, reserva por item e disponibilidade | Aceito |
+| Fase 3 | [ADR-0023](decisions/0023-despachante-de-eventos-e-assinatura-de-webhook.md) | Despachante de eventos, assinatura do webhook e limites do job | Aceito |
+| Fase 4 | [ADR-0024](decisions/0024-infinitepay-como-provedor-de-pagamento.md) | InfinitePay como provedor de pagamento online | Aceito; pontos a confirmar com pagamento real no PR-E |
 
 A numeração segue a convenção do repositório (`NNNN-titulo.md`, a partir do último ADR
 existente, ADR-0004). Os ADR-0001 a 0004 não foram editados. Os ADR-0005, 0007, 0008, 0009,
@@ -439,8 +441,8 @@ meio adicional futuro. A arquitetura do ADR-0007 permite começar com um e somar
 A comparação acima foi refeita com seis provedores, lendo as páginas de tarifas e a
 documentação técnica de cada um. **As taxas continuam indicativas:** várias páginas do
 mesmo provedor divergem, nenhuma traz data, e todas dizem que o contrato pode mudar os
-valores. A decisão final depende da proposta por escrito
-([roteiro de negociação](../operations/negociacao-gateway.md)).
+valores. As condições da conta da MAFA na InfinitePay foram confirmadas em 22/12/2026
+([ADR-0024](decisions/0024-infinitepay-como-provedor-de-pagamento.md)).
 
 **Taxas para venda online, crédito à vista, em pagamento único:**
 
@@ -495,11 +497,12 @@ tudo disponível em até 1 dia útil. No Asaas, a antecipação de um mês e um 
 | Efí (cartão antecipado) | R$ 5,25 | R$ 157,56 | R$ 420,16 |
 | PagBank (cartão na hora) | R$ 6,26 | R$ 187,80 | R$ 500,80 |
 
-O parcelado muda bastante a conta: na InfinitePay, 3x custa 7,01% e 12x custa 16,66%.
+O parcelado muda bastante a conta: na InfinitePay, 3x custa 7,01%, 6x custa 9,67% e 12x
+custa 16,66%.
 Por isso o parcelamento é uma decisão do plano (D28).
 
 **Recomendação:** InfinitePay como provedor único na Fase 4, para Pix e cartão, no plano
-de 1 dia útil, condicionada à proposta por escrito. O Mercado Pago fica documentado como
+de 1 dia útil, confirmada pelas condições da conta da MAFA (ADR-0024). O Mercado Pago fica documentado como
 segundo provedor, sem implementação agora.
 
 ### O que se verifica na documentação e o que depende de negociação
@@ -662,7 +665,7 @@ no ciclo descrito no início deste documento.
   - webhook assinado.
 
 **Fase 4 — Gateway de pagamentos**
-- Provedor escolhido com proposta comercial por escrito.
+- Provedor escolhido com as condições comerciais registradas (ADR-0024).
 - Porta de pagamento com adaptador falso e testes de contrato; o módulo de pedidos não
   importa nada do provedor.
 - Notificação repetida gera um único efeito; valor divergente nunca confirma; toda
@@ -773,6 +776,8 @@ Ordem: A; depois B, C e D, que podem andar em paralelo; depois E, F, e por fim G
 **Riscos:**
 - O PR-E muda o financeiro: a suíte atual de vendas, caixa e DRE precisa passar sem mudar
   expectativas.
+- Vendas `site` em rascunho ou reservadas por dias aparecem nas telas de venda e precisam de
+  filtro.
 
 ### Plano da Fase 4 (aprovado em 11/12/2026)
 
@@ -780,11 +785,11 @@ O proprietário aprovou o plano e as decisões abaixo ("Aprovo tudo", 11/12/2026
 foi concluída antes (PRs #39 a #46, publicados pelo Release). Este plano parte da revisão dos
 provedores (seção 5, "Revisão de 11/12/2026").
 
-Falta a proposta por escrito da InfinitePay, pedida com o
-[roteiro de negociação](../operations/negociacao-gateway.md). Ela bloqueia o PR-A (ADR-0024)
-e o PR-C (adaptador da InfinitePay). O PR-B não depende do provedor e foi adiantado, a
-pedido do proprietário. Se a proposta mudar o que está aqui (por exemplo, sem plano de 1 dia
-útil para a MAFA), o plano volta para revisão antes do PR-C.
+Em 22/12/2026 o proprietário confirmou as condições da conta InfinitePay que a MAFA já usa
+(cartão em 1 dia útil, Pix na hora e sem taxa, taxas por parcela) e mudou o parcelamento sem
+juros de 3x para 6x (D28). O [ADR-0024](decisions/0024-infinitepay-como-provedor-de-pagamento.md)
+registra as condições e libera o PR-C. O que só se confirma com pagamento real está no
+[roteiro](../operations/negociacao-gateway.md) e fica para o PR-E.
 
 **Como fica o fluxo de pagamento:**
 1. O cliente fecha o pedido no site. O pedido nasce `awaiting_payment`, com a reserva de
@@ -793,11 +798,12 @@ pedido do proprietário. Se a proposta mudar o que está aqui (por exemplo, sem 
    InfinitePay, de uso único, que vence junto com a reserva, e devolve só a URL.
 3. O cliente paga na página da InfinitePay e volta ao site.
 4. A InfinitePay avisa o ERP. O ERP ignora o conteúdo do aviso e consulta o pagamento
-   (`payment_check`). Só com a consulta confirmando, e com o valor igual ao do pedido, o
-   pedido vai para `paid`, e o pagamento vira adiantamento na conta "InfinitePay a
-   liquidar" (ADR-0007 e ADR-0021).
-5. No aviso de liquidação (`settled`), o ERP transfere o líquido da conta "a liquidar" para
-   a conta bancária, sem efeito em resultado.
+   (`payment_check`). Só com a consulta confirmando, e com o valor cobrado igual ao do
+   pedido, o pedido vai para `paid`, e o pagamento vira adiantamento na conta "InfinitePay a
+   liquidar" (ADR-0007 e ADR-0021). De 7x em diante o cliente paga a taxa, e o valor pago
+   pode ser maior que o cobrado.
+5. O ERP transfere o líquido da conta "a liquidar" para a conta InfinitePay, sem efeito em
+   resultado: no Pix, na aprovação; no cartão, no aviso de liquidação (`settled`).
 6. A volta do cliente ao site também dispara a mesma consulta, então o pedido é confirmado
    mesmo se o aviso atrasar.
 
@@ -818,8 +824,10 @@ pedido do proprietário. Se a proposta mudar o que está aqui (por exemplo, sem 
     assinado (D25);
   - consulta obrigatória antes de qualquer efeito; aviso repetido não gera novo efeito
     (inbox, ADR-0013);
+  - valor cobrado e valor pago separados na porta do provedor, para o pagamento de 7x ou mais
+    não virar divergência (ADR-0024, item 4);
   - valor divergente não confirma o pedido e aparece como pendência para a equipe;
-  - liquidação pelo evento `settled` e estorno conciliado pelo evento `refunded`.
+  - liquidação do Pix na aprovação e do cartão pelo evento `settled`, e estorno conciliado pelo evento `refunded`.
 - **D:** canal e telas:
   - rota de canal para pedir a cobrança e consultar o pagamento do pedido;
   - na tela Pedidos, o pagamento do pedido, as divergências e o atalho para registrar um
@@ -837,12 +845,12 @@ para antes do A, porque não usa nada do provedor (11/12/2026).
 
 | # | Decisão | Onde fica registrada |
 | --- | --- | --- |
-| D23 | Provedor único na Fase 4: InfinitePay, para Pix e cartão, no plano de 1 dia útil, condicionado à proposta por escrito. O Mercado Pago fica como segundo provedor, sem implementação | ADR-0024 |
+| D23 | Provedor único na Fase 4: InfinitePay, para Pix e cartão, no plano de 1 dia útil (condições da conta confirmadas em 22/12/2026). O Mercado Pago fica como segundo provedor, sem implementação | ADR-0024 |
 | D24 | A chamada ao provedor fica no ERP, num módulo de pagamentos. O site recebe só a URL da cobrança e nunca tem a chave do provedor. O critério da Fase 5 sobre as chaves do provedor passa a valer para o ERP | ADR-0024 (fecha o item pendente do ADR-0007) |
 | D25 | Aviso sem assinatura: o endereço do aviso leva um token secreto por empresa, e nada muda no ERP sem a consulta `payment_check` confirmar | ADR-0024 |
 | D26 | Estorno feito pela equipe no app da InfinitePay e registrado no ERP como reembolso manual (ADR-0014); o evento `refunded` confere os dois | ADR-0024 |
 | D27 | Tarifa: a real, quando o provedor informar; senão a da tabela contratada, cadastrada nas configurações e marcada como estimada, conferida todo mês com o extrato | ADR-0024 |
-| D28 | Cartão à vista e parcelado em até 3x sem juros para o cliente, com a tarifa paga pela loja. A margem do site considera a tarifa de 3x (7,01%) | ADR-0024 |
+| D28 | Cartão em até 6x sem juros para o cliente, com a tarifa paga pela loja (alterada pelo proprietário em 22/12/2026; antes, 3x). A margem do site considera a tarifa de 6x (9,67%). De 7x a 12x a InfinitePay continua oferecendo, com a taxa paga pelo cliente | ADR-0024 |
 | D29 | Sem desconto no Pix por enquanto. O Pix grátis aumenta a margem da loja, e o desconto pode ser ligado depois pelo próprio link | este plano |
 | D30 | Sem sandbox: a homologação usa uma chave de API própria da conta real, com pagamentos de R$ 1,00 estornados pelo app | ADR-0024 |
 | D31 | O link de pagamento é de uso único e vence junto com a reserva do pedido (30 minutos, D13). Pedido vencido não pode ser pago | ADR-0024 |
@@ -850,15 +858,15 @@ para antes do A, porque não usa nada do provedor (11/12/2026).
 **Riscos:**
 - **Sem sandbox:** os testes automáticos usam os exemplos de aviso da documentação, que
   pode mudar sem aviso. A validação real do PR-E é a única prova do contrato.
-- **Tarifa real:** se o aviso e a consulta não trouxerem o líquido, a DRE usa a tarifa
-  estimada até a conferência do mês (D27).
+- **Tarifa real:** o aviso e a consulta não trazem a tarifa. A do cartão é sempre estimada
+  pela tabela da conta, até a conferência do mês (D27).
+- **Aviso perdido:** sem o aviso e sem a volta do cliente ao site, o ERP não consegue
+  consultar o pagamento. A equipe registra à mão (D17).
 - **Link vencido com pagamento:** se a InfinitePay aceitar pagamento depois de
   `valid_until`, o pedido já expirou. Esse pagamento entra como divergência, e a equipe
   estorna pelo app.
 - **Mudança comercial:** a tabela da InfinitePay mudou mais de uma vez em 2026, segundo
   terceiros. A porta do ADR-0007 limita o custo de trocar de provedor ao PR-C.
-- Vendas `site` em rascunho ou reservadas por dias aparecem nas telas de venda e precisam de
-  filtro.
 
 ## 7. Riscos arquiteturais ainda não resolvidos
 1. **Pedido misto:** a reserva atual é da venda inteira. Ainda falta decidir entre reserva
@@ -887,7 +895,8 @@ para antes do A, porque não usa nada do provedor (11/12/2026).
 | --- | --- | --- |
 | ~~Gatilho da receita e tratamento do adiantamento~~ | Decidido pelo proprietário no ADR-0021 (a MAFA não tem contador) | — |
 | ~~Obrigação de emitir nota fiscal no MVP~~ | Decidido pelo proprietário em 08/12/2026: por enquanto, sem nota; o pedido online usa o recibo do ERP, como a venda presencial | — |
-| Taxas, liquidação, estorno e aceite da InfinitePay (D23) | Comercial da InfinitePay, pelo [roteiro de negociação](../operations/negociacao-gateway.md) | Fase 4, PR-B |
+| ~~Taxas, liquidação e aceite da InfinitePay (D23)~~ | Informado pelo proprietário em 22/12/2026, da conta que a MAFA já usa (ADR-0024) | — |
+| Aviso de liquidação, link vencido, venda de 7x ou mais e taxa no estorno | [Pagamento real](../operations/negociacao-gateway.md) | Fase 4, PR-E |
 | ~~Assinatura de webhook, sandbox e estorno por API~~ | Confirmado na documentação em 11/12/2026 (seção 5): a InfinitePay não tem nenhum dos três, e o plano da Fase 4 contorna cada um | — |
 | Listas de famílias, ocasiões, sensações e escalas | Curadoria MAFA | O1 |
 | ~~Custo logístico estimado por pedido~~ | Informado pelo proprietário em 08/12/2026: R$ 10,00 a R$ 15,00 (transporte e embalagem de presente). Valor inicial da configuração: R$ 15,00, o teto da faixa, revisto pelas despesas reais de `frete` e `transporte` | — |
@@ -923,8 +932,9 @@ Fase 3").
 
 A Fase 3 foi concluída com os PRs #39 a #46, publicados em produção pelo Release. A
 próxima etapa é a Fase 4 (gateway): o plano está proposto na seção 6 ("Plano da Fase 4")
-e foi aprovado em 11/12/2026. O PR-B (pagamento externo sem provedor real) foi adiantado; o
-resto espera a proposta por escrito da InfinitePay.
+e foi aprovado em 11/12/2026. O PR-B (pagamento externo sem provedor real) está em produção,
+e o ADR-0024 fixou as condições da InfinitePay. A seguir: PR-C (adaptador) e PR-D (rotas do
+canal e telas).
 
 ## Fontes consultadas (gateways)
 - InfinitePay: [documentação do Checkout](https://www.infinitepay.io/checkout-documentacao),
