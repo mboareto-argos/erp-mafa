@@ -4,12 +4,15 @@ Roteiro para confirmar o que a documentação da InfinitePay não diz
 ([ADR-0024](../architecture/decisions/0024-infinitepay-como-provedor-de-pagamento.md)). Quem
 paga e estorna é o proprietário. Leva cerca de 1 hora, mais 1 dia útil de espera pelo cartão.
 
-**Custo:** o Pix volta inteiro no estorno. No cartão, a taxa pode não voltar: cerca de R$ 0,10
-num pagamento de R$ 1,00 em 6x, ou R$ 1,93 num de R$ 20,00.
+**Custo:** o Pix volta inteiro no estorno. No cartão, a taxa pode não voltar: cerca de R$ 0,58
+num pagamento de R$ 6,00 em 6x.
 
 **Nunca envie em chat:** a chave da API, a credencial do canal e o endereço do aviso.
 
 ## 1. Preparo (uma vez)
+0. **Na InfinitePay (app ou Conta Web):** em **Configurações do Checkout**, ligue **Habilitar
+   checkout integrado** e crie a API Key ali. A chave começa com `inchk_`, aparece uma vez só e
+   precisa ser da mesma conta da InfiniteTag.
 1. **Pagamento online:** em **Configurações → Integrações**, preencha a InfiniteTag, a chave da
    API, a conta que recebe o dinheiro e as taxas. **Ligue "Aceitar pagamento online"** e salve.
    Não pode aparecer o aviso da `API_PUBLIC_URL`.
@@ -53,8 +56,8 @@ Anote o número de cada pedido.
 3. Se o aviso não vier, use a opção 4 com o endereço da página para onde você voltou.
 
 ### T2. Cartão
-1. Opção 1 de novo. Pague no maior número de parcelas que aparecer, **até 6x**. Se só houver
-   1x, mude o preço do produto para R$ 20,00 e repita.
+1. A parcela mínima é de R$ 1,00, então um link de R$ 1,00 só mostra 1x. Para testar 6x, mude
+   o preço do produto para R$ 6,00. Opção 1 de novo e pague em **6x**.
 2. Confira: pedido pago; o valor líquido em **Financeiro → A receber da InfinitePay** é igual ao
    do app da InfinitePay. Anote os dois.
 3. **Não clique em "Já caiu"** antes do T3.
@@ -79,8 +82,8 @@ Faça com o pedido do T1 e, depois do T3, com o do T2.
    conferir" e **não** pode ficar pago. Estorne no app e confirme no ERP.
 
 ### T6. 7x ou mais (opcional)
-Só se o checkout oferecer. O cliente paga o acréscimo, e a loja deve receber o valor cheio do
-pedido, sem divergência e sem taxa. Se não oferecer, registre "não testado".
+Precisa de pelo menos R$ 7,00, pela parcela mínima. O cliente paga o acréscimo, e a loja deve receber o valor cheio do
+pedido, sem divergência e sem taxa. Se não testar, registre "não testado".
 
 ## 4. Ver os avisos recebidos
 No Neon, em **SQL Editor**, branch de produção. A consulta só lê e não mostra valor, chave nem
@@ -101,8 +104,13 @@ do campo certo deve estar em `campos`.
 
 ## 5. Se algo der errado
 - **"Não foi possível criar a cobrança":** nada foi cobrado. O motivo aparece no pedido, em
-  "Pagamento online". `external_checkout_not_enabled` quer dizer que o Checkout Integrado não
-  está liberado na conta: peça ao atendimento da InfinitePay.
+  "Pagamento online". Os motivos mais comuns:
+  - **403:** a chave e a InfiniteTag são de contas diferentes, ou a chave está errada ou foi
+    excluída;
+  - **`external_checkout_not_enabled`:** falta ligar "Habilitar checkout integrado", ou a
+    InfiniteTag está errada.
+
+  Corrija e use a opção 2 com o mesmo pedido. Se ele já venceu, use a opção 1.
 - **Pagou e o pedido não confirmou:** use a opção 4. Se não resolver, pare e guarde o número do
   pedido. O dinheiro está na InfinitePay e pode ser estornado no app.
 
