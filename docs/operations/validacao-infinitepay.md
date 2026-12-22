@@ -15,10 +15,22 @@ num pagamento de R$ 1,00 em 6x, ou R$ 1,93 num de R$ 20,00.
    Não pode aparecer o aviso da `API_PUBLIC_URL`.
 2. **Credencial:** na mesma tela, crie "Validação de pagamento" com os escopos `catalog:read`,
    `orders:read` e `orders:write`. Guarde no gerenciador de senhas: ela só aparece uma vez.
-3. **Área de entrega:** o CEP que você vai usar precisa estar atendido.
-4. **Produto de teste:** crie "Teste de pagamento", com preço de R$ 1,00, uma foto, endereço no
-   site e descrição curta. Na variação, marque **Aceita encomenda no site**, para não precisar
-   de estoque. Publique no site.
+3. **Área de entrega:** em **Configurações → Empresa**, role até **Área atendida**. Se o seu CEP
+   já estiver dentro de uma faixa, não mude nada. Se não estiver, clique em **Adicionar faixa**:
+   - Cidade e UF: as do seu endereço;
+   - CEP inicial e CEP final: para o teste, pode ser o seu CEP nos dois campos;
+   - clique em **Salvar entrega**, no fim da seção.
+4. **Produto de teste:**
+   1. Em **Produtos → Novo produto**, preencha Nome `Teste de pagamento`, SKU `TESTE-PAG` e
+      Preço de venda R$ 1,00. O resto fica como está. Clique em **Cadastrar produto**.
+   2. Na lista, clique no nome do produto para abrir a página dele.
+   3. Em **Variações**, clique em **Editar**. Em Volume, ponha `1` (é obrigatório), marque
+      **Aceita encomenda no site** e salve. Assim não precisa de estoque.
+   4. Em **Site**, clique em **Editar conteúdo**. Clique em **Gerar do nome**, escreva qualquer
+      descrição curta e salve.
+   5. Em **Fotos**, clique em **Adicionar foto** e escolha qualquer imagem.
+   6. Clique em **Publicar no site**. Se o botão estiver apagado, o texto "Para publicar,
+      falta:" diz o que falta.
 
 ## 2. Como criar o pedido
 O site ainda não tem checkout. Este assistente faz o papel dele, com pedidos **de verdade**:
