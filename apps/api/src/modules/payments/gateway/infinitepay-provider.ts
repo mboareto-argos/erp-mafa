@@ -14,10 +14,10 @@ import type {
 
 const TIMEOUT_MS = 10_000;
 const EVENTS: NotificationEvent[] = ['paid', 'settled', 'refunded'];
-// Sem nome documentado para o campo do link nem para o do evento: aceita os
-// nomes prováveis até o pagamento real do PR-E mostrar qual é.
+// Sem nome documentado para o campo do link nem para o do evento. No pagamento
+// real de 22/12/2026, o evento veio em `event_type`; os outros são prevenção.
 const LINK_FIELDS = ['url', 'link', 'checkout_url', 'payment_url'];
-const EVENT_FIELDS = ['event', 'event_type', 'type', 'status'];
+const EVENT_FIELDS = ['event_type', 'event', 'type', 'status'];
 
 const cents = z.number().int().nonnegative();
 const checkSchema = z.object({
@@ -178,7 +178,7 @@ export class InfinitePayProvider implements PaymentProvider {
     const body = parseObject(text);
     if (!response.ok)
       throw new Error(
-        `A InfinitePay respondeu ${response.status}${errorCode(body)}.`,
+        `A InfinitePay respondeu ${response.status}${errorCode(body)}.${errorHint(response.status, body)}`,
       );
     if (!body) throw new Error('Resposta da InfinitePay não é um JSON válido.');
     return body;
@@ -238,6 +238,22 @@ function errorCode(body: Record<string, unknown> | null) {
       typeof value === 'string' && /^[a-z_]{3,60}$/.test(value),
   );
   return code ? ` (${code})` : '';
+}
+
+// O que conferir, segundo os "Erros comuns" da documentação. O texto do
+// provedor não é repetido.
+function errorHint(status: number, body: Record<string, unknown> | null) {
+  if (
+    [body?.error, body?.code, body?.message].some(
+      (value) =>
+        typeof value === 'string' &&
+        /external.checkout.*not.enabled/i.test(value),
+    )
+  )
+    return ' Ligue "Habilitar checkout integrado" nas Configurações do Checkout e confira a InfiniteTag.';
+  if (status === 401 || status === 403)
+    return ' Confira se a InfiniteTag e a chave da API são da mesma conta.';
+  return '';
 }
 
 // Aceita "settled" e formas como "payment.settled".

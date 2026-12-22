@@ -100,9 +100,14 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
   link, confirmação, repetição, 6x, 7x, divergências, estorno, token errado, segredos e
   isolamento. Nada foi testado contra a InfinitePay real.
 - **Pendências / retomada:**
-  - antes de publicar o PR-D: cadastrar `API_PUBLIC_URL` no Vercel (runbook, 3.2.2);
-  - PR-E (validação com pagamento real), com os pontos de
-    `docs/operations/negociacao-gateway.md`.
+  - **PR-E:** o Pix real passou em 22/12/2026: link, confirmação pelo aviso, sem taxa e com o
+    dinheiro na conta de destino. O estorno não gerou aviso registrado: a equipe confirma à mão.
+    Cartão, liberação do dinheiro, 7x e link vencido **não foram testados**, por decisão do
+    proprietário; conferir na primeira venda real
+    ([roteiro](operations/validacao-infinitepay.md), seção 7);
+  - correções do PR-E: aviso em formato desconhecido fica gravado (só os nomes dos campos), e o
+    erro da InfinitePay diz o que conferir;
+  - o site ainda não tem checkout: manter o pagamento online desligado até lá.
 
 ### Bloco 34 — Fase 3 da integração: preços, disponibilidade e pedidos
 

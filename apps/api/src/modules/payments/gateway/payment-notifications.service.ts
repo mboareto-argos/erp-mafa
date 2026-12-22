@@ -52,20 +52,7 @@ export class PaymentNotificationsService {
         HttpStatus.UNAUTHORIZED,
       );
 
-    const ref = provider.parseNotification(body, {});
-    if (!ref)
-      throw new AppError(
-        'INVALID_NOTIFICATION',
-        'Aviso inválido.',
-        HttpStatus.BAD_REQUEST,
-      );
-
-    const payment = await this.payments.findByExternalId(
-      companyId,
-      provider.id,
-      ref.externalId,
-    );
-    const bodyHash = digest(JSON.stringify(body)).toString('hex');
+    const bodyHash = digest(JSON.stringify(body) ?? '').toString('hex');
     const key = {
       companyId_provider_bodyHash: {
         companyId,
@@ -73,6 +60,44 @@ export class PaymentNotificationsService {
         bodyHash,
       },
     };
+    const fields = Object.keys(
+      typeof body === 'object' && body !== null ? body : {},
+    )
+      .slice(0, 30)
+      .map((name) => name.slice(0, 40));
+
+    const ref = provider.parseNotification(body, {});
+    if (!ref) {
+      // Fica gravado, só com os nomes dos campos: sem isso, um aviso em
+      // formato novo some sem deixar rastro (PR-E).
+      const lastError = 'Formato não reconhecido.';
+      await this.prisma.withTenant(companyId, () =>
+        this.prisma.paymentNotification.upsert({
+          where: key,
+          create: {
+            companyId,
+            provider: provider.id,
+            bodyHash,
+            fields,
+            status: 'failed',
+            lastError,
+          },
+          update: { attempts: { increment: 1 }, lastError },
+        }),
+      );
+      this.logger.warn('Aviso de pagamento em formato não reconhecido.');
+      throw new AppError(
+        'INVALID_NOTIFICATION',
+        'Aviso inválido.',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+
+    const payment = await this.payments.findByExternalId(
+      companyId,
+      provider.id,
+      ref.externalId,
+    );
     const entry = await this.prisma.withTenant(companyId, () =>
       this.prisma.paymentNotification.upsert({
         where: key,
@@ -82,9 +107,7 @@ export class PaymentNotificationsService {
           bodyHash,
           externalPaymentId: payment?.id,
           event: ref.event,
-          fields: Object.keys(body as object)
-            .slice(0, 30)
-            .map((name) => name.slice(0, 40)),
+          fields,
         },
         update: { attempts: { increment: 1 } },
       }),
