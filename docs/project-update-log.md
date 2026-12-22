@@ -100,9 +100,10 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
   link, confirmação, repetição, 6x, 7x, divergências, estorno, token errado, segredos e
   isolamento. Nada foi testado contra a InfinitePay real.
 - **Pendências / retomada:**
-  - antes de publicar o PR-D: cadastrar `API_PUBLIC_URL` no Vercel (runbook, 3.2.2);
-  - PR-E (validação com pagamento real), com os pontos de
-    `docs/operations/negociacao-gateway.md`.
+  - PR-E em andamento: o [roteiro](operations/validacao-infinitepay.md) e o assistente
+    `scripts/validacao/pagamento-real.mjs` estão prontos. O assistente foi testado localmente,
+    com um servidor que imita a InfinitePay. Faltam os pagamentos reais, os resultados e as
+    correções que eles pedirem no adaptador.
 
 ### Bloco 34 — Fase 3 da integração: preços, disponibilidade e pedidos
 

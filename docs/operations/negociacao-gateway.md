@@ -18,6 +18,8 @@ proprietário informou as condições da conta que a MAFA já usa. As decisões 
 | Assinatura do aviso, sandbox e estorno pela API | Não existem | Documentação do Checkout |
 
 ## A confirmar com pagamento real (PR-E)
+Passo a passo no [roteiro de validação](validacao-infinitepay.md).
+
 1. O Checkout Integrado está liberado na conta?
 2. O aviso `settled` chega no cartão e no Pix? Quando? Em que campo vem o tipo do evento? A
    documentação não diz. Os nomes dos campos ficam em `payment_notifications.fields`.
