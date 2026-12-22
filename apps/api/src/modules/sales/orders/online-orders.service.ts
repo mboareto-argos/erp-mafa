@@ -291,6 +291,18 @@ export class OnlineOrdersService {
     });
   }
 
+  /** Id do pedido, só se for desta credencial (Fase 4, PR-D). */
+  async idForChannel(
+    companyId: string,
+    integrationClientId: string,
+    rawNumber: string,
+  ) {
+    const order = await this.prisma.$transaction((tx) =>
+      this.findForChannel(tx, companyId, integrationClientId, rawNumber),
+    );
+    return order.id;
+  }
+
   // Pelo canal, só o pedido ainda não pago (ADR-0022, item 9).
   async cancelByChannel(
     companyId: string,

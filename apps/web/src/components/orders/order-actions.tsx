@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { GatewayPayments } from './gateway-payments';
 import { AppIcon } from '@/components/layout/app-icon';
 import { CurrencyInput } from '@/components/ui/currency-input';
 import {
@@ -289,10 +290,12 @@ function BackorderPanel({
 export function OrderActions({
   order,
   canManage,
+  canSettle,
   methods,
 }: {
   order: OrderListItem;
   canManage: boolean;
+  canSettle: boolean;
   methods: Method[];
 }) {
   const router = useRouter();
@@ -404,6 +407,16 @@ export function OrderActions({
           <div className="order-detail-body">
             {!detail && !error && <p className="table-detail">Carregando…</p>}
             {detail && mode === 'view' && <OrderSummary detail={detail} />}
+            {detail && mode === 'view' && (
+              <GatewayPayments
+                // Depois de cancelar ou pagar, os pagamentos mudam também.
+                key={`${detail.status}-${detail.advance.movements.length}`}
+                orderId={order.id}
+                canManage={canManage}
+                canSettle={canSettle}
+                onChanged={() => router.refresh()}
+              />
+            )}
             {detail &&
               mode === 'view' &&
               canManage &&

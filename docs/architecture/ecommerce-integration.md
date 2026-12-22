@@ -934,9 +934,9 @@ Fase 3").
 A Fase 3 foi concluída com os PRs #39 a #46, publicados em produção pelo Release. A
 próxima etapa é a Fase 4 (gateway): o plano está proposto na seção 6 ("Plano da Fase 4")
 e foi aprovado em 11/12/2026. O PR-B (pagamento externo sem provedor real) está em produção,
-o ADR-0024 fixou as condições da InfinitePay e o PR-C fez o adaptador. A seguir: PR-D (rotas
-do canal e telas), que precisa incluir a liquidação à mão do cartão, porque a documentação não
-diz como o aviso `settled` se identifica.
+o ADR-0024 fixou as condições da InfinitePay e o PR-C fez o adaptador. O PR-D fez as rotas
+do canal e as telas, com a liquidação à mão do cartão. A seguir: PR-E, a validação com pagamento
+real.
 
 ## Fontes consultadas (gateways)
 - InfinitePay: [documentação do Checkout](https://www.infinitepay.io/checkout-documentacao),

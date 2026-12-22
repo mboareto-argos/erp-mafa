@@ -11,6 +11,8 @@ import {
 import {
   ORDER_FILTERS,
   ORDER_STATUS_LABELS,
+  paymentReviewText,
+  type PaymentReviewItem,
   type OrderStatus,
 } from '@/lib/online-orders';
 import { backendAuthenticatedRequest, getSession } from '@/lib/session';
@@ -58,10 +60,13 @@ export default async function OrdersPage({
     pageSize: String(PAGE_SIZE),
     ...(filter !== 'all' ? { status: filter } : {}),
   });
-  const [result, methods, session] = await Promise.all([
+  const [result, methods, session, review] = await Promise.all([
     backendAuthenticatedRequest(`/orders?${query}`) as Promise<OrdersPage>,
     backendAuthenticatedRequest('/payments/methods') as Promise<Method[]>,
     getSession() as Promise<{ permissions: string[] } | null>,
+    backendAuthenticatedRequest('/payment-gateway/review') as Promise<
+      PaymentReviewItem[]
+    >,
   ]);
   const canManage = session?.permissions.includes('manage_sales') ?? false;
   const count = (key: OrderStatus) => result.counts[key] ?? 0;
@@ -99,6 +104,32 @@ export default async function OrdersPage({
           },
         ]}
       />
+      {review.length > 0 && (
+        <section
+          className="data-card order-review"
+          aria-labelledby="payment-review"
+        >
+          <div className="data-card-heading">
+            <div>
+              <h2 id="payment-review">Pagamentos para conferir</h2>
+              <p>Abra os detalhes do pedido para resolver.</p>
+            </div>
+          </div>
+          <ul className="order-timeline order-review-list">
+            {review.map((item) => (
+              <li key={item.id}>
+                <strong>
+                  Pedido #{item.orderNumber}
+                  {item.paidAmount ? ` · ${money(item.paidAmount)}` : ''}
+                </strong>
+                <span className="table-detail">
+                  {paymentReviewText({ ...item, refundNotifiedAt: null })}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <nav className="finance-tabs" aria-label="Filtrar pedidos por estado">
         {ORDER_FILTERS.map((item) => (
           <Link
@@ -191,6 +222,11 @@ export default async function OrdersPage({
                       <OrderActions
                         order={order}
                         canManage={canManage}
+                        canSettle={
+                          session?.permissions.includes(
+                            'manage_financial_accounts',
+                          ) ?? false
+                        }
                         methods={methods.filter(
                           (method) =>
                             method.status === 'active' &&

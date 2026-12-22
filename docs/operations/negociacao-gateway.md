@@ -23,7 +23,8 @@ proprietário informou as condições da conta que a MAFA já usa. As decisões 
    documentação não diz. Os nomes dos campos ficam em `payment_notifications.fields`.
 3. Um link vencido (`valid_until`) recusa o pagamento?
 4. Numa venda de 7x ou mais, a loja recebe o valor cheio?
-5. No estorno, a taxa volta para a loja?
+5. No estorno, a taxa volta para a loja? O ERP supõe que não: no cartão estornado antes de
+   cair, a taxa fica como saldo negativo na conta "a liquidar".
 6. Em que campo da resposta vem o link criado? O ERP aceita `url`, `link`, `checkout_url` e
    `payment_url`; se for outro, o erro mostra os nomes recebidos.
 
