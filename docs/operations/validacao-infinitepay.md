@@ -126,7 +126,7 @@ Os pedidos cancelados continuam no histórico: o ERP não apaga registro.
 ## 7. Resultados
 | Teste | Data | Resultado |
 | --- | --- | --- |
-| T1 Pix | | |
+| T1 Pix | 22/12/2026 | Passou. Checkout liberado, link criado e pedido confirmado pelo aviso. R$ 1,00 sem taxa, transferido na hora de "a liquidar" para a conta de destino. Antes, a InfiniteTag errada fez a InfinitePay recusar o link |
 | T2 Cartão: parcelas, líquido no ERP e no app | | |
 | T3 Aviso de liberação: chegou? quando? tipo? | | |
 | T4 Estorno: aviso chegou? taxa voltou? | | |
