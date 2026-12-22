@@ -99,6 +99,7 @@ ORDER BY n.received_at DESC
 LIMIT 30;
 ```
 
+`Formato não reconhecido` em `erro` é um aviso que o ERP recusou: os `campos` mostram o que veio.
 `tipo` vazio num aviso que não é o primeiro quer dizer que o ERP não reconheceu o evento; o nome
 do campo certo deve estar em `campos`.
 
@@ -127,8 +128,14 @@ Os pedidos cancelados continuam no histórico: o ERP não apaga registro.
 | Teste | Data | Resultado |
 | --- | --- | --- |
 | T1 Pix | 22/12/2026 | Passou. Checkout liberado, link criado e pedido confirmado pelo aviso. R$ 1,00 sem taxa, transferido na hora de "a liquidar" para a conta de destino. Antes, a InfiniteTag errada fez a InfinitePay recusar o link |
-| T2 Cartão: parcelas, líquido no ERP e no app | | |
-| T3 Aviso de liberação: chegou? quando? tipo? | | |
-| T4 Estorno: aviso chegou? taxa voltou? | | |
-| T5 Link vencido | | |
-| T6 7x ou mais | | |
+| T2 Cartão: parcelas, líquido no ERP e no app | | **Não testado**, por decisão do proprietário em 22/12/2026. Conferir na primeira venda real |
+| T3 Aviso de liberação: chegou? quando? tipo? | | **Não testado** no cartão (depende do T2). No Pix, só o aviso `paid` estava registrado até a tarde de 22/12/2026 |
+| T4 Estorno: aviso chegou? taxa voltou? | 22/12/2026 | Pix: reembolso registrado no ERP e estorno feito no app, mas nenhum aviso de estorno registrado. A equipe confirma à mão. Taxa do cartão: não testada |
+| T5 Link vencido | | **Não testado** |
+| T6 7x ou mais | | **Não testado** |
+
+O tipo do evento vem no campo `event_type`.
+
+### Na primeira venda real no cartão
+Confira no app e no ERP, nesta ordem: o pedido foi confirmado sozinho; o valor líquido é igual; o
+dinheiro saiu sozinho de "A receber da InfinitePay" em 1 dia útil. Se não saiu, use **Já caiu**.
