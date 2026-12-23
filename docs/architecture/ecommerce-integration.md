@@ -54,6 +54,7 @@ atendidos.**
 | Fase 3 | [ADR-0022](decisions/0022-modelagem-do-pedido-online.md) | Modelagem do pedido online, reserva por item e disponibilidade | Aceito |
 | Fase 3 | [ADR-0023](decisions/0023-despachante-de-eventos-e-assinatura-de-webhook.md) | Despachante de eventos, assinatura do webhook e limites do job | Aceito |
 | Fase 4 | [ADR-0024](decisions/0024-infinitepay-como-provedor-de-pagamento.md) | InfinitePay como provedor de pagamento online | Aceito; pontos a confirmar com pagamento real no PR-E |
+| Fase 5 | [ADR-0025](decisions/0025-conta-acompanhamento-e-dados-do-site.md) | Conta, acompanhamento do pedido, e-mail e dados do site | Aceito; textos e retenção dependem do jurídico |
 
 A numeração segue a convenção do repositório (`NNNN-titulo.md`, a partir do último ADR
 existente, ADR-0004). Os ADR-0001 a 0004 não foram editados. Os ADR-0005, 0007, 0008, 0009,
@@ -581,7 +582,7 @@ no ciclo descrito no início deste documento.
 | 2 | Catálogo e inteligência olfativa | C1, C2, O1, preço por canal, ADR-0018 | Concluída (07/12/2026) |
 | 3 | Preços, disponibilidade e pedidos | C3, N3, D1, D2, E1, validação de preço, reserva por item e expiração | Concluída (PRs #39 a #46) |
 | 4 | Gateway de pagamentos | G1, G2, R1 | Em produção (22/12/2026); cartão ainda não validado com pagamento real |
-| 5 | Integração com o e-commerce | X1 | Plano proposto em 22/12/2026, aguarda aprovação |
+| 5 | Integração com o e-commerce | X1 | Em andamento (plano aprovado em 23/12/2026) |
 | 6 | Testes, homologação e piloto | T1, L1 | Não iniciada |
 
 ### Critérios de aceite por fase
@@ -869,10 +870,11 @@ para antes do A, porque não usa nada do provedor (11/12/2026).
 - **Mudança comercial:** a tabela da InfinitePay mudou mais de uma vez em 2026, segundo
   terceiros. A porta do ADR-0007 limita o custo de trocar de provedor ao PR-C.
 
-### Plano da Fase 5 (proposta de 22/12/2026)
+### Plano da Fase 5 (aprovado em 23/12/2026)
 
-**Aguarda aprovação do proprietário.** Nenhum código do site começa antes dela. O plano parte
-do código da `main` (`8eccfd9`), do protótipo V18 e dos ADRs 0005, 0008, 0011 a 0019, 0023 e
+O proprietário aprovou o plano e as decisões D32 a D45 ("Aprovo tudo", 23/12/2026). O
+[ADR-0025](decisions/0025-conta-acompanhamento-e-dados-do-site.md) detalha as decisões do site. O
+plano parte do código da `main` (`8eccfd9`), do protótipo V18 e dos ADRs 0005, 0008, 0011 a 0019, 0023 e
 0024.
 
 **Situação da Fase 4:** o Pix foi validado com pagamento real. O cartão, a liberação do
@@ -953,7 +955,7 @@ depois do F. G entra por último e pode ficar para depois do piloto sem atrasar 
 
 **Decisões:**
 
-| # | Decisão (recomendação) | Onde fica registrada |
+| # | Decisão | Onde fica registrada |
 | --- | --- | --- |
 | D32 | A Fase 5 começa com o cartão ainda não validado. Uma venda real no cartão é conferida antes de abrir o piloto (Fase 6) | este plano |
 | D33 | O lançamento exige as 6 jornadas (PRs A a F e H). Momentos é o último PR e não bloqueia o lançamento | este plano (continua a D11) |
@@ -962,7 +964,7 @@ depois do F. G entra por último e pode ficar para depois do piloto sem atrasar 
 | D36 | Código de entrada com 6 dígitos, válido por 10 minutos, de uso único e com até 5 tentativas. A sessão dura 30 dias | ADR-0025 |
 | D37 | Link de acompanhamento com token secreto, válido até 90 dias depois da entrega ou do cancelamento, e revogável. Mostra número, itens, total, estado, cidade e prazo; nunca nome, contato, endereço ou CPF | ADR-0025 |
 | D38 | O endereço de volta da InfinitePay leva um identificador próprio, de uso único, e nunca o token de acompanhamento, porque o provedor recebe esse endereço | ADR-0025 |
-| D39 | O banco do site guarda e-mail, itens e número do pedido. Endereço, CPF e WhatsApp seguem direto para o ERP e não ficam no site | ADR-0025 |
+| D39 | O banco do site guarda e-mail, itens e número do pedido. Nome, endereço, CPF e WhatsApp seguem direto para o ERP e não ficam no site | ADR-0025 |
 | D40 | Sacola e favoritos sem conta ficam no navegador e se juntam à conta quando o cliente entra | ADR-0025 |
 | D41 | Presente sem custo: caixa sem preço e cartão com mensagem de até 200 caracteres. É um compromisso da equipe na hora de embalar | este plano |
 | D42 | Contra pedidos falsos que prendem estoque: até 3 pedidos não pagos ao mesmo tempo por e-mail, limite de pedidos e de códigos por IP, com valores configuráveis | ADR-0025 |
@@ -974,11 +976,11 @@ depois do F. G entra por último e pode ficar para depois do piloto sem atrasar 
 
 | O quê | Quando faz falta |
 | --- | --- |
-| Aprovar este plano e as decisões D32 a D45 | Antes do PR-A |
+| ~~Aprovar este plano e as decisões D32 a D45~~ | Aprovado em 23/12/2026 |
 | Fotos dos produtos e aprovação das fichas olfativas (sem ficha aprovada, a descoberta não tem o que mostrar) | Homologação: PR-C e PR-E. Produção: lançamento |
 | Casar os SKUs do protótipo com os da MAFA, para a carga em produção | Lançamento |
 | Criar a conta no Resend e cadastrar no DNS do domínio os registros que ele indicar | PR-D |
-| Confirmar que a equipe embala presente com cartão (D41) | PR-B |
+| ~~Confirmar que a equipe embala presente com cartão (D41)~~ | Aprovado em 23/12/2026 |
 | Número de WhatsApp e texto de atendimento da página de ajuda | PR-C |
 | Privacidade, retenção, trocas e arrependimento, com validação jurídica | Lançamento |
 | Uso de marcas de terceiros nas referências, com validação jurídica (segue desligado) | Não bloqueia |
@@ -1068,8 +1070,9 @@ o ADR-0024 fixou as condições da InfinitePay e o PR-C fez o adaptador. O PR-D 
 do canal e as telas, com a liquidação à mão do cartão. O PR-E validou o Pix com pagamento real
 em 22/12/2026; o cartão fica para a primeira venda real, por decisão do proprietário.
 
-A próxima etapa é a Fase 5 (integração do site). O plano está proposto na seção 6 ("Plano da
-Fase 5") e aguarda a aprovação do proprietário. Nenhum código do site começa antes disso.
+A próxima etapa é a Fase 5 (integração do site). O plano está na seção 6 ("Plano da Fase
+5") e foi aprovado em 23/12/2026. O PR-A registrou o ADR-0025. A seguir: PR-B, os complementos
+do ERP e dos contratos.
 
 ## Fontes consultadas (gateways)
 - InfinitePay: [documentação do Checkout](https://www.infinitepay.io/checkout-documentacao),
