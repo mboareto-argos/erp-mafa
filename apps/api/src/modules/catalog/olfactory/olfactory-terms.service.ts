@@ -3,6 +3,7 @@ import { OlfactoryTermKind, Prisma } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { AppError } from '../../../common/errors/app-error';
 import { AuditService } from '../../audit/audit.service';
+import { OutboxService } from '../../events/outbox.service';
 import { CurrentTenantContext } from '../../tenancy/jwt-payload.interface';
 import { DEFAULT_TERMS } from './olfactory-defaults';
 import { CreateTermDto, UpdateTermDto } from './olfactory.schema';
@@ -64,6 +65,7 @@ export class OlfactoryTermsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly outbox: OutboxService,
   ) {}
 
   list(companyId: string, kind?: OlfactoryTermKind) {
@@ -162,6 +164,16 @@ export class OlfactoryTermsService {
         beforeData: before,
         afterData: term,
       });
+      // Fase 5, PR-B: nome, descrição, grupo e cor do termo saem na ficha.
+      if (
+        term.name !== before.name ||
+        term.description !== before.description ||
+        term.groupCode !== before.groupCode ||
+        term.color !== before.color
+      )
+        await this.outbox.catalogChangedByProfiles(tx, companyId, {
+          OR: [{ familyId: term.id }, { items: { some: { termId: term.id } } }],
+        });
       return term;
     });
   }

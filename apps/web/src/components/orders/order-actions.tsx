@@ -33,6 +33,7 @@ export type OrderListItem = {
   total: string;
   itemCount: number;
   hasOnOrderItems: boolean;
+  isGift: boolean;
   backorderDueAt: string | null;
   backorderOverdue: boolean;
 };
@@ -49,6 +50,7 @@ type OrderDetail = OrderListItem & {
   shippingComplement: string | null;
   shippingDistrict: string;
   shippingState: string;
+  giftMessage: string | null;
   cancelReason: string | null;
   sale: {
     id: string;
@@ -527,6 +529,21 @@ function OrderSummary({ detail }: { detail: OrderDetail }) {
           )}
         </div>
       </section>
+
+      {detail.isGift && (
+        <section className="sale-detail-card sale-detail-section">
+          <h3>Presente</h3>
+          <p className="table-detail">
+            Embale sem mostrar o preço
+            {detail.giftMessage
+              ? ' e escreva no cartão:'
+              : '. O cliente não deixou mensagem para o cartão.'}
+          </p>
+          {detail.giftMessage && (
+            <p className="order-gift-message">{detail.giftMessage}</p>
+          )}
+        </section>
+      )}
 
       <section className="sale-detail-card sale-detail-section">
         <h3>Itens</h3>

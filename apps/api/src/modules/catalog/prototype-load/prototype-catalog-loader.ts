@@ -83,7 +83,7 @@ export class PrototypeCatalogLoader {
     const outbox = new OutboxService(prisma, audit);
     this.products = new ProductsService(prisma, audit, outbox);
     this.variants = new ProductVariantsService(prisma, audit, outbox);
-    this.profiles = new OlfactoryProfilesService(prisma, audit);
+    this.profiles = new OlfactoryProfilesService(prisma, audit, outbox);
     this.brands = new BrandsService(prisma, audit);
     this.lines = new FragranceLinesService(prisma, audit);
   }

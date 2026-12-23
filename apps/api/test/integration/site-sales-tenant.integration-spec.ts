@@ -139,6 +139,7 @@ describe('Venda do site (integração, multiempresa)', () => {
     expect(Object.keys(variant!).sort()).toEqual(
       [
         'availability',
+        'delivery',
         'id',
         'maxPerOrder',
         'price',

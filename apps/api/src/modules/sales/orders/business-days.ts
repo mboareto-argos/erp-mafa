@@ -6,6 +6,22 @@ const DAY = 86_400_000;
 // D19: encomenda com prazo máximo de 15 dias úteis a partir do pagamento.
 export const BACKORDER_MAX_BUSINESS_DAYS = 15;
 
+/**
+ * Prazo informado ao cliente, em dias úteis após o pagamento: o da empresa;
+ * com encomenda, o máximo vai a 15, ou ao da empresa se ele for maior.
+ */
+export function deliveryWindow(
+  company: { deliveryMinDays: number; deliveryMaxDays: number },
+  onOrder: boolean,
+) {
+  return {
+    minBusinessDays: company.deliveryMinDays,
+    maxBusinessDays: onOrder
+      ? Math.max(company.deliveryMaxDays, BACKORDER_MAX_BUSINESS_DAYS)
+      : company.deliveryMaxDays,
+  };
+}
+
 /** Fim do dia (horário de São Paulo) do n-ésimo dia útil depois de `from`. */
 export function businessDeadline(from: Date, businessDays: number) {
   const local = new Date(from.getTime() + SAO_PAULO_OFFSET_MS);

@@ -2500,6 +2500,11 @@ td .status-badge {
   padding: 0;
   list-style: none;
 }
+.order-gift-message {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
 .order-timeline .settings-row-actions {
   flex-wrap: wrap;
   margin-top: 8px;

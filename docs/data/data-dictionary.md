@@ -933,7 +933,7 @@ Fase 4). Ver decisão registrada no histórico de commits (Fase 3).
 | whatsapp / phone / email / instagram | text? | duplicidade não é bloqueada — RN 10.9.3 diz que gera alerta (UX de frontend), não erro de backend |
 | birth_date | date? | |
 | marketing_consent_at | timestamp? | aceite de ofertas (BR §10.9, regra 9), data do servidor — migration `20261116210459_campaigns_and_consent` |
-| marketing_consent_source | enum(in_person, whatsapp, instagram, other)? | onde o cliente aceitou |
+| marketing_consent_source | enum(in_person, whatsapp, instagram, other, site)? | onde o cliente aceitou. `site` só é gravado pelo pedido do canal, com a caixa de ofertas marcada (ADR-0025, item 20); a equipe não pode escolhê-lo. Migration `20261223120000_site_order_extras` |
 | marketing_opt_out_at | timestamp? | saiu das ofertas; consentimento vigente = `consent_at` preenchido e `opt_out_at` nulo. Aceitar de novo limpa este campo. Cada mudança gera `audit_logs` (`customer.marketing_consent_granted` / `_revoked`) — é o histórico do aceite |
 | status | enum(active, inactive) | |
 | created_at / updated_at / created_by / deleted_at | — | TA-DATA-001 |
@@ -1124,6 +1124,10 @@ com efeito e limite por credencial (`RATE_LIMIT_CHANNEL_PER_CREDENTIAL`, padrão
   olfativa **só aprovada**. Referências a marcas de terceiros só com
   `companies.publish_olfactory_references` ligado; senão, lista vazia. 404 igual para
   inexistente, não publicado ou slug fora do formato.
+- `GET /storefront/catalog/olfactory-profiles` (Fase 5, PR-B): `slug` e ficha **aprovada** de
+  cada produto que está na lista, numa consulta só, com a mesma regra das referências.
+- Cada variação traz `delivery` (Fase 5, PR-B): prazo em dias úteis, até 15 quando a
+  disponibilidade é `on_order` (D19); nulo quando `unavailable`.
 - Respostas por lista fechada: as consultas usam `select` campo a campo e a resposta é
   validada pelos esquemas `strict` de `@erp-mafa/storefront-contracts`. Nunca saem custo,
   margem, fornecedor nem saldo de estoque (D10: disponibilidade por estado só na Fase 3).
@@ -1425,6 +1429,9 @@ Migration `20261214120000_online_orders`. RLS por `company_id` nas duas tabelas.
 | customer_cpf | text? | opcional, 11 dígitos com verificador válido (`CHECK` de formato) |
 | shipping_cep | text | 8 dígitos (`CHECK`), dentro de uma faixa de `delivery_areas`, senão `DELIVERY_AREA_NOT_SERVED` |
 | shipping_street / shipping_number / shipping_complement? / shipping_district / shipping_city / shipping_state | text | endereço de entrega; UF em maiúsculas |
+| is_gift | boolean | default false. Presente sem custo, com caixa sem preço (D41). Migration `20261223120000_site_order_extras` |
+| gift_message | text? | mensagem do cartão, 1 a 200 caracteres, só com `is_gift` (`CHECK`). Aparece para a equipe; não volta ao canal nem vai para a auditoria |
+| delivery_min_days / delivery_max_days | integer? | prazo prometido na criação, em dias úteis após o pagamento. Com item por encomenda, o máximo é 15 (D19), ou o da empresa se for maior. Não muda quando a mercadoria chega nem quando a configuração muda. Nulos só nos pedidos anteriores à migration, que calculam o prazo na leitura |
 | expires_at | timestamp? | até quando espera o pagamento (`site_reservation_minutes`); nulo depois de pago ou cancelado |
 | paid_at / preparing_at / shipped_at / delivered_at / cancelled_at | timestamp? | data de cada estado |
 | cancel_reason | text? | motivo do cancelamento |
@@ -1437,7 +1444,9 @@ quando é a equipe), `reason`, `created_at`.
 Correspondência com a venda (ADR-0012, item 6):
 - criação pelo canal: `SiteSalesService.place` (preço do ERP, reserva com validade, item por
   encomenda sem reserva); cliente achado por e-mail, depois WhatsApp, ou criado sem
-  consentimento de marketing;
+  consentimento de marketing. Com `marketingConsent: true` no pedido, grava o aceite com origem
+  `site` e auditoria `customer.marketing_consent_granted`, salvo se já houver um vigente;
+  `false` ou ausente não altera nada;
 - `paid`: a equipe registra o pagamento recebido no valor total (D17), crédito de adiantamento
   (`customer_advance`), a reserva deixa de expirar;
 - `preparing`: sem efeito financeiro;
@@ -1505,7 +1514,9 @@ o gatilho `stock_balances_catalog_event` chama a função quando `quantity_avail
 zero, para a variação e para os kits montados na hora que a usam.
 
 Origem dos eventos: mudança de estado do pedido online (inclusive a expiração); produto,
-variação, publicação, fotos, preço e promoção; saldo cruzando o zero; início e fim de promoção
+variação, publicação, fotos, preço e promoção; ficha olfativa aprovada, ou alterada quando já
+estava aprovada, termo olfativo renomeado e liberação das referências ligada ou desligada, só
+para fichas que estão no site (Fase 5, PR-B); saldo cruzando o zero; início e fim de promoção
 agendada, avisados pelo job (`product_promotions.start_notified_at` e `end_notified_at`,
 migration `20261216130000_promotion_notifications`, só nas últimas 24 horas).
 

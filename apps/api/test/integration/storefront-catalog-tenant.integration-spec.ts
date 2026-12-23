@@ -3,6 +3,7 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import {
   storefrontCatalogResponseSchema,
+  storefrontOlfactoryProfilesResponseSchema,
   storefrontProductDetailSchema,
 } from '@erp-mafa/storefront-contracts';
 import { PrismaService } from '../../src/prisma/prisma.service';
@@ -77,6 +78,9 @@ describe('Catálogo do canal (integração, multiempresa)', () => {
     http().get('/api/v1/storefront/catalog/products').set(auth(key));
   const channelDetail = (key: string, slug: string) =>
     http().get(`/api/v1/storefront/catalog/products/${slug}`).set(auth(key));
+
+  const channelProfiles = (key: string) =>
+    http().get('/api/v1/storefront/catalog/olfactory-profiles').set(auth(key));
 
   const reprice = (token: string, productId: string, body: object) =>
     http()
@@ -257,6 +261,8 @@ describe('Catálogo do canal (integração, multiempresa)', () => {
         promotionEndsAt: null,
         // Fase 3, PR-D: só o estado, nunca o saldo.
         availability: 'available',
+        // Fase 5, PR-B: prazo da empresa; nulo quando indisponível.
+        delivery: { minBusinessDays: 5, maxBusinessDays: 10 },
         maxPerOrder: 3,
       },
       {
@@ -269,6 +275,7 @@ describe('Catálogo do canal (integração, multiempresa)', () => {
         referencePrice: null,
         promotionEndsAt: null,
         availability: 'unavailable',
+        delivery: null,
         maxPerOrder: 3,
       },
     ]);
@@ -396,10 +403,52 @@ describe('Catálogo do canal (integração, multiempresa)', () => {
     expect(detail.body.olfactory).toBeNull();
   });
 
+  // Fase 5, PR-B: a ficha de todos os produtos numa consulta só.
+  it('fichas em lista: só aprovadas de produtos que estão na lista, iguais às do detalhe', async () => {
+    const { accessToken: token } = await registerCompany(app);
+    const key = await credential(token);
+    const approved = await publishedPerfume(token, 'Asad');
+    const inReview = await publishedPerfume(token, 'Yara');
+    const unpublished = await publishedPerfume(token, 'Fakhar');
+    for (const { product } of [approved, inReview, unpublished])
+      await saveProfile(token, product.id);
+    for (const { product } of [approved, unpublished])
+      await http()
+        .post(
+          `/api/v1/catalog/products/${product.id}/olfactory-profile/approve`,
+        )
+        .set(auth(token))
+        .expect(201);
+    await http()
+      .put(`/api/v1/catalog/products/${unpublished.product.id}/channels/site`)
+      .set(auth(token))
+      .send({ published: false })
+      .expect(200);
+
+    const response = await channelProfiles(key).expect(200);
+    expect(() =>
+      storefrontOlfactoryProfilesResponseSchema.parse(response.body),
+    ).not.toThrow();
+    const detail = await channelDetail(key, approved.slug).expect(200);
+    expect(response.body.items).toEqual([
+      { slug: approved.slug, olfactory: detail.body.olfactory },
+    ]);
+    // Referências só com a liberação ligada.
+    expect(response.body.items[0].olfactory.references).toEqual([]);
+    await http()
+      .patch('/api/v1/integrations/settings')
+      .set(auth(token))
+      .send({ publishOlfactoryReferences: true })
+      .expect(200);
+    const released = await channelProfiles(key).expect(200);
+    expect(released.body.items[0].olfactory.references).toHaveLength(1);
+    expect(leakedKeys(released.body)).toEqual([]);
+  });
+
   it('isolamento entre empresas, escopo e tipo de token', async () => {
     const a = await registerCompany(app);
     const b = await registerCompany(app);
-    const { slug } = await publishedPerfume(a.accessToken);
+    const { product, slug } = await publishedPerfume(a.accessToken);
     const keyA = await credential(a.accessToken);
     const keyB = await credential(b.accessToken);
 
@@ -408,11 +457,24 @@ describe('Catálogo do canal (integração, multiempresa)', () => {
     expect((await channelList(keyB).expect(200)).body.items).toEqual([]);
     await channelDetail(keyB, slug).expect(404);
 
+    // Fase 5, PR-B: a rota das fichas segue as mesmas regras.
+    await saveProfile(a.accessToken, product.id);
+    await http()
+      .post(`/api/v1/catalog/products/${product.id}/olfactory-profile/approve`)
+      .set(auth(a.accessToken))
+      .expect(201);
+    expect((await channelProfiles(keyA).expect(200)).body.items).toHaveLength(
+      1,
+    );
+    expect((await channelProfiles(keyB).expect(200)).body.items).toEqual([]);
+    await channelProfiles(a.accessToken).expect(401);
+
     // Token de usuário não abre rota de canal.
     await channelList(a.accessToken).expect(401);
     // Credencial sem catalog:read recebe 403.
     const ordersOnly = await credential(a.accessToken, ['orders:read']);
     await channelList(ordersOnly).expect(403);
+    await channelProfiles(ordersOnly).expect(403);
     await channelDetail(ordersOnly, slug).expect(403);
   });
 });

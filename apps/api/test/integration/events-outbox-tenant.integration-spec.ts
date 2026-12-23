@@ -324,6 +324,104 @@ describe('Eventos e webhooks (integração, multiempresa)', () => {
     });
   });
 
+  // Fase 5, PR-B: a ficha olfativa também sai no site.
+  it('ficha aprovada ou alterada, termo renomeado e referências geram catalog.updated', async () => {
+    const owner = await registerCompany(app);
+    const other = await registerCompany(app);
+    const token = owner.accessToken;
+    const { productId, clientId } = await setup(owner);
+    const { productId: noProfile } = await setup(owner);
+    await setWebhook(token, clientId).expect(200);
+    const foreign = await setup(other);
+    await setWebhook(other.accessToken, foreign.clientId).expect(200);
+
+    const terms = (
+      await http()
+        .get('/api/v1/catalog/olfactory-terms')
+        .set(auth(token))
+        .expect(200)
+    ).body as { id: string; kind: string }[];
+    const of = (kind: string) => terms.filter((term) => term.kind === kind);
+    const profileUrl = `/api/v1/catalog/products/${productId}/olfactory-profile`;
+    const save = () =>
+      http()
+        .put(profileUrl)
+        .set(auth(token))
+        .send({
+          familyId: of('family')[0].id,
+          fixation: 4,
+          projection: 3,
+          notesUndisclosed: true,
+          auraColors: [],
+          notes: [],
+          accords: [],
+          axes: of('axis').map((term) => ({ termId: term.id, value: 5 })),
+          contexts: of('context').map((term) => ({
+            termId: term.id,
+            score: 50,
+          })),
+          sensations: [of('sensation')[0].id],
+          references: [
+            {
+              type: 'similaridade_validada',
+              name: 'Referência',
+              brand: 'Marca',
+            },
+          ],
+        })
+        .expect(200);
+    const approve = () =>
+      http().post(`${profileUrl}/approve`).set(auth(token)).expect(201);
+    const rename = (id: string, name: string) =>
+      http()
+        .patch(`/api/v1/catalog/olfactory-terms/${id}`)
+        .set(auth(token))
+        .send({ name })
+        .expect(200);
+    const references = (publishOlfactoryReferences: boolean) =>
+      http()
+        .patch('/api/v1/integrations/settings')
+        .set(auth(token))
+        .send({ publishOlfactoryReferences })
+        .expect(200);
+    // Produtos avisados pela ação, com a fila esvaziada depois.
+    const notified = async (action: () => PromiseLike<unknown>) => {
+      await action();
+      const pending = (await events(owner)).filter(
+        (event) => event.status === 'pending',
+      );
+      await run(owner);
+      return pending.map(
+        (event) => (event.payload as { productId: string }).productId,
+      );
+    };
+
+    // Em revisão, a ficha não está no site: nada a avisar.
+    expect(await notified(save)).toEqual([]);
+    expect(await notified(() => references(true))).toEqual([]);
+    expect(await notified(approve)).toEqual([productId]);
+    // Aprovar de novo ou repetir a mesma configuração não muda nada.
+    expect(await notified(approve)).toEqual([]);
+    expect(await notified(() => references(true))).toEqual([]);
+    expect(await notified(() => references(false))).toEqual([productId]);
+    // Termo usado pela ficha (família ou sensação); um não usado não avisa.
+    expect(
+      await notified(() => rename(of('family')[0].id, 'Família nova')),
+    ).toEqual([productId]);
+    expect(
+      await notified(() => rename(of('sensation')[0].id, 'Sensação nova')),
+    ).toEqual([productId]);
+    expect(
+      await notified(() => rename(of('sensation')[1].id, 'Outra sensação')),
+    ).toEqual([]);
+    // Alterar a ficha aprovada tira a ficha do site.
+    expect(await notified(save)).toEqual([productId]);
+    expect(noProfile).not.toBe(productId);
+
+    // A outra empresa não recebe nada disso.
+    expect(await events(other)).toEqual([]);
+  });
+
   it('rollback da transação de negócio não deixa evento', async () => {
     const owner = await registerCompany(app);
     const token = owner.accessToken;

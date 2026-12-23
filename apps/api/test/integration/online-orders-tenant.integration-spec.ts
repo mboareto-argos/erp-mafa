@@ -219,7 +219,13 @@ describe('Pedido online (integração, multiempresa)', () => {
           fulfillment: 'reserved',
         },
       ],
-      delivery: { city: 'Santo André', state: 'SP' },
+      gift: false,
+      delivery: {
+        city: 'Santo André',
+        state: 'SP',
+        minBusinessDays: 5,
+        maxBusinessDays: 10,
+      },
     });
     // A resposta não traz custo, margem nem dados do cliente.
     expect(JSON.stringify(first.body)).not.toMatch(/cost|margin|email|cpf/i);
@@ -530,6 +536,19 @@ describe('Pedido online (integração, multiempresa)', () => {
       'encomenda',
     ).expect(201);
     expect(backorder.body.items[0].fulfillment).toBe('on_order');
+    // Fase 5, PR-B (D19): com encomenda, o prazo vai a 15 dias úteis.
+    expect(backorder.body.delivery).toMatchObject({
+      minBusinessDays: 5,
+      maxBusinessDays: 15,
+    });
+    const listed = await http()
+      .get('/api/v1/storefront/catalog/products')
+      .set(auth(key))
+      .expect(200);
+    expect(listed.body.items[0].variants[0]).toMatchObject({
+      availability: 'on_order',
+      delivery: { minBusinessDays: 5, maxBusinessDays: 15 },
+    });
     const pendingId = await orderId(owner, backorder.body.number);
     await http()
       .post(`/api/v1/orders/${pendingId}/payments`)
@@ -554,6 +573,151 @@ describe('Pedido online (integração, multiempresa)', () => {
         (item: { number: number }) => item.number === backorder.body.number,
       ),
     ).toMatchObject({ status: 'paid', hasOnOrderItems: true });
+
+    // A mercadoria chega e o item fica reservado: o prazo prometido não muda.
+    await receiveStock(app, token, variantId, 1, 120);
+    await http()
+      .post(
+        `/api/v1/orders/${pendingId}/items/${(await staffOrder(token, pendingId)).sale.items[0].id}/reserve`,
+      )
+      .set(auth(token))
+      .send({})
+      .expect(201);
+    const arrived = await http()
+      .get(`/api/v1/storefront/orders/${backorder.body.number}`)
+      .set(auth(key))
+      .expect(200);
+    expect(arrived.body.items[0].fulfillment).toBe('reserved');
+    expect(arrived.body.delivery.maxBusinessDays).toBe(15);
+  });
+
+  // Fase 5, PR-B (D41): presente sem custo, com mensagem de até 200 caracteres.
+  it('presente: a equipe vê a mensagem, o canal só sabe que é presente', async () => {
+    const owner = await registerCompany(app);
+    const token = owner.accessToken;
+    const { variantId, key } = await setup(owner, 3);
+    const message = 'Feliz aniversário, mãe!\nCom carinho, Ana';
+
+    const gift = await createOrder(
+      key,
+      { ...orderBody(variantId), gift: { message: `  ${message}  ` } },
+      'presente',
+    ).expect(201);
+    expect(gift.body).toMatchObject({ gift: true, total: '200.00' });
+    expect(JSON.stringify(gift.body)).not.toContain('aniversário');
+    const detail = await staffOrder(token, await orderId(owner, 1001));
+    expect(detail).toMatchObject({ isGift: true, giftMessage: message });
+
+    // Sem mensagem, ou só com espaços: presente com cartão em branco.
+    await createOrder(
+      key,
+      { ...orderBody(variantId), gift: { message: '   ' } },
+      'sem-mensagem',
+    ).expect(201);
+    expect(await staffOrder(token, await orderId(owner, 1002))).toMatchObject({
+      isGift: true,
+      giftMessage: null,
+    });
+
+    const long = await createOrder(
+      key,
+      { ...orderBody(variantId), gift: { message: 'a'.repeat(201) } },
+      'longa',
+    ).expect(400);
+    expect(long.body.error.code).toBe('VALIDATION_ERROR');
+    await createOrder(
+      key,
+      { ...orderBody(variantId), gift: { message: 'a'.repeat(200) } },
+      'limite',
+    ).expect(201);
+
+    const list = await http()
+      .get('/api/v1/orders')
+      .set(auth(token))
+      .expect(200);
+    expect(
+      list.body.items.every((item: { isGift: boolean }) => item.isGift),
+    ).toBe(true);
+    // A mensagem é pessoal: não vai para a auditoria.
+    const audit = await prisma.withTenant(owner.company.id, () =>
+      prisma.auditLog.findMany({ where: { companyId: owner.company.id } }),
+    );
+    expect(JSON.stringify(audit)).not.toContain('aniversário');
+  });
+
+  // Fase 5, PR-B (D44; ADR-0025, item 20).
+  it('consentimento de ofertas: marcado grava origem site; não marcado não muda nada', async () => {
+    const owner = await registerCompany(app);
+    const other = await registerCompany(app);
+    const token = owner.accessToken;
+    const { variantId, key } = await setup(owner, 6);
+    // Mesmo e-mail em outra empresa: não pode ser tocado.
+    await http()
+      .post('/api/v1/customers')
+      .set(auth(other.accessToken))
+      .send({ name: 'Ana Souza', email: 'ana.souza@example.com' })
+      .expect(201);
+    const customerOf = (session: Session) =>
+      prisma.withTenant(session.company.id, () =>
+        prisma.customer.findFirstOrThrow({
+          where: { companyId: session.company.id },
+        }),
+      );
+    const order = (idempotencyKey: string, marketingConsent?: boolean) =>
+      createOrder(
+        key,
+        { ...orderBody(variantId), marketingConsent },
+        idempotencyKey,
+      ).expect(201);
+
+    await order('sem-caixa');
+    expect((await customerOf(owner)).marketingConsentAt).toBeNull();
+
+    await order('marcado', true);
+    const granted = await customerOf(owner);
+    expect(granted).toMatchObject({
+      marketingConsentSource: 'site',
+      marketingOptOutAt: null,
+    });
+    expect(granted.marketingConsentAt).not.toBeNull();
+
+    // Não marcar, ou marcar de novo, mantém o aceite como estava.
+    await order('desmarcado', false);
+    await order('de-novo', true);
+    expect(await customerOf(owner)).toMatchObject({
+      marketingConsentAt: granted.marketingConsentAt,
+      marketingConsentSource: 'site',
+      marketingOptOutAt: null,
+    });
+
+    // Quem saiu continua fora sem a caixa, e volta se marcar.
+    await http()
+      .put(`/api/v1/customers/${granted.id}/marketing-consent`)
+      .set(auth(token))
+      .send({ granted: false })
+      .expect(200);
+    await order('saiu', false);
+    expect((await customerOf(owner)).marketingOptOutAt).not.toBeNull();
+    await order('voltou', true);
+    expect((await customerOf(owner)).marketingOptOutAt).toBeNull();
+
+    const audit = await prisma.withTenant(owner.company.id, () =>
+      prisma.auditLog.count({
+        where: {
+          companyId: owner.company.id,
+          action: 'customer.marketing_consent_granted',
+        },
+      }),
+    );
+    expect(audit).toBe(2);
+    expect((await customerOf(other)).marketingConsentAt).toBeNull();
+
+    // A equipe não registra a origem `site` à mão.
+    await http()
+      .put(`/api/v1/customers/${granted.id}/marketing-consent`)
+      .set(auth(token))
+      .send({ granted: true, source: 'site' })
+      .expect(400);
   });
 
   it('concorrência: mesma chave gera um pedido; pedidos simultâneos têm números distintos', async () => {
