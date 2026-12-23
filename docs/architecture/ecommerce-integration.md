@@ -54,6 +54,7 @@ atendidos.**
 | Fase 3 | [ADR-0022](decisions/0022-modelagem-do-pedido-online.md) | Modelagem do pedido online, reserva por item e disponibilidade | Aceito |
 | Fase 3 | [ADR-0023](decisions/0023-despachante-de-eventos-e-assinatura-de-webhook.md) | Despachante de eventos, assinatura do webhook e limites do job | Aceito |
 | Fase 4 | [ADR-0024](decisions/0024-infinitepay-como-provedor-de-pagamento.md) | InfinitePay como provedor de pagamento online | Aceito; pontos a confirmar com pagamento real no PR-E |
+| Fase 5 | [ADR-0025](decisions/0025-conta-acompanhamento-e-dados-do-site.md) | Conta, acompanhamento do pedido, e-mail e dados do site | Aceito; textos e retenção dependem do jurídico |
 
 A numeração segue a convenção do repositório (`NNNN-titulo.md`, a partir do último ADR
 existente, ADR-0004). Os ADR-0001 a 0004 não foram editados. Os ADR-0005, 0007, 0008, 0009,
@@ -579,9 +580,9 @@ no ciclo descrito no início deste documento.
 | 0 | Validação final dos ADRs e do planejamento | Revisão, P1, ADR-0015 a 0017 | Concluída (01/12/2026) |
 | 1 | Fundação do e-commerce e integridade do ERP | S1, S2, trava de estoque (N1), `confirmed_at` (N2), homologação, esqueleto de `apps/storefront` | Concluída (07/12/2026) |
 | 2 | Catálogo e inteligência olfativa | C1, C2, O1, preço por canal, ADR-0018 | Concluída (07/12/2026) |
-| 3 | Preços, disponibilidade e pedidos | C3, N3, D1, D2, E1, validação de preço, reserva por item e expiração | Em andamento (plano aprovado em 08/12/2026) |
-| 4 | Gateway de pagamentos | G1, G2, R1 | Não iniciada |
-| 5 | Integração com o e-commerce | X1 | Não iniciada |
+| 3 | Preços, disponibilidade e pedidos | C3, N3, D1, D2, E1, validação de preço, reserva por item e expiração | Concluída (PRs #39 a #46) |
+| 4 | Gateway de pagamentos | G1, G2, R1 | Em produção (22/12/2026); cartão ainda não validado com pagamento real |
+| 5 | Integração com o e-commerce | X1 | Em andamento (plano aprovado em 23/12/2026) |
 | 6 | Testes, homologação e piloto | T1, L1 | Não iniciada |
 
 ### Critérios de aceite por fase
@@ -869,6 +870,137 @@ para antes do A, porque não usa nada do provedor (11/12/2026).
 - **Mudança comercial:** a tabela da InfinitePay mudou mais de uma vez em 2026, segundo
   terceiros. A porta do ADR-0007 limita o custo de trocar de provedor ao PR-C.
 
+### Plano da Fase 5 (aprovado em 23/12/2026)
+
+O proprietário aprovou o plano e as decisões D32 a D45 ("Aprovo tudo", 23/12/2026). O
+[ADR-0025](decisions/0025-conta-acompanhamento-e-dados-do-site.md) detalha as decisões do site. O
+plano parte do código da `main` (`8eccfd9`), do protótipo V18 e dos ADRs 0005, 0008, 0011 a 0019, 0023 e
+0024.
+
+**Situação da Fase 4:** o Pix foi validado com pagamento real. O cartão, a liberação do
+dinheiro do cartão, a venda em 7x ou mais e o link vencido não foram testados, por decisão do
+proprietário. O critério "Pix e cartão validados" fica aberto. Começar a Fase 5 assim é uma
+exceção à regra do ciclo e está na decisão D32.
+
+**O que existe hoje:** o site é só a página "em construção", com o diagnóstico e o banco
+próprio sem tabelas de negócio. O ERP já entrega ao canal o catálogo, a ficha, o preço, a
+disponibilidade, a conferência de CEP, o pedido, o pagamento, o cancelamento e os avisos
+assinados.
+
+**O que falta na API de canal** (levantado no código):
+
+| Falta | Efeito no site | PR |
+| --- | --- | --- |
+| A lista do catálogo só traz a família; a ficha completa sai produto a produto | Filtros, consultor, comparação e explorador precisam da ficha de todos os produtos de uma vez | B |
+| Aprovar ou mudar uma ficha olfativa não gera `catalog.updated` | O site mostraria a ficha antiga até o cache vencer | B |
+| O pedido responde sempre o prazo de entrega da empresa (5 a 10 dias úteis), mesmo com item por encomenda, que pode levar até 15 (D19) | O site prometeria um prazo errado | B |
+| O pedido não aceita presente nem mensagem do cartão | A opção de presente do protótipo não chegaria à equipe | B |
+| O pedido não aceita consentimento de marketing, e a origem `site` não existe | Critério do ADR-0017 | B |
+| Não há como anonimizar um cliente no ERP | Critério do ADR-0017 | F |
+| Não existe a entidade Momento | Item 4 do ADR-0018, adiado pela D11 | G |
+
+**Como fica a compra no site:**
+1. O site lê o catálogo no servidor, pela API de canal, e guarda em cache. O aviso
+   `catalog.updated` renova o produto alterado. Sem aviso, o cache vence em 10 minutos.
+2. O cliente monta a sacola sem precisar de conta. Antes do checkout, o site confere de novo
+   preço, disponibilidade e CEP no ERP.
+3. O cliente informa nome, e-mail, WhatsApp e endereço (CPF opcional) e confirma. O site
+   envia o pedido com `Idempotency-Key`. Se o preço mudou, o ERP recusa, e o site mostra o
+   preço novo antes de tentar de novo.
+4. O site pede a cobrança e leva o cliente à página da InfinitePay. O checkout mostra que o
+   pedido fica reservado por 30 minutos (D13).
+5. Na volta, o site pede ao ERP para conferir o pagamento. Só a resposta `confirmed` mostra
+   "pago". Em `pending`, a página diz que está confirmando e consulta de novo.
+6. O cliente recebe por e-mail o link de acompanhamento, que abre sem login. O aviso
+   `order.status_changed` atualiza a página e dispara o e-mail da mudança.
+
+**Entregas, em oito PRs:**
+- **A:** decisões registradas:
+  - versão aprovada deste plano;
+  - ADR-0025: conta por código, link de acompanhamento, e-mail, dados guardados no site,
+    cache e recebimento de avisos.
+- **B:** complementos do ERP e dos contratos:
+  - rota de canal com a ficha olfativa aprovada de todos os produtos publicados;
+  - `catalog.updated` também na aprovação e na mudança de ficha, e ao ligar ou desligar as
+    referências;
+  - prazo do pedido e da variação por encomenda separado do prazo normal;
+  - presente e mensagem do cartão no pedido, visíveis na tela Pedidos;
+  - consentimento de marketing no pedido, com a origem `site`.
+- **C:** vitrine:
+  - identidade visual do protótipo em componentes próprios do site;
+  - início, catálogo com busca e filtros, página do produto e ajuda;
+  - cliente da API de canal com `X-Request-Id`, cache e recebimento dos avisos assinados, com
+    inbox idempotente;
+  - páginas prontas para buscadores, mas ainda bloqueadas (`noindex`) até o lançamento.
+- **D:** compra:
+  - sacola, checkout, pagamento, volta do pagamento e acompanhamento pelo link;
+  - e-mails do pedido;
+  - limites contra abuso (D42).
+- **E:** descoberta: consultor olfativo, sensações e explorador, comparação, decants com
+  coleção e rituais. Tudo calculado no site, com a ficha que veio do ERP.
+- **F:** conta e dados pessoais:
+  - entrada por código no e-mail, pedidos, favoritos, perfil olfativo, diário, datas e
+    preferências;
+  - exportar e excluir a conta no site;
+  - no ERP, anonimizar o cadastro do cliente, sem apagar vendas.
+- **G:** Momentos: cadastro no ERP, rota de canal e páginas do site.
+- **H:** validação em homologação: as 6 jornadas em 320, 390, 768 e 1440 px, teclado e
+  leitor de tela, bundle sem segredo e um pedido real em Pix.
+
+As 6 jornadas são compra, descoberta personalizada, explorador, comparação, experimentação
+(decants) e retorno do cliente. Momentos não faz parte delas.
+
+Ordem: A; depois B; depois C; D e E podem andar em paralelo depois do C; F depois do D; H
+depois do F. G entra por último e pode ficar para depois do piloto sem atrasar o lançamento.
+
+**Decisões:**
+
+| # | Decisão | Onde fica registrada |
+| --- | --- | --- |
+| D32 | A Fase 5 começa com o cartão ainda não validado. Uma venda real no cartão é conferida antes de abrir o piloto (Fase 6) | este plano |
+| D33 | O lançamento exige as 6 jornadas (PRs A a F e H). Momentos é o último PR e não bloqueia o lançamento | este plano (continua a D11) |
+| D34 | E-mail pelo Resend, com remetente do domínio `mafastore.com.br`. O plano gratuito anunciado é de 3.000 e-mails por mês, até 100 por dia. O envio fica atrás de uma porta própria, para trocar de provedor sem mexer no resto | ADR-0025 |
+| D35 | O site só envia e-mail de serviço: código de entrada, pedido recebido, pago, enviado, entregue e cancelado. Divulgação continua nas campanhas do ERP, só com consentimento | ADR-0025 |
+| D36 | Código de entrada com 6 dígitos, válido por 10 minutos, de uso único e com até 5 tentativas. A sessão dura 30 dias | ADR-0025 |
+| D37 | Link de acompanhamento com token secreto, válido até 90 dias depois da entrega ou do cancelamento, e revogável. Mostra número, itens, total, estado, cidade e prazo; nunca nome, contato, endereço ou CPF | ADR-0025 |
+| D38 | O endereço de volta da InfinitePay leva um identificador próprio, de uso único, e nunca o token de acompanhamento, porque o provedor recebe esse endereço | ADR-0025 |
+| D39 | O banco do site guarda e-mail, itens e número do pedido. Nome, endereço, CPF e WhatsApp seguem direto para o ERP e não ficam no site | ADR-0025 |
+| D40 | Sacola e favoritos sem conta ficam no navegador e se juntam à conta quando o cliente entra | ADR-0025 |
+| D41 | Presente sem custo: caixa sem preço e cartão com mensagem de até 200 caracteres. É um compromisso da equipe na hora de embalar | este plano |
+| D42 | Contra pedidos falsos que prendem estoque: até 3 pedidos não pagos ao mesmo tempo por e-mail, limite de pedidos e de códigos por IP, com valores configuráveis | ADR-0025 |
+| D43 | Coleção de decants com 3 a 6 itens, pela soma dos preços, sem desconto, como no protótipo. No ERP são itens comuns do pedido, com o limite da D14 | este plano |
+| D44 | Consentimento de marketing em caixa separada e desmarcada, fora do aceite da compra | ADR-0025 (ADR-0017) |
+| D45 | O domínio `mafastore.com.br` só aponta para o site novo no lançamento (Fase 6). Até lá, endereço do Vercel, sem buscadores | este plano (ADR-0015) |
+
+**O que depende do proprietário:**
+
+| O quê | Quando faz falta |
+| --- | --- |
+| ~~Aprovar este plano e as decisões D32 a D45~~ | Aprovado em 23/12/2026 |
+| Fotos dos produtos e aprovação das fichas olfativas (sem ficha aprovada, a descoberta não tem o que mostrar) | Homologação: PR-C e PR-E. Produção: lançamento |
+| Casar os SKUs do protótipo com os da MAFA, para a carga em produção | Lançamento |
+| Criar a conta no Resend e cadastrar no DNS do domínio os registros que ele indicar | PR-D |
+| ~~Confirmar que a equipe embala presente com cartão (D41)~~ | Aprovado em 23/12/2026 |
+| Número de WhatsApp e texto de atendimento da página de ajuda | PR-C |
+| Privacidade, retenção, trocas e arrependimento, com validação jurídica | Lançamento |
+| Uso de marcas de terceiros nas referências, com validação jurídica (segue desligado) | Não bloqueia |
+
+**Riscos:**
+- **Conteúdo antes do código:** sem fotos e fichas aprovadas, o site fica pronto e vazio. É o
+  maior risco para a data do lançamento.
+- **Avisos em homologação:** o Vercel Cron não roda em prévia, e o site de prévia pede login do
+  Vercel. No PR-C, o envio é disparado à mão e o acesso do aviso ao site de prévia precisa ser
+  resolvido e documentado. O vencimento do cache cobre a falta do aviso.
+- **Pagamento em homologação:** não há sandbox (D30). O teste usa Pix real de valor baixo, com
+  estorno pelo app. Se o aviso da InfinitePay não alcançar a API de homologação, a confirmação
+  vem pela volta do cliente ao site.
+- **Estoque preso por robôs:** cada pedido não pago reserva estoque por 30 minutos. A D42 reduz
+  o risco, mas não o elimina. O piloto acompanha pedidos expirados.
+- **E-mail na caixa de spam:** domínio novo em envio costuma ter entrega pior no começo. O
+  número e o link do pedido também aparecem na tela.
+- **Dados fora do ERP:** o e-mail do cliente passa pelo provedor de e-mail, no exterior. Isso
+  precisa constar na política de privacidade.
+
 ## 7. Riscos arquiteturais ainda não resolvidos
 1. **Pedido misto:** a reserva atual é da venda inteira. Ainda falta decidir entre reserva
    por item e divisão do pedido.
@@ -897,7 +1029,7 @@ para antes do A, porque não usa nada do provedor (11/12/2026).
 | ~~Gatilho da receita e tratamento do adiantamento~~ | Decidido pelo proprietário no ADR-0021 (a MAFA não tem contador) | — |
 | ~~Obrigação de emitir nota fiscal no MVP~~ | Decidido pelo proprietário em 08/12/2026: por enquanto, sem nota; o pedido online usa o recibo do ERP, como a venda presencial | — |
 | ~~Taxas, liquidação e aceite da InfinitePay (D23)~~ | Informado pelo proprietário em 22/12/2026, da conta que a MAFA já usa (ADR-0024) | — |
-| Aviso de liquidação, link vencido, venda de 7x ou mais e taxa no estorno | [Pagamento real](../operations/negociacao-gateway.md) | Fase 4, PR-E |
+| Aviso de liquidação, link vencido, venda de 7x ou mais e taxa no estorno | Primeira venda real no cartão ([roteiro](../operations/validacao-infinitepay.md)) | Piloto (Fase 6) |
 | ~~Assinatura de webhook, sandbox e estorno por API~~ | Confirmado na documentação em 11/12/2026 (seção 5): a InfinitePay não tem nenhum dos três, e o plano da Fase 4 contorna cada um | — |
 | Listas de famílias, ocasiões, sensações e escalas | Curadoria MAFA | O1 |
 | ~~Custo logístico estimado por pedido~~ | Informado pelo proprietário em 08/12/2026: R$ 10,00 a R$ 15,00 (transporte e embalagem de presente). Valor inicial da configuração: R$ 15,00, o teto da faixa, revisto pelas despesas reais de `frete` e `transporte` | — |
@@ -935,8 +1067,12 @@ A Fase 3 foi concluída com os PRs #39 a #46, publicados em produção pelo Rele
 próxima etapa é a Fase 4 (gateway): o plano está proposto na seção 6 ("Plano da Fase 4")
 e foi aprovado em 11/12/2026. O PR-B (pagamento externo sem provedor real) está em produção,
 o ADR-0024 fixou as condições da InfinitePay e o PR-C fez o adaptador. O PR-D fez as rotas
-do canal e as telas, com a liquidação à mão do cartão. A seguir: PR-E, a validação com pagamento
-real.
+do canal e as telas, com a liquidação à mão do cartão. O PR-E validou o Pix com pagamento real
+em 22/12/2026; o cartão fica para a primeira venda real, por decisão do proprietário.
+
+A próxima etapa é a Fase 5 (integração do site). O plano está na seção 6 ("Plano da Fase
+5") e foi aprovado em 23/12/2026. O PR-A registrou o ADR-0025. A seguir: PR-B, os complementos
+do ERP e dos contratos.
 
 ## Fontes consultadas (gateways)
 - InfinitePay: [documentação do Checkout](https://www.infinitepay.io/checkout-documentacao),
