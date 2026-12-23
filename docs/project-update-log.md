@@ -44,6 +44,23 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
 
 ## Estado inicial — 2026-08-05
 
+### Bloco 36 — Fase 5: plano da integração do site
+
+- **Período:** 2026-12-22 a 2026-12-23 (em andamento)
+- **Status:** em andamento; plano e decisões D32 a D45 aprovados pelo proprietário em
+  2026-12-23 ("Aprovo tudo")
+- **Objetivo:** definir entregas, decisões e dependências para o site vender com os dados do ERP.
+- **Modificado:** só documentação. `docs/architecture/ecommerce-integration.md`: seção 6,
+  "Plano da Fase 5", com oito PRs (A a H) e as decisões D32 a D45; situação das fases 3 e 4;
+  seções 8 e 9. ADR-0025 novo (conta, link de acompanhamento, e-mail, dados do site, cache e
+  avisos).
+- **Motivo:** a Fase 4 está em produção com o Pix validado, e cada fase começa por um plano
+  aprovado.
+- **Validação:** lacunas da API de canal conferidas no código (contratos, catálogo, pedidos e
+  outbox). Nenhum teste, porque não há código.
+- **Pendências / retomada:** PR-B, complementos do ERP e dos contratos. O cartão da Fase 4
+  segue sem validação real (D32).
+
 ### Bloco 35 — Fase 4: comparativo de provedores e plano do gateway
 
 - **Período:** 2026-12-11 a 2026-12-22 (em andamento)
