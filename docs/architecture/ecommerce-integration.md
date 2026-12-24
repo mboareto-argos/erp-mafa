@@ -981,7 +981,7 @@ depois do F. G entra por último e pode ficar para depois do piloto sem atrasar 
 | Casar os SKUs do protótipo com os da MAFA, para a carga em produção | Lançamento |
 | Criar a conta no Resend e cadastrar no DNS do domínio os registros que ele indicar | PR-D |
 | ~~Confirmar que a equipe embala presente com cartão (D41)~~ | Aprovado em 23/12/2026 |
-| Número de WhatsApp e texto de atendimento da página de ajuda | PR-C |
+| Número de WhatsApp e texto de atendimento da página de ajuda (o PR-C deixou textos provisórios e esconde o botão sem o número) | Homologação do PR-C; textos finais no lançamento |
 | Privacidade, retenção, trocas e arrependimento, com validação jurídica | Lançamento |
 | Uso de marcas de terceiros nas referências, com validação jurídica (segue desligado) | Não bloqueia |
 
@@ -990,7 +990,9 @@ depois do F. G entra por último e pode ficar para depois do piloto sem atrasar 
   maior risco para a data do lançamento.
 - **Avisos em homologação:** o Vercel Cron não roda em prévia, e o site de prévia pede login do
   Vercel. No PR-C, o envio é disparado à mão e o acesso do aviso ao site de prévia precisa ser
-  resolvido e documentado. O vencimento do cache cobre a falta do aviso.
+  resolvido e documentado. O vencimento do cache cobre a falta do aviso. *Resolvido no PR-C:* o
+  aviso entra pelo *Protection Bypass for Automation* no endereço, só em homologação (runbook,
+  "Avisos do ERP para o site").
 - **Pagamento em homologação:** não há sandbox (D30). O teste usa Pix real de valor baixo, com
   estorno pelo app. Se o aviso da InfinitePay não alcançar a API de homologação, a confirmação
   vem pela volta do cliente ao site.
@@ -1071,8 +1073,11 @@ do canal e as telas, com a liquidação à mão do cartão. O PR-E validou o Pix
 em 22/12/2026; o cartão fica para a primeira venda real, por decisão do proprietário.
 
 A próxima etapa é a Fase 5 (integração do site). O plano está na seção 6 ("Plano da Fase
-5") e foi aprovado em 23/12/2026. O PR-A registrou o ADR-0025. O PR-B traz os complementos
-do ERP e dos contratos.
+5") e foi aprovado em 23/12/2026. O PR-A registrou o ADR-0025. O PR-B trouxe os complementos
+do ERP e dos contratos. O PR-C fez a vitrine: início, catálogo, produto e ajuda, com cache e
+avisos assinados. Do protótipo, ficaram de fora a visão rápida e a lista do catálogo, porque a
+página do produto já abre com tudo e a grade cobre o uso no celular. Depois do PR-C, os PRs D
+(compra) e E (descoberta) podem andar em paralelo.
 
 ## Fontes consultadas (gateways)
 - InfinitePay: [documentação do Checkout](https://www.infinitepay.io/checkout-documentacao),

@@ -472,6 +472,12 @@ variável do banco do ERP.
    | `ERP_API_BASE_URL` | `https://erp-mafa-api.vercel.app/api/v1` | domínio da API de homologação |
    | `STOREFRONT_API_CREDENTIAL` | credencial criada no ERP de produção | credencial criada no ERP de homologação |
    | `ERP_API_PROTECTION_BYPASS_SECRET` | vazio | segredo de bypass do projeto da API (seção 3, item 3) |
+   | `ERP_WEBHOOK_SECRET` | segredo `whsec_…` do ERP de produção (seção 2.1) | segredo `whsec_…` do ERP de homologação |
+   | `STORE_WHATSAPP` (opcional) | WhatsApp do atendimento, só números, com 55 e DDD | o mesmo |
+   | `SITE_URL` (opcional) | endereço público do site; vazio, vale o do deploy | vazio |
+
+   `STORE_WHATSAPP` vazio esconde os botões de atendimento. `ERP_UPLOADS_BASE_URL` é só do
+   ambiente local: no Vercel as fotos vêm do Blob.
 
    A credencial vem de **Configurações → Integrações** do ERP (seção 3.2). Nunca use
    `NEXT_PUBLIC_` em nenhuma delas.
@@ -480,6 +486,55 @@ variável do banco do ERP.
    variável não existir para o site.
 7. O primeiro deploy de cada ambiente é criado à mão: **Deployments → Create Deployment**,
    com o branch `main` (produção) ou `homologacao` (prévia).
+
+## 2.1 Avisos do ERP para o site (ADR-0025, itens 26 a 28)
+
+O ERP avisa o site quando um produto muda, em `POST /api/webhooks/erp`. O aviso só derruba o
+cache: a visita seguinte lê o preço novo. Sem aviso, o cache vence sozinho em 10 minutos.
+
+**Antes:** a tabela `webhook_inbox` precisa existir no banco do site. O Release a cria quando
+o secret `STOREFRONT_DIRECT_URL` está em **GitHub → Settings → Environments** (`homologacao` e
+`producao`). Sem ele, aplique a migration à mão (seção 1, item 4). Sem a tabela, a rota
+responde 503 e o ERP tenta de novo.
+
+**Produção:**
+1. No ERP, **Configurações → Integrações → Credenciais**, na credencial do site, clique em
+   **Configurar webhook**.
+2. Preencha `https://<domínio do site>/api/webhooks/erp` e clique em **Salvar**.
+3. Copie o segredo `whsec_…`, que aparece uma vez só. No Vercel, projeto `mafa-storefront`,
+   **Settings → Environment Variables → Add**: nome `ERP_WEBHOOK_SECRET`, ambiente
+   **Production**.
+4. **Deployments → último deploy de produção → menu ⋯ → Redeploy**. A variável só vale em
+   deploy novo.
+5. Mude um texto de um produto publicado. Em até um minuto, **Configurações → Integrações →
+   Eventos enviados ao site** mostra o evento entregue.
+
+**Homologação.** O site de prévia pede login do Vercel, e o aviso não tem como entrar. A saída é
+o próprio *Protection Bypass for Automation*, que o Vercel também aceita no endereço:
+1. No Vercel, projeto `mafa-storefront`, **Settings → Deployment Protection → Protection Bypass
+   for Automation**, crie um segredo só para este uso. Não reaproveite o do Release: assim,
+   revogar um não derruba o outro.
+2. No ERP de homologação, configure o webhook com
+   `https://<domínio fixo da branch homologacao>/api/webhooks/erp?x-vercel-protection-bypass=<segredo>`.
+3. Guarde o `whsec_…` em `ERP_WEBHOOK_SECRET`, ambiente **Preview** (branch `homologacao`), e
+   refaça o deploy.
+4. O Vercel Cron não roda em prévia. Para enviar a fila, chame `GET /api/v1/jobs/dispatch` da
+   API de homologação à mão, com o `CRON_SECRET` de Preview (seção 3.2.1, item 5).
+
+O endereço com o segredo fica visível na tela Integrações e na auditoria do ERP de
+homologação. Ele só abre a prévia do site, mas **nunca** use esse formato em produção, que não
+pede login. Se o endereço vazar, apague o segredo na mesma tela do Vercel.
+
+Resposta da rota, para ler nos eventos do ERP: 200 (feito ou repetido), 400 (fora do
+contrato), 401 (segredo diferente ou relógio com mais de 5 minutos), 413 (grande demais) e 503
+(falta variável, ou falhou e o ERP tenta de novo). No log do site, procure `aviso_recusado`,
+`aviso_falhou` ou `aviso_nao_configurado`.
+
+## 2.2 Ver o site no ambiente local
+
+O app do site sobe na porta 3002 (`pnpm --filter @erp-mafa/storefront dev`, dentro do
+contêiner). O `docker-compose.yml` publica a porta; em contêiner antigo, ela só passa a valer
+quando ele for recriado (`docker compose up -d`).
 
 ## 3. Conferir
 
@@ -490,6 +545,11 @@ Abra `https://<domínio do site>/api/diagnostico`. A resposta esperada é
   bypass;
 - `banco: "erro"`: URL do banco do site;
 - `nao_configurado`: falta a variável, ou o deploy é anterior a ela.
+
+**Catálogo vazio** ("A seleção está chegando") quer dizer que o ERP respondeu, mas não há
+produto ativo e publicado no site. **"O catálogo não abriu agora"** quer dizer que o ERP não
+respondeu e não havia nada guardado; procure `catalogo_indisponivel` no log.
+`catalogo_desatualizado` indica que o site está mostrando o último catálogo conhecido.
 
 A resposta nunca mostra a credencial nem a mensagem técnica. O motivo de cada falha vai para
 o log do servidor: em **Logs** do projeto, procure `diagnostico_falhou`. A linha traz `check`
