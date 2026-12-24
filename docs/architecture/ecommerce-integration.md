@@ -1071,7 +1071,7 @@ do canal e as telas, com a liquidação à mão do cartão. O PR-E validou o Pix
 em 22/12/2026; o cartão fica para a primeira venda real, por decisão do proprietário.
 
 A próxima etapa é a Fase 5 (integração do site). O plano está na seção 6 ("Plano da Fase
-5") e foi aprovado em 23/12/2026. O PR-A registrou o ADR-0025. A seguir: PR-B, os complementos
+5") e foi aprovado em 23/12/2026. O PR-A registrou o ADR-0025. O PR-B traz os complementos
 do ERP e dos contratos.
 
 ## Fontes consultadas (gateways)

@@ -1233,6 +1233,7 @@ enum MarketingConsentSource {
   whatsapp
   instagram
   other
+  site
 }
 
 enum CampaignAudience {
@@ -2280,6 +2281,13 @@ model OnlineOrder {
   shippingDistrict    String             @map("shipping_district")
   shippingCity        String             @map("shipping_city")
   shippingState       String             @map("shipping_state")
+  // Presente (D41): caixa sem preço e cartão com mensagem.
+  isGift              Boolean            @default(false) @map("is_gift")
+  giftMessage         String?            @map("gift_message")
+  // Prazo prometido na criação (dias úteis após o pagamento). Nulo só nos
+  // pedidos anteriores à Fase 5.
+  deliveryMinDays     Int?               @map("delivery_min_days")
+  deliveryMaxDays     Int?               @map("delivery_max_days")
   // Até quando o pedido espera o pagamento. Pago, deixa de valer.
   expiresAt           DateTime?          @map("expires_at")
   paidAt              DateTime?          @map("paid_at")

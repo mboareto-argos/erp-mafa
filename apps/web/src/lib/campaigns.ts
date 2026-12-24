@@ -3,7 +3,8 @@
 // abre a conversa e aperta "enviar" (regra 11).
 
 export type CampaignAudience = 'all' | 'birthdays' | 'brand' | 'inactive';
-export type ConsentSource = 'in_person' | 'whatsapp' | 'instagram' | 'other';
+export type ConsentSource =
+  'in_person' | 'whatsapp' | 'instagram' | 'other' | 'site';
 
 export const AUDIENCE_LABEL: Record<CampaignAudience, string> = {
   all: 'Todos que aceitam ofertas',
@@ -17,7 +18,30 @@ export const CONSENT_SOURCE_LABEL: Record<ConsentSource, string> = {
   whatsapp: 'WhatsApp',
   instagram: 'Instagram',
   other: 'Outro',
+  site: 'Site',
 };
+
+const STAFF_SOURCES: ConsentSource[] = [
+  'in_person',
+  'whatsapp',
+  'instagram',
+  'other',
+];
+
+/**
+ * Origens que a equipe pode escolher. `site` só vem do pedido do cliente:
+ * aparece enquanto esse aceite vale, nunca como escolha para um novo.
+ */
+export function staffConsentSources(
+  current: ConsentSource | null | undefined,
+  accepts: boolean,
+): { options: ConsentSource[]; selected: ConsentSource } {
+  if (current === 'site')
+    return accepts
+      ? { options: [...STAFF_SOURCES, 'site'], selected: 'site' }
+      : { options: STAFF_SOURCES, selected: 'in_person' };
+  return { options: STAFF_SOURCES, selected: current ?? 'in_person' };
+}
 
 /** Marcador que vira o primeiro nome do cliente. */
 export const NAME_TAG = '{nome}';

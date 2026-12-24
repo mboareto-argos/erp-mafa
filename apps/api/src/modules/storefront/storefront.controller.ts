@@ -24,6 +24,7 @@ import {
   type StorefrontOrder,
   type StorefrontCatalogResponse,
   type StorefrontDeliveryCheckResponse,
+  type StorefrontOlfactoryProfilesResponse,
   type StorefrontPingResponse,
   type StorefrontProductDetail,
 } from '@erp-mafa/storefront-contracts';
@@ -83,6 +84,15 @@ export class StorefrontController {
     @CurrentChannel() channel: ChannelPrincipal,
   ): Promise<StorefrontCatalogResponse> {
     return this.catalog.list(channel.companyId);
+  }
+
+  // Fase 5, PR-B: fichas olfativas aprovadas de todos os produtos publicados.
+  @Get('catalog/olfactory-profiles')
+  @RequireScope('catalog:read')
+  olfactoryProfiles(
+    @CurrentChannel() channel: ChannelPrincipal,
+  ): Promise<StorefrontOlfactoryProfilesResponse> {
+    return this.catalog.olfactoryProfiles(channel.companyId);
   }
 
   @Get('catalog/products/:slug')

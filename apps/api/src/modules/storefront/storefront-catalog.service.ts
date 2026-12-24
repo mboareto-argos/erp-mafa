@@ -2,9 +2,11 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import { Prisma, ProductImageRole } from '@prisma/client';
 import {
   storefrontCatalogResponseSchema,
+  storefrontOlfactoryProfilesResponseSchema,
   storefrontProductDetailSchema,
   type StorefrontCatalogResponse,
   type StorefrontOlfactoryProfile,
+  type StorefrontOlfactoryProfilesResponse,
   type StorefrontProductDetail,
   type StorefrontProductSummary,
 } from '@erp-mafa/storefront-contracts';
@@ -13,6 +15,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { SITE_CHANNEL } from '../catalog/products/site-publication';
 import type { FinalSitePrice } from '../catalog/promotions/channel-price';
 import { PromotionsService } from '../catalog/promotions/promotions.service';
+import { deliveryWindow } from '../sales/orders/business-days';
 import {
   SiteAvailabilityService,
   type VariantAvailability,
@@ -22,6 +25,7 @@ type Pricing = {
   prices: Map<string, FinalSitePrice>;
   availability: Map<string, VariantAvailability>;
   maxPerOrder: number;
+  deliveryDays: { deliveryMinDays: number; deliveryMaxDays: number };
 };
 
 // Fase 2, PR-F (ADR-0008, decisão 5; ADR-0009; ADR-0019): catálogo lido pelo
@@ -147,6 +151,48 @@ export class StorefrontCatalogService {
     return storefrontCatalogResponseSchema.parse({ items });
   }
 
+  // Fase 5, PR-B: ficha aprovada de cada produto da lista, numa consulta só.
+  // Passa pelo mesmo filtro da lista: o que não aparece lá não sai aqui.
+  async olfactoryProfiles(
+    companyId: string,
+  ): Promise<StorefrontOlfactoryProfilesResponse> {
+    const [rows, company] = await Promise.all([
+      this.prisma.product.findMany({
+        where: {
+          ...this.visibleWhere(companyId),
+          olfactoryProfile: { status: 'aprovada' },
+        },
+        select: {
+          ...SUMMARY_SELECT,
+          olfactoryProfile: { select: PROFILE_SELECT },
+        },
+        orderBy: { slug: 'asc' },
+        take: 1000,
+      }),
+      this.prisma.company.findUniqueOrThrow({
+        where: { id: companyId },
+        select: { publishOlfactoryReferences: true },
+      }),
+    ]);
+    const pricing = await this.sitePrices(companyId, rows);
+    return storefrontOlfactoryProfilesResponseSchema.parse({
+      items: rows.flatMap((row) => {
+        const entry = this.summary(row, pricing);
+        return entry && row.olfactoryProfile
+          ? [
+              {
+                slug: entry.item.slug,
+                olfactory: olfactory(
+                  row.olfactoryProfile,
+                  company.publishOlfactoryReferences,
+                ),
+              },
+            ]
+          : [];
+      }),
+    });
+  }
+
   async detail(
     companyId: string,
     slug: string,
@@ -214,21 +260,31 @@ export class StorefrontCatalogService {
       this.availability.forVariants(companyId, ids),
       this.prisma.company.findUniqueOrThrow({
         where: { id: companyId },
-        select: { siteMaxPerOrder: true },
+        select: {
+          siteMaxPerOrder: true,
+          deliveryMinDays: true,
+          deliveryMaxDays: true,
+        },
       }),
     ]);
-    return { prices, availability, maxPerOrder: company.siteMaxPerOrder };
+    return {
+      prices,
+      availability,
+      maxPerOrder: company.siteMaxPerOrder,
+      deliveryDays: company,
+    };
   }
 
   private summary(
     row: SummaryRow,
-    { prices, availability, maxPerOrder }: Pricing,
+    { prices, availability, maxPerOrder, deliveryDays }: Pricing,
   ): { item: StorefrontProductSummary; position: number } | null {
     const variants = row.variants
       .filter((variant) => variant.channelListings[0]?.published !== false)
       .flatMap((variant) => {
         const final = prices.get(variant.id);
         if (!final || !final.price.greaterThan(0)) return [];
+        const state = availability.get(variant.id)?.status ?? 'unavailable';
         return [
           {
             id: variant.id,
@@ -238,7 +294,11 @@ export class StorefrontCatalogService {
             price: final.price.toString(),
             referencePrice: final.referencePrice?.toString() ?? null,
             promotionEndsAt: final.promotionEndsAt?.toISOString() ?? null,
-            availability: availability.get(variant.id)?.status ?? 'unavailable',
+            availability: state,
+            delivery:
+              state === 'unavailable'
+                ? null
+                : deliveryWindow(deliveryDays, state === 'on_order'),
             maxPerOrder,
           },
         ];

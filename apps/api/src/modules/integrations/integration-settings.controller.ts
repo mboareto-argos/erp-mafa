@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
+import { OutboxService } from '../events/outbox.service';
 import { CurrentTenant } from '../tenancy/current-tenant.decorator';
 import { JwtAuthGuard } from '../tenancy/jwt-auth.guard';
 import type { CurrentTenantContext } from '../tenancy/jwt-payload.interface';
@@ -23,6 +24,7 @@ export class IntegrationSettingsController {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly outbox: OutboxService,
   ) {}
 
   @Get()
@@ -59,6 +61,13 @@ export class IntegrationSettingsController {
         beforeData: before,
         afterData: after,
       });
+      // Fase 5, PR-B: as referências entram ou saem das fichas do site.
+      if (
+        before.publishOlfactoryReferences !== after.publishOlfactoryReferences
+      )
+        await this.outbox.catalogChangedByProfiles(tx, tenant.companyId, {
+          references: { some: {} },
+        });
       return after;
     });
   }

@@ -1,4 +1,24 @@
-import { businessDeadline } from './business-days';
+import { businessDeadline, deliveryWindow } from './business-days';
+
+describe('deliveryWindow (D19)', () => {
+  it('sem encomenda, o prazo da empresa; com encomenda, até 15 dias úteis', () => {
+    const company = { deliveryMinDays: 5, deliveryMaxDays: 10 };
+    expect(deliveryWindow(company, false)).toEqual({
+      minBusinessDays: 5,
+      maxBusinessDays: 10,
+    });
+    expect(deliveryWindow(company, true)).toEqual({
+      minBusinessDays: 5,
+      maxBusinessDays: 15,
+    });
+  });
+
+  it('a encomenda nunca promete menos que o prazo normal', () => {
+    expect(
+      deliveryWindow({ deliveryMinDays: 10, deliveryMaxDays: 20 }, true),
+    ).toEqual({ minBusinessDays: 10, maxBusinessDays: 20 });
+  });
+});
 
 describe('businessDeadline (D19)', () => {
   it('conta só dias úteis e termina no fim do dia em São Paulo', () => {
