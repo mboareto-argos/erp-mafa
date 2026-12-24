@@ -95,6 +95,32 @@ export class OutboxService {
       await tx.$executeRaw`SELECT enqueue_catalog_updated(${companyId}::uuid, ${productId}::uuid)`;
   }
 
+  /**
+   * catalog.updated de cada produto no site cuja ficha aprovada atende ao
+   * filtro (referências liberadas, termo renomeado). Ficha em revisão não
+   * sai no canal, então não avisa.
+   */
+  async catalogChangedByProfiles(
+    tx: Tx,
+    companyId: string,
+    profile: Prisma.OlfactoryProfileWhereInput,
+  ) {
+    const products = await tx.product.findMany({
+      where: {
+        companyId,
+        deletedAt: null,
+        channelListings: { some: { channel: 'site', published: true } },
+        olfactoryProfile: { is: { AND: [profile, { status: 'aprovada' }] } },
+      },
+      select: { id: true },
+    });
+    await this.catalogChanged(
+      tx,
+      companyId,
+      products.map((product) => product.id),
+    );
+  }
+
   /** catalog.updated a partir de variações (preço, promoção, publicação). */
   async catalogChangedByVariants(
     tx: Tx,

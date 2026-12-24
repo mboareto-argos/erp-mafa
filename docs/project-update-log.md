@@ -50,16 +50,25 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
 - **Status:** em andamento; plano e decisões D32 a D45 aprovados pelo proprietário em
   2026-12-23 ("Aprovo tudo")
 - **Objetivo:** definir entregas, decisões e dependências para o site vender com os dados do ERP.
-- **Modificado:** só documentação. `docs/architecture/ecommerce-integration.md`: seção 6,
-  "Plano da Fase 5", com oito PRs (A a H) e as decisões D32 a D45; situação das fases 3 e 4;
-  seções 8 e 9. ADR-0025 novo (conta, link de acompanhamento, e-mail, dados do site, cache e
-  avisos).
+- **Modificado:**
+  - **PR-A:** só documentação. `docs/architecture/ecommerce-integration.md`: seção 6,
+    "Plano da Fase 5", com oito PRs (A a H) e as decisões D32 a D45; situação das fases 3 e 4;
+    seções 8 e 9. ADR-0025 novo (conta, link de acompanhamento, e-mail, dados do site, cache e
+    avisos).
+  - **PR-B:** migration `20261223120000_site_order_extras` (só acrescenta). Canal:
+    `GET /storefront/catalog/olfactory-profiles`; `delivery` em cada variação; pedido com
+    `gift` e `marketingConsent`, e resposta com `gift`. O pedido guarda o prazo prometido na
+    criação, porque o item por encomenda passa a `reserved` quando a mercadoria chega e o
+    prazo encolheria. `catalog.updated` na ficha, nos termos olfativos e na liberação das
+    referências. Web: presente na lista e no detalhe de Pedidos; origem "Site" no cliente.
 - **Motivo:** a Fase 4 está em produção com o Pix validado, e cada fase começa por um plano
   aprovado.
 - **Validação:** lacunas da API de canal conferidas no código (contratos, catálogo, pedidos e
-  outbox). Nenhum teste, porque não há código.
-- **Pendências / retomada:** PR-B, complementos do ERP e dos contratos. O cartão da Fase 4
-  segue sem validação real (D32).
+  outbox). PR-A sem testes, porque não tem código. PR-B: 72 testes
+  unitários e 252 de integração da API (cenários multiempresa incluídos; dois ajustados e
+  repetidos à parte), 141 da web, 17 do site, tipos, lint dos arquivos alterados e conferência
+  no navegador (pedido com presente, encomenda e consentimento criado pela API do canal).
+- **Pendências / retomada:** PR-C, vitrine. O cartão da Fase 4 segue sem validação real (D32).
 
 ### Bloco 35 — Fase 4: comparativo de provedores e plano do gateway
 

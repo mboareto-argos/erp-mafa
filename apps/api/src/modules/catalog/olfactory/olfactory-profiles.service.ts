@@ -3,6 +3,7 @@ import { OlfactoryTermKind, Prisma } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { AppError } from '../../../common/errors/app-error';
 import { AuditService } from '../../audit/audit.service';
+import { OutboxService } from '../../events/outbox.service';
 import { CurrentTenantContext } from '../../tenancy/jwt-payload.interface';
 import { ensureDefaultTerms } from './olfactory-terms.service';
 import { SaveProfileDto } from './olfactory.schema';
@@ -49,6 +50,7 @@ export class OlfactoryProfilesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly outbox: OutboxService,
   ) {}
 
   get(companyId: string, productId: string) {
@@ -164,6 +166,10 @@ export class OlfactoryProfilesService {
           references: dto.references.length,
         },
       });
+      // Fase 5, PR-B: a ficha aprovada volta para revisão e sai do site. Uma
+      // que já estava em revisão não aparece lá, então não avisa.
+      if (before?.status === 'aprovada')
+        await this.outbox.catalogChanged(tx, companyId, [productId]);
       return this.load(tx, companyId, productId);
     });
   }
@@ -210,6 +216,7 @@ export class OlfactoryProfilesService {
         beforeData: { status: profile.status },
         afterData: { status: 'aprovada' },
       });
+      await this.outbox.catalogChanged(tx, companyId, [productId]);
       return this.load(tx, companyId, productId);
     });
   }

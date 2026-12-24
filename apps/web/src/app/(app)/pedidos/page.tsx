@@ -214,6 +214,9 @@ export default async function OrdersPage({
                     </td>
                     <td className="number" data-label="Itens">
                       {order.itemCount}
+                      {order.isGift && (
+                        <span className="table-detail">Presente</span>
+                      )}
                     </td>
                     <td className="number" data-label="Total">
                       {money(order.total)}

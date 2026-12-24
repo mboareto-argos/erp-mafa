@@ -97,6 +97,14 @@ export const STOREFRONT_AVAILABILITY = [
 ] as const;
 export type StorefrontAvailability = (typeof STOREFRONT_AVAILABILITY)[number];
 
+// Prazo em dias úteis depois da confirmação do pagamento.
+const deliveryDays = z
+  .object({
+    minBusinessDays: z.number().int().positive(),
+    maxBusinessDays: z.number().int().positive(),
+  })
+  .strict();
+
 export const storefrontVariantSchema = z
   .object({
     id: z.string().uuid(),
@@ -114,6 +122,9 @@ export const storefrontVariantSchema = z
     // Fase 3, PR-D (ADR-0022, item 4; K2): só o estado, nunca o saldo.
     // `on_order`: sem unidade livre, vendida por encomenda.
     availability: z.enum(STOREFRONT_AVAILABILITY),
+    // Fase 5, PR-B (D19): prazo desta variação hoje, maior na encomenda. Nulo
+    // quando indisponível. O prazo que vale é o que o pedido responde.
+    delivery: deliveryDays.nullable(),
     // Limite de unidades desta variação num pedido (D14).
     maxPerOrder: z.number().int().positive(),
   })
@@ -237,6 +248,25 @@ export type StorefrontProductDetail = z.infer<
   typeof storefrontProductDetailSchema
 >;
 
+// Fase 5, PR-B: GET /api/v1/storefront/catalog/olfactory-profiles (escopo
+// catalog:read). Ficha aprovada de cada produto que está na lista do catálogo,
+// numa consulta só, para filtros, consultor, comparação e explorador.
+export const storefrontOlfactoryProfilesResponseSchema = z
+  .object({
+    items: z.array(
+      z
+        .object({
+          slug: z.string(),
+          olfactory: storefrontOlfactoryProfileSchema,
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+export type StorefrontOlfactoryProfilesResponse = z.infer<
+  typeof storefrontOlfactoryProfilesResponseSchema
+>;
+
 // ---------------------------------------------------------------------------
 // Entrega (Fase 3, PR-B; ADR-0011). GET /api/v1/storefront/delivery/check
 // ?cep=00000000 (escopo catalog:read). Entrega grátis na área atendida: a
@@ -277,6 +307,9 @@ export const STOREFRONT_ORDER_STATUSES = [
 export type StorefrontOrderStatus = (typeof STOREFRONT_ORDER_STATUSES)[number];
 
 const decimalString = z.string().regex(/^\d+(\.\d{1,2})?$/);
+
+/** Tamanho máximo da mensagem do cartão de presente (D41). */
+export const GIFT_MESSAGE_MAX_LENGTH = 200;
 
 export const storefrontCreateOrderRequestSchema = z
   .object({
@@ -326,6 +359,17 @@ export const storefrontCreateOrderRequestSchema = z
       )
       .min(1)
       .max(50),
+    // Fase 5, PR-B (D41): presente sem custo, com caixa sem preço. A mensagem
+    // do cartão é opcional; vazia equivale a cartão sem mensagem.
+    gift: z
+      .object({
+        message: z.string().trim().max(GIFT_MESSAGE_MAX_LENGTH).optional(),
+      })
+      .strict()
+      .optional(),
+    // Fase 5, PR-B (D44; ADR-0025, item 20): a caixa de ofertas foi marcada.
+    // `false` ou ausente não altera um consentimento que já existe.
+    marketingConsent: z.boolean().optional(),
   })
   .strict();
 export type StorefrontCreateOrderRequest = z.input<
@@ -356,13 +400,12 @@ export const storefrontOrderSchema = z
         })
         .strict(),
     ),
-    delivery: z
-      .object({
-        city: z.string(),
-        state: z.string().length(2),
-        minBusinessDays: z.number().int().positive(),
-        maxBusinessDays: z.number().int().positive(),
-      })
+    // A mensagem do cartão não volta: só a equipe a vê.
+    gift: z.boolean(),
+    // Prazo prometido na criação; com item por encomenda, vai até o prazo
+    // dela (D19) e não muda quando a mercadoria chega.
+    delivery: deliveryDays
+      .extend({ city: z.string(), state: z.string().length(2) })
       .strict(),
   })
   .strict();
@@ -489,9 +532,7 @@ export const webhookCatalogUpdatedSchema = z
     type: z.literal('catalog.updated'),
     version: z.literal(1),
     occurredAt: z.string().datetime(),
-    data: z
-      .object({ productId: z.string().uuid(), slug: z.string() })
-      .strict(),
+    data: z.object({ productId: z.string().uuid(), slug: z.string() }).strict(),
   })
   .strict();
 

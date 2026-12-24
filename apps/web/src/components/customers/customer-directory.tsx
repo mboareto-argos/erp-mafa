@@ -1,5 +1,9 @@
 'use client';
-import { CONSENT_SOURCE_LABEL, type ConsentSource } from '@/lib/campaigns';
+import {
+  CONSENT_SOURCE_LABEL,
+  staffConsentSources,
+  type ConsentSource,
+} from '@/lib/campaigns';
 
 import { FormEvent, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -113,6 +117,10 @@ function CustomerForm({
   const [error, setError] = useState<string>();
   const [duplicateWarning, setDuplicateWarning] = useState<string>();
   const [duplicateAcknowledged, setDuplicateAcknowledged] = useState(false);
+  const consentSources = staffConsentSources(
+    customer?.marketingConsentSource,
+    acceptsOffers(customer),
+  );
 
   function findDuplicate(formData: FormData) {
     const email = formData.get('email')?.toString().trim().toLowerCase();
@@ -350,11 +358,11 @@ function CustomerForm({
             <select
               id="customer-consent-source"
               name="marketingConsentSource"
-              defaultValue={customer?.marketingConsentSource ?? 'in_person'}
+              defaultValue={consentSources.selected}
             >
-              {Object.entries(CONSENT_SOURCE_LABEL).map(([value, label]) => (
+              {consentSources.options.map((value) => (
                 <option key={value} value={value}>
-                  {label}
+                  {CONSENT_SOURCE_LABEL[value]}
                 </option>
               ))}
             </select>

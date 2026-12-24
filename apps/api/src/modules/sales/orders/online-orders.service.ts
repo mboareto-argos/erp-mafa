@@ -20,7 +20,11 @@ import type { CurrentTenantContext } from '../../tenancy/jwt-payload.interface';
 import { CustomerAdvancesService } from '../advances/customer-advances.service';
 import { SalesService } from '../sales.service';
 import { SiteSalesService } from '../site/site-sales.service';
-import { BACKORDER_MAX_BUSINESS_DAYS, businessDeadline } from './business-days';
+import {
+  BACKORDER_MAX_BUSINESS_DAYS,
+  businessDeadline,
+  deliveryWindow,
+} from './business-days';
 import { isValidCpf } from './cpf';
 
 type Tx = Prisma.TransactionClient;
@@ -39,6 +43,8 @@ export type CreateOnlineOrderInput = {
     state: string;
   };
   items: { productVariantId: string; quantity: number; unitPrice: string }[];
+  gift?: { message?: string };
+  marketingConsent?: boolean;
 };
 
 export type RegisterOrderPaymentInput = {
@@ -205,14 +211,24 @@ export class OnlineOrdersService {
         companyId,
         input.customer,
       );
+      if (input.marketingConsent)
+        await this.grantSiteConsent(tx, companyId, customerId, now);
       const placed = await this.siteSales.place(companyId, input.items, {
         customerId,
         now,
       });
       const company = await tx.company.findUniqueOrThrow({
         where: { id: companyId },
-        select: { siteReservationMinutes: true },
+        select: {
+          siteReservationMinutes: true,
+          deliveryMinDays: true,
+          deliveryMaxDays: true,
+        },
       });
+      const promised = deliveryWindow(
+        company,
+        placed.items.some((item) => item.fulfillment === 'on_order'),
+      );
       const number = await this.nextNumber(tx, companyId);
       let order: OnlineOrder;
       try {
@@ -235,6 +251,10 @@ export class OnlineOrdersService {
             shippingDistrict: input.shippingAddress.district,
             shippingCity: input.shippingAddress.city,
             shippingState: input.shippingAddress.state,
+            isGift: Boolean(input.gift),
+            giftMessage: input.gift?.message || null,
+            deliveryMinDays: promised.minBusinessDays,
+            deliveryMaxDays: promised.maxBusinessDays,
             expiresAt:
               placed.reservationExpiresAt ??
               new Date(now.getTime() + company.siteReservationMinutes * MINUTE),
@@ -364,6 +384,7 @@ export class OnlineOrdersService {
           status: true,
           customerName: true,
           shippingCity: true,
+          isGift: true,
           expiresAt: true,
           createdAt: true,
           paidAt: true,
@@ -871,6 +892,45 @@ export class OnlineOrdersService {
     return created.id;
   }
 
+  // Fase 5, PR-B (ADR-0025, item 20; BR §10.9, regra 9): caixa de ofertas
+  // marcada no checkout. Um aceite vigente mantém a data e a origem.
+  private async grantSiteConsent(
+    tx: Tx,
+    companyId: string,
+    customerId: string,
+    now: Date,
+  ) {
+    const before = await tx.customer.findUniqueOrThrow({
+      where: { id: customerId },
+      select: {
+        marketingConsentAt: true,
+        marketingConsentSource: true,
+        marketingOptOutAt: true,
+      },
+    });
+    if (before.marketingConsentAt && !before.marketingOptOutAt) return;
+    await tx.customer.update({
+      where: { id: customerId },
+      data: {
+        marketingConsentAt: now,
+        marketingConsentSource: 'site',
+        marketingOptOutAt: null,
+      },
+    });
+    await this.audit.record(tx, {
+      companyId,
+      action: 'customer.marketing_consent_granted',
+      entityType: 'customer',
+      entityId: customerId,
+      beforeData: {
+        consentAt: before.marketingConsentAt,
+        source: before.marketingConsentSource,
+        optOutAt: before.marketingOptOutAt,
+      },
+      afterData: { consentAt: now, source: 'site', optOutAt: null },
+    });
+  }
+
   private async findForChannel(
     tx: Tx,
     companyId: string,
@@ -917,6 +977,17 @@ export class OnlineOrdersService {
         select: { deliveryMinDays: true, deliveryMaxDays: true },
       }),
     ]);
+    // Pedido anterior à Fase 5 não guardou o prazo prometido.
+    const delivery =
+      order.deliveryMinDays !== null && order.deliveryMaxDays !== null
+        ? {
+            minBusinessDays: order.deliveryMinDays,
+            maxBusinessDays: order.deliveryMaxDays,
+          }
+        : deliveryWindow(
+            company,
+            sale.items.some((item) => item.fulfillment === 'on_order'),
+          );
     const iso = (value: Date | null) => value?.toISOString() ?? null;
     return storefrontOrderSchema.parse({
       number: order.number,
@@ -935,11 +1006,11 @@ export class OnlineOrdersService {
         unitPrice: item.unitPrice.toFixed(2),
         fulfillment: item.fulfillment ?? 'reserved',
       })),
+      gift: order.isGift,
       delivery: {
         city: order.shippingCity,
         state: order.shippingState,
-        minBusinessDays: company.deliveryMinDays,
-        maxBusinessDays: company.deliveryMaxDays,
+        ...delivery,
       },
     });
   }
