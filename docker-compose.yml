@@ -18,6 +18,7 @@ services:
       - "127.0.0.1:5432:5432" # Postgres
       - "127.0.0.1:3000:3000" # web (Next.js)
       - "127.0.0.1:3001:3001" # api (Nest.js)
+      - "127.0.0.1:3002:3002" # site (apps/storefront)
     volumes:
       - erp_mafa_postgres_data:/var/lib/postgresql/data
       - ./scripts/init-postgres-dbs.sql:/docker-entrypoint-initdb.d/init-postgres-dbs.sql:ro

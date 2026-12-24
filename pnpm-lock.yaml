@@ -159,6 +159,15 @@ importers:
       '@erp-mafa/storefront-contracts':
         specifier: workspace:*
         version: link:../../packages/storefront-contracts
+      '@fontsource-variable/hanken-grotesk':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/aref-ruqaa':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/baskervville':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@prisma/adapter-pg':
         specifier: 6.19.3
         version: 6.19.3
@@ -797,6 +806,15 @@ packages:
 
   '@floating-ui/utils@0.2.12':
     resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
+
+  '@fontsource-variable/hanken-grotesk@5.3.1':
+    resolution: {integrity: sha512-ySeVPck2WO9F12RQchVM102SIfKWVR7mnP0cMBMO9XN2hKduqluDJkZ3mCVKRcWP9YaZj4ZZ9gKNitzGc9izFA==}
+
+  '@fontsource/aref-ruqaa@5.3.1':
+    resolution: {integrity: sha512-TMjomTwydG9iY1dUiU5fIeLC2s0Fp0gHA5bqOw0YFqiamRVF0ehJCfWCb51m3DPx3O1pYtZ22pA5JO7pR80Y6g==}
+
+  '@fontsource/baskervville@5.3.1':
+    resolution: {integrity: sha512-cMc6u7PDmIqCHbQKIChV7exNDyEgz3jrnX51CdM72sKdnUg8o7HdXgTOfvdGK19izx6JmPnyAmG4cPYMYw/e/Q==}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -6391,6 +6409,12 @@ snapshots:
       react-dom: 19.2.8(react@19.2.8)
 
   '@floating-ui/utils@0.2.12': {}
+
+  '@fontsource-variable/hanken-grotesk@5.3.1': {}
+
+  '@fontsource/aref-ruqaa@5.3.1': {}
+
+  '@fontsource/baskervville@5.3.1': {}
 
   '@humanfs/core@0.19.2':
     dependencies:
