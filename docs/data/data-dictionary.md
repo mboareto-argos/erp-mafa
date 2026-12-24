@@ -1637,3 +1637,19 @@ fases seguintes.
 | key | text | PK; hoje só `fase` |
 | value | text | valor da chave (`1` na Fase 1) |
 | updated_at | timestamp | padrão `now()` |
+
+### `webhook_inbox`
+Inbox dos avisos do ERP (ADR-0025, item 27), criada pela migration
+`20261224120000_webhook_inbox`. Guarda só o id e o tipo do aviso, nunca o conteúdo, a
+assinatura ou o segredo. Avisos concluídos há mais de 30 dias são apagados aos poucos pela
+própria rota.
+
+| Coluna | Tipo | Notas |
+|---|---|---|
+| event_id | uuid | PK; o id do evento no ERP, então um reenvio cai na mesma linha |
+| type | text | `catalog.updated` ou `order.status_changed` |
+| attempts | integer | quantas vezes o aviso chegou |
+| received_at | timestamptz | primeira chegada |
+| completed_at | timestamptz? | preenchido só depois do efeito; nulo = o próximo envio tenta de novo |
+
+Índice: `(completed_at)`.

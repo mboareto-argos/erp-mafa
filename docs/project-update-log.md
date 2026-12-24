@@ -46,7 +46,7 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
 
 ### Bloco 36 — Fase 5: plano da integração do site
 
-- **Período:** 2026-12-22 a 2026-12-23 (em andamento)
+- **Período:** 2026-12-22 a 2026-12-24 (em andamento)
 - **Status:** em andamento; plano e decisões D32 a D45 aprovados pelo proprietário em
   2026-12-23 ("Aprovo tudo")
 - **Objetivo:** definir entregas, decisões e dependências para o site vender com os dados do ERP.
@@ -61,6 +61,13 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
     criação, porque o item por encomenda passa a `reserved` quando a mercadoria chega e o
     prazo encolheria. `catalog.updated` na ficha, nos termos olfativos e na liberação das
     referências. Web: presente na lista e no detalhe de Pedidos; origem "Site" no cliente.
+  - **PR-C:** vitrine em `apps/storefront`: início, catálogo (busca em linguagem simples e
+    filtros no endereço), produto e ajuda, com o CSS e os desenhos do protótipo V18 refeitos em
+    componentes próprios. Cliente do ERP com `X-Request-Id` e contrato validado; cache de 10
+    minutos com `unstable_cache`, renovado na hora quando vence e com o último valor conhecido se
+    o ERP cair. `POST /api/webhooks/erp` com inbox (migration do site
+    `20261224120000_webhook_inbox`). Fontes pelos pacotes `@fontsource`, sem depender do Google
+    no build. Tudo segue com `noindex` (`src/lib/site.ts`).
 - **Motivo:** a Fase 4 está em produção com o Pix validado, e cada fase começa por um plano
   aprovado.
 - **Validação:** lacunas da API de canal conferidas no código (contratos, catálogo, pedidos e
@@ -68,7 +75,13 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
   unitários e 252 de integração da API (cenários multiempresa incluídos; dois ajustados e
   repetidos à parte), 141 da web, 17 do site, tipos, lint dos arquivos alterados e conferência
   no navegador (pedido com presente, encomenda e consentimento criado pela API do canal).
-- **Pendências / retomada:** PR-C, vitrine. O cartão da Fase 4 segue sem validação real (D32).
+  PR-C: 53 testes do site, tipos, lint, build e bundle sem credencial; conferência no navegador
+  em 320, 390, 768 e 1440 px com os 39 produtos do protótipo; ciclo real com o ERP local (preço
+  mudado, aviso assinado entregue, preço novo na visita seguinte) e ERP desligado.
+- **Pendências / retomada:** PR-D (compra) e PR-E (descoberta). Do proprietário: número do
+  WhatsApp, textos da ajuda, `STOREFRONT_DIRECT_URL` no GitHub e webhook configurado (runbook,
+  "Avisos do ERP para o site"). A consulta de CEP entra nos limites contra abuso do PR-D. O
+  cartão da Fase 4 segue sem validação real (D32).
 
 ### Bloco 35 — Fase 4: comparativo de provedores e plano do gateway
 
