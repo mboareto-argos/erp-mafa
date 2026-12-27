@@ -30,7 +30,8 @@ mexer aqui:
 
 ## Comandos
 - `pnpm --filter @erp-mafa/storefront dev`: porta 3002;
-- `pnpm --filter @erp-mafa/storefront test`: Vitest;
+- `pnpm --filter @erp-mafa/storefront test`: Vitest. Os testes de pedido precisam de
+  `STOREFRONT_TEST_DATABASE_URL` (runbook, "Ver o site no ambiente local");
 - `pnpm --filter @erp-mafa/storefront exec eslint src`: lint, incluindo a regra de
   importação;
 - `pnpm --filter @erp-mafa/storefront build`, depois `check:bundle` com uma credencial falsa.

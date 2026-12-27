@@ -8,11 +8,21 @@ export const SITE_SLOGAN = 'Sua seleção premium';
 export const ROBOTS_HEADER = INDEXING_ENABLED ? null : 'noindex, nofollow';
 
 export function siteUrl(env = process.env): URL {
-  const value =
-    env.SITE_URL ||
-    (env.VERCEL_URL ? `https://${env.VERCEL_URL}` : 'http://localhost:3002');
-  return new URL(value);
+  // O endereço vai nos e-mails e na volta do pagamento: precisa ser o fixo do
+  // projeto ou da branch, não o de cada deploy.
+  const host =
+    (env.VERCEL_ENV === 'production'
+      ? env.VERCEL_PROJECT_PRODUCTION_URL
+      : env.VERCEL_BRANCH_URL) || env.VERCEL_URL;
+  return new URL(
+    env.SITE_URL || (host ? `https://${host}` : 'http://localhost:3002'),
+  );
 }
+
+/** A compra fica fechada até o proprietário abrir (`CHECKOUT_ENABLED=true`):
+ * antes do piloto, o site em produção é só vitrine. */
+export const checkoutEnabled = (env = process.env) =>
+  env.CHECKOUT_ENABLED === 'true';
 
 /** Link do atendimento, ou `null` sem número configurado. */
 export function whatsappLink(message: string, env = process.env) {

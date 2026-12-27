@@ -6,20 +6,22 @@ import {
 } from '@erp-mafa/storefront-contracts';
 import { CATALOG_TAG } from '@/lib/server/catalog';
 import { logFailure } from '@/lib/server/log';
+import { orderNotified, purgePersonalData } from '@/lib/server/orders';
+import { orderDeps } from '@/lib/server/shop';
 import { receiveWebhook } from '@/lib/server/webhook';
 
 const MAX_BODY_BYTES = 64 * 1024;
 
 // O efeito só pede uma nova leitura: nada do aviso é tratado como dado.
-function applyEvent(event: WebhookEvent) {
+async function applyEvent(event: WebhookEvent) {
   switch (event.type) {
     case 'catalog.updated':
       // expire 0: a próxima visita já busca o preço novo no ERP.
       revalidateTag(CATALOG_TAG, { expire: 0 });
       return;
     case 'order.status_changed':
-      // O site ainda não tem pedidos. No PR-D, este aviso faz o site
-      // consultar o pedido no ERP (ADR-0025, item 28).
+      await orderNotified(orderDeps(), event.data);
+      await purgePersonalData(orderDeps().db);
       return;
   }
 }

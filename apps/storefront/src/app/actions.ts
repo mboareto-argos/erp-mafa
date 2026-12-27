@@ -2,6 +2,7 @@
 
 import { getDelivery } from '@/lib/server/catalog';
 import { logFailure } from '@/lib/server/log';
+import { allowed } from '@/lib/server/shop';
 import { businessDays } from '@/lib/catalog/model';
 
 export type DeliveryState = {
@@ -17,6 +18,11 @@ export async function checkDelivery(
   const cep = String(form.get('cep') ?? '').replace(/\D/g, '');
   if (!/^\d{8}$/.test(cep))
     return { tone: 'erro', message: 'Digite o CEP com 8 números.' };
+  if (!(await allowed('cep')))
+    return {
+      tone: 'erro',
+      message: 'Muitas consultas em pouco tempo. Tente de novo mais tarde.',
+    };
   try {
     const result = await getDelivery(cep);
     if (!result.served)

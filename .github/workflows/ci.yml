@@ -43,6 +43,21 @@ jobs:
     name: Storefront (tipos, lint, testes e build)
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # Banco próprio do site: os testes de pedido usam Postgres de verdade.
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: mafa_storefront_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 3s
+          --health-timeout 3s
+          --health-retries 20
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -57,7 +72,14 @@ jobs:
         run: pnpm --filter @erp-mafa/storefront exec tsc --noEmit
       - name: Lint (inclui a regra de importação do ERP)
         run: pnpm --filter @erp-mafa/storefront exec eslint src
+      - name: Migrations do banco do site
+        env:
+          STOREFRONT_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/mafa_storefront_test
+          STOREFRONT_DIRECT_URL: postgresql://postgres:postgres@localhost:5432/mafa_storefront_test
+        run: pnpm --filter @erp-mafa/storefront exec prisma migrate deploy
       - name: Testes (Vitest)
+        env:
+          STOREFRONT_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/mafa_storefront_test
         run: pnpm --filter @erp-mafa/storefront test
       # Build com uma credencial falsa conhecida e checagem de que ela não
       # foi parar no bundle do navegador.

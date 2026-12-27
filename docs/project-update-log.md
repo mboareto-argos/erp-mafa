@@ -68,6 +68,13 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
     o ERP cair. `POST /api/webhooks/erp` com inbox (migration do site
     `20261224120000_webhook_inbox`). Fontes pelos pacotes `@fontsource`, sem depender do Google
     no build. Tudo segue com `noindex` (`src/lib/site.ts`).
+  - **PR-D:** compra em `apps/storefront`: sacola no navegador, relida do ERP sem cache;
+    checkout sem conta; pagamento e volta com identificador de uso único; página do pedido por
+    link secreto, que o cliente pode trocar; e-mails do pedido pelo Resend; limites contra abuso
+    em pedido, pagamento, sacola e CEP. Migration do site `20261227120000_orders`
+    (`orders`, `payment_returns`, `order_emails`, `rate_limits`). A compra só abre com
+    `CHECKOUT_ENABLED=true`: em produção o site segue vitrine até o piloto. O job Storefront do
+    CI ganhou Postgres.
 - **Motivo:** a Fase 4 está em produção com o Pix validado, e cada fase começa por um plano
   aprovado.
 - **Validação:** lacunas da API de canal conferidas no código (contratos, catálogo, pedidos e
@@ -78,9 +85,15 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
   PR-C: 53 testes do site, tipos, lint, build e bundle sem credencial; conferência no navegador
   em 320, 390, 768 e 1440 px com os 39 produtos do protótipo; ciclo real com o ERP local (preço
   mudado, aviso assinado entregue, preço novo na visita seguinte) e ERP desligado.
-- **Pendências / retomada:** PR-D (compra) e PR-E (descoberta). Do proprietário: número do
+  PR-D: 81 testes do site (17 de pedido em Postgres real, com corrida de pedidos e resposta
+  perdida), tipos, lint, build e bundle sem credencial; compra completa no navegador em 320,
+  390, 768 e 1440 px com o ERP local e um provedor de pagamento e um Resend falsos. Não
+  conferido: envio real pelo Resend e pagamento real a partir do site.
+- **Pendências / retomada:** PR-E (descoberta) e PR-F (conta). Do proprietário: Resend, DNS e
+  variáveis da compra na homologação (runbook, 2.3 e 2.4); credencial do site com escopos de
+  pedido; número do
   WhatsApp, textos da ajuda, `STOREFRONT_DIRECT_URL` no GitHub e webhook configurado (runbook,
-  "Avisos do ERP para o site"). A consulta de CEP entra nos limites contra abuso do PR-D. O
+  "Avisos do ERP para o site"). O
   cartão da Fase 4 segue sem validação real (D32).
 
 ### Bloco 35 — Fase 4: comparativo de provedores e plano do gateway

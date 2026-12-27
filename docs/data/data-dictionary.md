@@ -1629,8 +1629,8 @@ Banco **separado** do ERP (ADR-0015), com projeto próprio no Neon e migrations 
 
 ### `schema_info`
 Tabela técnica de versão do esquema do site, criada pela migration `20261204120000_init`.
-Sem dado de negócio nem pessoal; a conta do consumidor (ADR-0017) e o carrinho chegam nas
-fases seguintes.
+Sem dado de negócio nem pessoal. A sacola fica no navegador (D40); a conta do consumidor
+(ADR-0017) chega no PR-F da Fase 5.
 
 | Coluna | Tipo | Notas |
 |---|---|---|
@@ -1653,3 +1653,59 @@ própria rota.
 | completed_at | timestamptz? | preenchido só depois do efeito; nulo = o próximo envio tenta de novo |
 
 Índice: `(completed_at)`.
+
+### `orders`
+Pedido feito no site (ADR-0025, itens 16 a 18), criado pela migration `20261227120000_orders`.
+O ERP é a fonte do estado: esta tabela é uma cópia para a página e os e-mails. **Nunca** guarda
+nome, WhatsApp, endereço, CPF ou mensagem do cartão.
+
+| Coluna | Tipo | Notas |
+|---|---|---|
+| id | uuid | PK; é o `externalReference` e a `Idempotency-Key` no ERP, derivado do conteúdo do envio |
+| number | integer? | número no ERP; nulo enquanto ele não respondeu |
+| email | text? | único dado pessoal; apagado quando o link vence |
+| status | order_status | `creating` (só do site) mais os estados do ERP |
+| items | jsonb | nome, detalhe, slug, variação, quantidade e preço na compra |
+| total | numeric(14,2) | valor devolvido pelo ERP |
+| link_version | integer | sobe ao trocar o link |
+| link_token_hash | text | único; SHA-256 do token. O token não é guardado |
+| created_at, expires_at | timestamptz | criação e fim da reserva |
+| paid_at, shipped_at, delivered_at, cancelled_at | timestamptz? | datas da linha do tempo |
+| synced_at | timestamptz? | última consulta ao ERP que valeu; uma mais antiga não a desfaz |
+| returned_at | timestamptz? | última volta da página de pagamento; não quer dizer pago |
+| under_review | boolean | o ERP recebeu um pagamento que a loja precisa conferir |
+
+Índice: `(email, status)`. O link e o e-mail duram até 90 dias depois da entrega ou do
+cancelamento. Linha `creating` com mais de 1 dia é apagada. A limpeza roda nos avisos de pedido.
+
+### `payment_returns`
+Volta da página de pagamento (ADR-0025, itens 13 e 14). O identificador abre o pedido uma vez só.
+
+| Coluna | Tipo | Notas |
+|---|---|---|
+| token_hash | text | PK; só o hash |
+| order_id | uuid | FK `orders`, apaga junto |
+| sequence | integer | única por pedido |
+| created_at, used_at | timestamptz | `used_at` preenchido no primeiro uso |
+
+### `order_emails`
+Um e-mail por pedido e estado (ADR-0025, item 3). Não guarda o endereço nem o texto.
+
+| Coluna | Tipo | Notas |
+|---|---|---|
+| order_id, kind | uuid, text | PK composta; `recebido`, `pago`, `enviado`, `entregue` ou `cancelado` |
+| first_try_at | timestamptz | novas tentativas por até 23 horas |
+| claimed_at | timestamptz | impede dois envios ao mesmo tempo |
+| attempts | integer | tentativas |
+| sent_at | timestamptz? | nulo = ainda não saiu |
+
+### `rate_limits`
+Limites contra abuso (ADR-0025, itens 22 e 23; D42).
+
+| Coluna | Tipo | Notas |
+|---|---|---|
+| key | text | PK; HMAC do uso com o IP. O IP não fica legível |
+| count | integer | usos na janela |
+| expires_at | timestamptz | fim da janela; a linha é apagada depois |
+
+Índice: `(expires_at)`.

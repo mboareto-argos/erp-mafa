@@ -25,6 +25,17 @@ const nextConfig: NextConfig = {
           { key: 'X-Frame-Options', value: 'DENY' },
         ],
       },
+      // Páginas ligadas a um pedido: o endereço não sai para outros sites
+      // (ADR-0025, item 12).
+      ...['/pedido/:path*', '/acompanhar', '/pagamento/:path*'].map(
+        (source) => ({
+          source,
+          headers: [
+            { key: 'Referrer-Policy', value: 'no-referrer' },
+            { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+          ],
+        }),
+      ),
     ];
   },
 };

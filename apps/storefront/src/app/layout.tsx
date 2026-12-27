@@ -2,7 +2,13 @@ import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
 import { SiteFooter } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
-import { INDEXING_ENABLED, SITE_NAME, siteUrl, whatsappLink } from '@/lib/site';
+import {
+  checkoutEnabled,
+  INDEXING_ENABLED,
+  SITE_NAME,
+  siteUrl,
+  whatsappLink,
+} from '@/lib/site';
 import './globals.css';
 
 // Fontes do protótipo, dos pacotes @fontsource (licença OFL): ficam no
@@ -63,7 +69,7 @@ export default function RootLayout({
         <a className="skip" href="#conteudo">
           Ir para o conteúdo
         </a>
-        <SiteHeader helpLink={helpLink} />
+        <SiteHeader helpLink={helpLink} shop={checkoutEnabled()} />
         <main id="conteudo" tabIndex={-1}>
           {children}
         </main>
