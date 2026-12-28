@@ -11,6 +11,7 @@ import {
 } from '@erp-mafa/storefront-contracts';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { EventDispatcherService } from '../../src/modules/events/event-dispatcher.service';
+import { ImmediateDispatchService } from '../../src/modules/events/immediate-dispatch.service';
 import { OnlineOrdersService } from '../../src/modules/sales/orders/online-orders.service';
 import { createTestApp } from './utils/test-app';
 import { registerCompany } from './utils/auth-helpers';
@@ -543,6 +544,177 @@ describe('Eventos e webhooks (integração, multiempresa)', () => {
       }),
     );
     expect(audit?.entityId).toBe(event.id);
+  });
+
+  // ADR-0027: sem chamar o job em nenhum momento.
+  describe('envio logo após a mudança', () => {
+    let immediate: ImmediateDispatchService;
+
+    beforeAll(() => {
+      immediate = app.get(ImmediateDispatchService);
+    });
+    afterEach(async () => {
+      immediate.enabled = false;
+      await immediate.idle();
+    });
+
+    const types = () =>
+      receiver.received.map((item) => item.headers[WEBHOOK_HEADERS.eventType]);
+
+    it('pagamento, preço e estoque chegam ao site sem o job, só da empresa certa', async () => {
+      const owner = await registerCompany(app);
+      const other = await registerCompany(app);
+      const token = owner.accessToken;
+      const { productId, variantId, pixId, key, clientId } = await setup(owner);
+      await setWebhook(token, clientId).expect(200);
+      const foreign = await setup(other);
+      await setWebhook(other.accessToken, foreign.clientId).expect(200);
+      await http()
+        .post(`/api/v1/catalog/products/${foreign.productId}/reprice`)
+        .set(auth(other.accessToken))
+        .send({
+          productVariantId: foreign.variantId,
+          salePrice: 230,
+          reason: 'novo',
+        })
+        .expect(201);
+      const placed = await placeOrder(key, variantId, 'imediato');
+      const id = await orderIdOf(owner, placed.body.number);
+      immediate.enabled = true;
+
+      await http()
+        .post(`/api/v1/orders/${id}/payments`)
+        .set(auth(token))
+        .set('Idempotency-Key', `pg-${id}`)
+        .send({ paymentMethodId: pixId, amount: '200.00' })
+        .expect(201);
+      await immediate.idle();
+      expect(types()).toEqual(['order.status_changed']);
+
+      receiver.received.length = 0;
+      await http()
+        .post(`/api/v1/catalog/products/${productId}/reprice`)
+        .set(auth(token))
+        .send({ productVariantId: variantId, salePrice: 210, reason: 'novo' })
+        .expect(201);
+      await immediate.idle();
+      expect(types()).toEqual(['catalog.updated']);
+
+      // Estoque: o evento nasce no gatilho do banco, sem a aplicação saber.
+      const empty = await setup(owner, 0);
+      await immediate.idle();
+      receiver.received.length = 0;
+      await receiveStock(app, token, empty.variantId, 1, 100);
+      await immediate.idle();
+      expect(types()).toContain('catalog.updated');
+
+      expect(
+        (await events(owner)).every((event) => event.status === 'delivered'),
+      ).toBe(true);
+      // A mudança de uma empresa não mexe na fila da outra.
+      expect((await events(other)).map((event) => event.status)).toEqual([
+        'pending',
+      ]);
+    });
+
+    it('nada sai antes do commit nem depois de rollback', async () => {
+      const owner = await registerCompany(app);
+      const { variantId, key, clientId } = await setup(owner);
+      await setWebhook(owner.accessToken, clientId).expect(200);
+      await placeOrder(key, variantId, 'antes-do-commit');
+      const later = new Date(Date.now() + 31 * MINUTE);
+      immediate.enabled = true;
+      const pause = () => new Promise((resolve) => setTimeout(resolve, 300));
+
+      await expect(
+        prisma.withTenant(owner.company.id, async () => {
+          await orders.expireDue(owner.company.id, later);
+          await pause();
+          throw new Error('falha depois da mudança');
+        }),
+      ).rejects.toThrow('falha depois da mudança');
+      await pause();
+      expect(receiver.received).toHaveLength(0);
+
+      await prisma.withTenant(owner.company.id, async () => {
+        await orders.expireDue(owner.company.id, later);
+        await pause();
+        expect(receiver.received).toHaveLength(0);
+      });
+      await immediate.idle();
+      expect(types()).toContain('order.status_changed');
+    });
+
+    it('site ou envio com falha não afeta a operação, e o evento fica para o job', async () => {
+      const owner = await registerCompany(app);
+      const token = owner.accessToken;
+      const { productId, variantId, clientId } = await setup(owner);
+      await setWebhook(token, clientId).expect(200);
+      immediate.enabled = true;
+      const reprice = (salePrice: number) =>
+        http()
+          .post(`/api/v1/catalog/products/${productId}/reprice`)
+          .set(auth(token))
+          .send({ productVariantId: variantId, salePrice, reason: 'novo' })
+          .expect(201);
+
+      receiver.state.status = 503;
+      await reprice(240);
+      await immediate.idle();
+      expect(await events(owner)).toMatchObject([
+        { status: 'pending', attempts: 1, lastStatusCode: 503 },
+      ]);
+
+      const flush = jest
+        .spyOn(dispatcher, 'flush')
+        .mockRejectedValue(new Error('banco fora'));
+      await reprice(250);
+      await immediate.idle();
+      expect(flush).toHaveBeenCalled();
+      flush.mockRestore();
+      immediate.enabled = false;
+
+      receiver.state.status = 200;
+      await prisma.withTenant(owner.company.id, () =>
+        prisma.outboxEvent.updateMany({
+          where: { companyId: owner.company.id, status: 'pending' },
+          data: { nextAttemptAt: new Date(Date.now() - 1000) },
+        }),
+      );
+      expect(await run(owner)).toMatchObject({ delivered: 1 });
+    });
+
+    it('não segura a resposta e faz um envio por vez na mesma empresa', async () => {
+      const owner = await registerCompany(app);
+      const token = owner.accessToken;
+      const { productId, variantId, clientId } = await setup(owner);
+      await setWebhook(token, clientId).expect(200);
+      let active = 0;
+      let highest = 0;
+      let release = () => {};
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      const flush = jest.spyOn(dispatcher, 'flush');
+      flush.mockImplementation(async () => {
+        highest = Math.max(highest, (active += 1));
+        await gate;
+        active -= 1;
+        return {} as Awaited<ReturnType<typeof dispatcher.flush>>;
+      });
+      immediate.enabled = true;
+      // As três respostas chegam com o envio ainda parado.
+      for (const salePrice of [260, 270, 280])
+        await http()
+          .post(`/api/v1/catalog/products/${productId}/reprice`)
+          .set(auth(token))
+          .send({ productVariantId: variantId, salePrice, reason: 'novo' })
+          .expect(201);
+      expect(flush).toHaveBeenCalledTimes(1);
+      release();
+      await immediate.idle();
+      expect(highest).toBe(1);
+      expect(flush).toHaveBeenCalledTimes(2);
+      flush.mockRestore();
+    });
   });
 
   it('job: rota protegida pelo CRON_SECRET, limpeza das reservas vencidas, aviso de promoção e descarte sem destino', async () => {
