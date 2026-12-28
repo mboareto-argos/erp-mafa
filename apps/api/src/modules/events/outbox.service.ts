@@ -83,6 +83,8 @@ export class OutboxService {
         },
       },
     });
+    // Também em leituras: a expiração preguiçosa muda o pedido num GET.
+    this.prisma.signalEvents();
   }
 
   /**
@@ -93,6 +95,7 @@ export class OutboxService {
   async catalogChanged(tx: Tx, companyId: string, productIds: string[]) {
     for (const productId of new Set(productIds))
       await tx.$executeRaw`SELECT enqueue_catalog_updated(${companyId}::uuid, ${productId}::uuid)`;
+    this.prisma.signalEvents();
   }
 
   /**

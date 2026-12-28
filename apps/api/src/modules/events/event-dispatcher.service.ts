@@ -66,16 +66,7 @@ export class EventDispatcherService {
   /** `companyIds` restringe a execução (testes); o job roda todas. */
   async run(now = new Date(), companyIds?: string[]): Promise<DispatchSummary> {
     const startedAt = Date.now();
-    const summary: DispatchSummary = {
-      companies: 0,
-      ordersExpired: 0,
-      reservationsReleased: 0,
-      promotionsNotified: 0,
-      delivered: 0,
-      retrying: 0,
-      failed: 0,
-      discarded: 0,
-    };
+    const summary = emptySummary();
     // `companies` não tem RLS; o resto roda dentro da transação de cada empresa.
     const companies = await this.prisma.company.findMany({
       where: companyIds ? { id: { in: companyIds } } : undefined,
@@ -96,24 +87,42 @@ export class EventDispatcherService {
     }
 
     let sent = 0;
-    for (const { id } of companies) {
-      while (
-        sent < DISPATCH_LIMITS.maxEventsPerRun &&
-        Date.now() - startedAt < DISPATCH_LIMITS.runBudgetMs
-      ) {
-        const batch = await this.dispatchBatch(
-          id,
-          Math.min(
-            DISPATCH_LIMITS.batchSize,
-            DISPATCH_LIMITS.maxEventsPerRun - sent,
-          ),
-          summary,
-        );
-        sent += batch;
-        if (batch === 0) break;
-      }
-    }
+    for (const { id } of companies)
+      sent += await this.drain(id, sent, startedAt, summary);
     return summary;
+  }
+
+  /** Envia o que está na fila de uma empresa, sem a limpeza do job (ADR-0027). */
+  async flush(companyId: string): Promise<DispatchSummary> {
+    const summary = { ...emptySummary(), companies: 1 };
+    await this.drain(companyId, 0, Date.now(), summary);
+    return summary;
+  }
+
+  /** Lotes de uma empresa até a fila acabar ou o limite da execução. */
+  private async drain(
+    companyId: string,
+    alreadySent: number,
+    startedAt: number,
+    summary: DispatchSummary,
+  ) {
+    let sent = 0;
+    while (
+      alreadySent + sent < DISPATCH_LIMITS.maxEventsPerRun &&
+      Date.now() - startedAt < DISPATCH_LIMITS.runBudgetMs
+    ) {
+      const batch = await this.dispatchBatch(
+        companyId,
+        Math.min(
+          DISPATCH_LIMITS.batchSize,
+          DISPATCH_LIMITS.maxEventsPerRun - alreadySent - sent,
+        ),
+        summary,
+      );
+      sent += batch;
+      if (batch === 0) break;
+    }
+    return sent;
   }
 
   // ------------------------------------------------------------- limpeza
@@ -374,6 +383,17 @@ export class EventDispatcherService {
     }
   }
 }
+
+const emptySummary = (): DispatchSummary => ({
+  companies: 0,
+  ordersExpired: 0,
+  reservationsReleased: 0,
+  promotionsNotified: 0,
+  delivered: 0,
+  retrying: 0,
+  failed: 0,
+  discarded: 0,
+});
 
 function describe(error: unknown) {
   if (error instanceof Error) {

@@ -44,10 +44,23 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
 
 ## Estado inicial — 2026-08-05
 
+### Bloco 38 — Envio imediato dos eventos ao site
+
+- **Período:** 2026-12-28 a 2026-12-28
+- **Status:** em revisão
+- **Objetivo:** o site receber as mudanças do ERP em segundos, sem depender do job de hora em hora.
+- **Modificado:** `PrismaService` (aviso depois do commit), interceptor de transação,
+  `ImmediateDispatchService`, `OutboxService`, despachante, dependência `@vercel/functions`,
+  ADR-0027 e runbook. Sem migration.
+- **Motivo:** ADR-0026, item 2: condição para ligar a compra em produção.
+- **Validação:** testes de integração com receptor HTTP local (commit, rollback, falha, empresas
+  isoladas, resposta não segurada); suíte da API. Ver o PR.
+- **Pendências / retomada:** conferir na homologação o envio real no Vercel (`waitUntil`).
+
 ### Bloco 37 — Incidente: limite do banco no Neon
 
 - **Período:** 2026-12-28 a 2026-12-28
-- **Status:** em andamento
+- **Status:** concluído (PR 57 em produção)
 - **Objetivo:** voltar o login em produção e impedir que o consumo do banco pare o ERP de novo.
 - **Modificado:** `apps/api/vercel.json` (job de hora em hora), `PrismaService` e filtro de erros
   (banco fora responde 503), mensagem no web, `release.yml` e `neon-backup.sh` (backup só com
@@ -55,8 +68,8 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
 - **Motivo:** o banco do ERP atingiu o limite de uso do Neon. O job de cada minuto não deixava o
   banco dormir, e a API caía ao iniciar sem ele.
 - **Validação:** ver o PR.
-- **Pendências / retomada:** o proprietário libera o banco (plano pago ou virada do mês); antes
-  de ligar a compra em produção, enviar os eventos ao site logo após a mudança (ADR-0026, item 2).
+- **Pendências / retomada:** acompanhar o consumo no painel do Neon. O envio imediato dos eventos
+  (ADR-0026, item 2) é o Bloco 38.
 
 ### Bloco 36 — Fase 5: plano da integração do site
 
