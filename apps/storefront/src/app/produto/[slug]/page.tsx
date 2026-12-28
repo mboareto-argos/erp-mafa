@@ -35,7 +35,7 @@ import { PHASES, phaseTimes, stageProduct } from '@/lib/catalog/stage';
 import { mix } from '@/lib/color';
 import { productJsonLd } from '@/lib/json-ld';
 import { getProduct, getShowcase } from '@/lib/server/catalog';
-import { siteUrl, whatsappLink } from '@/lib/site';
+import { checkoutEnabled, siteUrl, whatsappLink } from '@/lib/site';
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -160,11 +160,16 @@ export default async function ProductPage({ params }: Props) {
           <VariantPicker
             variants={product.variants}
             initial={mainVariant(product).id}
+            buy={
+              checkoutEnabled()
+                ? { slug: product.slug, name: product.name }
+                : null
+            }
           />
           {help ? (
             <a
               href={help}
-              className="btn gold"
+              className="btn line"
               target="_blank"
               rel="noopener noreferrer"
             >
@@ -172,7 +177,6 @@ export default async function ProductPage({ params }: Props) {
               Pedir ajuda pelo WhatsApp
             </a>
           ) : null}
-          <p className="soon">A compra pelo site abre em breve.</p>
           <p className="tdesc">{type.description}</p>
           {line.length > 0 && (
             <div className="fmt">

@@ -21,6 +21,15 @@ const TOPICS = [
     ],
   },
   {
+    id: 'pagamento',
+    title: 'Como pago?',
+    text: [
+      'Você paga na página da InfinitePay, com Pix ou cartão de crédito. A MAFA Store não recebe os dados do seu cartão.',
+      'O pedido fica reservado por um tempo curto, que aparece na página dele. Sem o pagamento nesse prazo, o pedido é cancelado e nada é cobrado.',
+      'Você não precisa criar conta. O link para acompanhar o pedido aparece na tela.',
+    ],
+  },
+  {
     id: 'originais',
     title: 'Os produtos são originais?',
     text: [
@@ -61,6 +70,7 @@ const TOPICS = [
     title: 'Privacidade',
     text: [
       'O CEP que você consulta serve só para calcular o prazo e não é ligado a você.',
+      'Na compra, o seu nome, contato e endereço são usados para preparar e entregar o pedido. O link de acompanhamento não mostra esses dados.',
       'A política de privacidade completa será publicada aqui antes da abertura das vendas pelo site.',
     ],
   },

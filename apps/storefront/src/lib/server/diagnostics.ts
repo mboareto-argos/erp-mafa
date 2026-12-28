@@ -15,6 +15,16 @@ export type DiagnosticsResult = {
 // O motivo técnico de uma falha vai só para o log do servidor, sem URL de
 // conexão, senha nem credencial.
 export function describeFailure(error: unknown): string {
+  // O Prisma põe os valores da consulta na mensagem: no log vai só o código.
+  if (
+    error instanceof Error &&
+    /^PrismaClient(Validation|KnownRequest|UnknownRequest)Error$/.test(
+      error.name,
+    )
+  )
+    return [error.name, 'code' in error && error.code]
+      .filter(Boolean)
+      .join(' ');
   const raw =
     error instanceof Error
       ? `${error.name}${'code' in error && error.code ? ` [${String(error.code)}]` : ''}: ${error.message}`
@@ -22,6 +32,7 @@ export function describeFailure(error: unknown): string {
   return raw
     .replace(/[a-z][a-z0-9+.-]*:\/\/[^\s'"`]+/gi, '[url]')
     .replace(/mfs_[A-Za-z0-9_-]+/g, '[credencial]')
+    .replace(/[^\s@<>"']+@[^\s@<>"']+/g, '[e-mail]')
     .replace(/password=[^\s&]+/gi, 'password=[oculto]')
     .slice(0, 1000);
 }

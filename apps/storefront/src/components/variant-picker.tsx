@@ -8,6 +8,7 @@ import {
   volume,
   type Variant,
 } from '@/lib/catalog/model';
+import { addToCart } from './cart-store';
 import { Icon } from './icon';
 import { Price, promotionLabel } from './ui';
 
@@ -20,9 +21,12 @@ const AVAILABILITY = {
 export function VariantPicker({
   variants,
   initial,
+  buy,
 }: {
   variants: Variant[];
   initial: string;
+  /** Produto para a sacola; `null` com a compra fechada. */
+  buy: { slug: string; name: string } | null;
 }) {
   const name = useId();
   const [selected, setSelected] = useState(initial);
@@ -77,6 +81,21 @@ export function VariantPicker({
           </span>
         </p>
       </div>
+      {buy ? (
+        <button
+          type="button"
+          className="btn gold"
+          disabled={variant.availability === 'unavailable'}
+          onClick={() => addToCart(buy, variant)}
+        >
+          <Icon name="bag" size={18} />
+          {variant.availability === 'unavailable'
+            ? 'Indisponível no momento'
+            : 'Adicionar à sacola'}
+        </button>
+      ) : (
+        <p className="soon">A compra pelo site abre em breve.</p>
+      )}
     </>
   );
 }

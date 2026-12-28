@@ -339,7 +339,9 @@ variáveis de ambiente de **Preview** podem ser limitadas a esse branch.
 1. Rode o seed de papéis depois da migration `20261201140000_integration_clients` (seção 4),
    para o proprietário receber `manage_integrations`.
 2. No ERP, em **Configurações → Integrações**, crie a credencial "Site MAFA Store" com o
-   escopo `catalog:read` (os demais escopos entram nas fases seguintes).
+   escopo `catalog:read`. Para vender (Fase 5, PR-D), marque também `orders:read`
+   (**Consultar pedidos**) e `orders:write` (**Criar pedidos**). O escopo não muda depois:
+   crie outra credencial, troque a variável no site, refaça o deploy e só então revogue a antiga.
 3. A credencial (`mfs_…`) aparece **uma única vez**. Guarde-a direto na variável de ambiente
    do projeto do site no Vercel, nunca em chat, e-mail ou repositório.
 4. Crie uma credencial em homologação e outra em produção. Nunca reaproveite.
@@ -474,7 +476,13 @@ variável do banco do ERP.
    | `ERP_API_PROTECTION_BYPASS_SECRET` | vazio | segredo de bypass do projeto da API (seção 3, item 3) |
    | `ERP_WEBHOOK_SECRET` | segredo `whsec_…` do ERP de produção (seção 2.1) | segredo `whsec_…` do ERP de homologação |
    | `STORE_WHATSAPP` (opcional) | WhatsApp do atendimento, só números, com 55 e DDD | o mesmo |
-   | `SITE_URL` (opcional) | endereço público do site; vazio, vale o do deploy | vazio |
+   | `SITE_URL` (opcional) | endereço público do site; vazio, vale o endereço fixo do projeto | vazio (vale o endereço fixo da branch) |
+   | `CHECKOUT_ENABLED` | vazio até o piloto | `true` |
+   | `SITE_SECRET` | segredo próprio (seção 2.3) | outro segredo |
+   | `RESEND_API_KEY` | chave do Resend de produção (seção 2.4) | outra chave |
+   | `EMAIL_FROM` | `MAFA Store <pedidos@avisos.mafastore.com.br>` | o mesmo |
+   | `EMAIL_REPLY_TO` (opcional) | caixa que alguém da loja lê | o mesmo |
+   | `LIMIT_*` (opcional) | vazio; os padrões estão no `.env.example` | vazio |
 
    `STORE_WHATSAPP` vazio esconde os botões de atendimento. `ERP_UPLOADS_BASE_URL` é só do
    ambiente local: no Vercel as fotos vêm do Blob.
@@ -532,9 +540,110 @@ contrato), 401 (segredo diferente ou relógio com mais de 5 minutos), 413 (grand
 
 ## 2.2 Ver o site no ambiente local
 
+**Testes do site.** Os de pedido usam um Postgres de verdade, num banco cujo nome termina em
+`_test`. Uma vez só:
+
+```bash
+docker compose exec postgres sh -c 'createdb -U "$POSTGRES_USER" mafa_storefront_test'
+```
+
+Depois, aplique as migrations nele (`prisma migrate deploy` com `STOREFRONT_DATABASE_URL` e
+`STOREFRONT_DIRECT_URL` apontando para o banco de teste) e rode `vitest` com
+`STOREFRONT_TEST_DATABASE_URL`. Sem essa variável os testes de pedido são pulados no computador;
+no CI, a falta dela é erro.
+
 O app do site sobe na porta 3002 (`pnpm --filter @erp-mafa/storefront dev`, dentro do
 contêiner). O `docker-compose.yml` publica a porta; em contêiner antigo, ela só passa a valer
 quando ele for recriado (`docker compose up -d`).
+
+## 2.3 Abrir e fechar a compra (ADR-0025)
+
+Com `CHECKOUT_ENABLED` vazio o site é só vitrine: não há sacola, e o produto mostra "A compra
+pelo site abre em breve". Em produção ela fica fechada até o piloto (D32 e textos jurídicos).
+Antes de abrir em produção, o ERP também precisa enviar os eventos ao site logo após a mudança:
+com o job de hora em hora, o e-mail de pagamento atrasaria até uma hora (ADR-0026, item 2).
+
+**Abrir na homologação**, no Vercel, projeto `mafa-storefront`:
+1. A credencial em `STOREFRONT_API_CREDENTIAL` precisa dos escopos de pedido (seção 3.2 do ERP).
+2. **Settings → Environment Variables → Add New**: nome `SITE_SECRET`. No campo do valor, cole
+   o que `openssl rand -base64 32` mostrar no seu terminal. Em **Environments**, deixe só
+   **Preview**, marque **Sensitive** e clique em **Save**.
+3. **Add New** de novo: `CHECKOUT_ENABLED`, valor `true`, só **Preview**.
+4. **Deployments →** último deploy da branch `homologacao` **→ menu ⋯ → Redeploy**.
+5. Confira: a sacola aparece no topo do site e o produto mostra **Adicionar à sacola**.
+
+O cliente paga na página da InfinitePay configurada no ERP daquele ambiente. O provedor não tem
+ambiente de testes (ADR-0024): um pagamento feito na homologação é dinheiro de verdade.
+
+**Fechar às pressas:** apague `CHECKOUT_ENABLED` e refaça o deploy. As páginas dos pedidos já
+feitos, a volta do pagamento e os e-mails continuam funcionando, mas **Pagar agora** também para
+de abrir. Quem já está na página da InfinitePay ainda consegue pagar.
+
+**`SITE_SECRET` é permanente.** Trocar o valor invalida todos os links de acompanhamento já
+enviados e a volta de quem está pagando. Troque só se ele vazar.
+
+**Limites contra abuso (D42)**, por hora e por IP, mais o de pedidos não pagos por e-mail:
+3 pedidos aguardando pagamento por e-mail, 20 pedidos, 40 aberturas de pagamento, 200 leituras
+de sacola e 60 consultas de CEP. O IP é guardado só como código irreversível. Para mudar, crie a
+variável `LIMIT_…` correspondente do `.env.example` e refaça o deploy.
+
+No log do site, procure:
+
+| Evento | O que quer dizer |
+|---|---|
+| `compra_nao_configurada` | falta `SITE_SECRET`, ou ele tem menos de 32 caracteres |
+| `pedido_falhou` | o pedido não foi criado; o motivo vem na linha |
+| `pedido_sem_resposta` | o ERP não respondeu; confirmar de novo não cria outro pedido |
+| `pagamento_nao_abriu` | pedido criado, mas o ERP não devolveu a página de pagamento |
+| `volta_do_pagamento`, `volta_sem_conferencia` | a conferência no ERP falhou na volta; a página tenta de novo |
+| `pedido_desatualizado` | o ERP não respondeu e a página mostra o último estado conhecido |
+| `email_do_pedido` | o e-mail não saiu; o site tenta de novo por até 23 horas |
+| `limite_indisponivel` | o banco do site não respondeu ao conferir um limite |
+
+Nenhuma linha traz e-mail, nome, endereço ou o link do cliente.
+
+## 2.4 E-mails do pedido pelo Resend (D34, D35)
+
+Sem esta parte o site vende, mas o cliente não recebe e-mail: ele acompanha só pelo link da
+tela. Faça uma vez.
+
+**A. Conta e domínio**
+1. Entre em `https://resend.com` e crie a conta com um e-mail da loja.
+2. No menu da esquerda, **Domains → Add Domain**. Em **Name**, digite
+   `avisos.mafastore.com.br`. Um subdomínio protege o e-mail principal da loja. Escolha a região
+   (São Paulo, se aparecer) e clique em **Add**.
+3. A tela mostra os registros de DNS, na aba **Records**: linhas com **Type**, **Name** e
+   **Value** (e **Priority** na linha MX). Deixe-a aberta.
+
+**B. DNS**
+1. Abra o painel de onde o `mafastore.com.br` é administrado (Registro.br, ou o serviço para onde
+   os servidores DNS dele apontam) e entre na parte de **DNS / Zona DNS**.
+2. Crie um registro para cada linha do Resend, copiando **Type**, **Name** e **Value** exatos.
+   Alguns painéis completam o domínio sozinhos: se o nome ficar
+   `….mafastore.com.br.mafastore.com.br`, apague a parte repetida.
+3. Só **acrescente** registros. Não apague nem mude os que já existem: eles mantêm o site e o
+   e-mail atuais.
+4. Volte ao Resend e clique em **Verify DNS Records**. Costuma levar minutos e pode chegar a 72
+   horas. Pronto quando o domínio mostrar **Verified**.
+
+**C. Chave**
+1. No Resend, **API Keys → Create API Key**. **Name:** `site-homologacao`; **Permission:**
+   **Sending access**; **Domain:** `avisos.mafastore.com.br`. Clique em **Add**.
+2. A chave aparece uma vez só. Cole-a direto no Vercel, nunca em conversa ou e-mail.
+3. Quando for abrir a produção, repita com o nome `site-producao`.
+
+**D. Vercel**, projeto `mafa-storefront`, **Settings → Environment Variables → Add New**:
+1. `RESEND_API_KEY`: a chave, só **Preview**, **Sensitive**.
+2. `EMAIL_FROM`: `MAFA Store <pedidos@avisos.mafastore.com.br>`, só **Preview**.
+3. `EMAIL_REPLY_TO` (opcional): a caixa que recebe as respostas dos clientes.
+4. Refaça o deploy da branch `homologacao`.
+
+**E. Conferir:** faça um pedido na homologação com um e-mail seu. O "Pedido N recebido" chega em
+instantes; o envio também aparece no Resend, em **Emails**. Se não chegar, olhe a caixa de spam e
+o evento `email_do_pedido` no log.
+
+O plano gratuito tem teto diário de envios (D34). Passando dele, o site tenta de novo por até 23
+horas e depois desiste daquele e-mail, sem afetar o pedido.
 
 ## 3. Conferir
 

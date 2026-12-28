@@ -5,9 +5,14 @@ import {
   storefrontCatalogResponseSchema,
   storefrontDeliveryCheckResponseSchema,
   storefrontErrorSchema,
+  storefrontOrderSchema,
+  storefrontPaymentChargeSchema,
+  storefrontPaymentStatusSchema,
   storefrontOlfactoryProfilesResponseSchema,
   storefrontPingResponseSchema,
   storefrontProductDetailSchema,
+  type StorefrontCheckPaymentRequest,
+  type StorefrontCreateOrderRequest,
   type StorefrontPingResponse,
 } from '@erp-mafa/storefront-contracts';
 
@@ -39,6 +44,8 @@ export class ErpApiError extends Error {
     readonly status: number | null,
     readonly code: string,
     readonly requestId: string,
+    /** Dados do erro para quem chamou tratar; nunca vão para o log. */
+    readonly details: Record<string, unknown> = {},
   ) {
     super(
       `ERP respondeu ${status ?? 'nada'} (${code}), requisição ${requestId}`,
@@ -47,21 +54,37 @@ export class ErpApiError extends Error {
   }
 }
 
-type GetOptions = { fetchImpl?: typeof fetch; timeoutMs?: number };
+export type RequestOptions = { fetchImpl?: typeof fetch; timeoutMs?: number };
+type Write = { body: unknown; idempotencyKey: string };
 
-// Toda leitura do ERP passa por aqui: credencial, id de correlação, tempo
-// limite e resposta validada pelo contrato. O cache fica em `catalog.ts`.
-async function erpGet<T>(
+const erpGet = <T>(
   config: ErpApiConfig,
   path: string,
   schema: ZodType<T>,
-  { fetchImpl = fetch, timeoutMs = 8000 }: GetOptions = {},
+  options?: RequestOptions,
+) => erpRequest(config, path, schema, null, options);
+
+// Toda conversa com o ERP passa por aqui: credencial, id de correlação, tempo
+// limite e resposta validada pelo contrato. O cache fica em `catalog.ts`.
+async function erpRequest<T>(
+  config: ErpApiConfig,
+  path: string,
+  schema: ZodType<T>,
+  write: Write | null,
+  { fetchImpl = fetch, timeoutMs = write ? 20_000 : 8000 }: RequestOptions = {},
 ): Promise<T> {
   const requestId = randomUUID();
   let response: Response;
   try {
     response = await fetchImpl(`${config.baseUrl}${path}`, {
+      ...(write ? { method: 'POST', body: JSON.stringify(write.body) } : {}),
       headers: {
+        ...(write
+          ? {
+              'Content-Type': 'application/json',
+              'Idempotency-Key': write.idempotencyKey,
+            }
+          : {}),
         Authorization: `Bearer ${config.credential}`,
         'X-Request-Id': requestId,
         ...(config.bypassSecret
@@ -86,6 +109,7 @@ async function erpGet<T>(
       response.status,
       error.success ? error.data.error.code : 'SEM_CODIGO',
       requestId,
+      error.success ? error.data.error.details : undefined,
     );
   }
   const parsed = schema.safeParse(body);
@@ -103,7 +127,7 @@ export function pingErp(
   });
 }
 
-export const fetchCatalog = (config: ErpApiConfig, options?: GetOptions) =>
+export const fetchCatalog = (config: ErpApiConfig, options?: RequestOptions) =>
   erpGet(
     config,
     '/storefront/catalog/products',
@@ -111,7 +135,7 @@ export const fetchCatalog = (config: ErpApiConfig, options?: GetOptions) =>
     options,
   );
 
-export const fetchProfiles = (config: ErpApiConfig, options?: GetOptions) =>
+export const fetchProfiles = (config: ErpApiConfig, options?: RequestOptions) =>
   erpGet(
     config,
     '/storefront/catalog/olfactory-profiles',
@@ -122,7 +146,7 @@ export const fetchProfiles = (config: ErpApiConfig, options?: GetOptions) =>
 export const fetchProduct = (
   config: ErpApiConfig,
   slug: string,
-  options?: GetOptions,
+  options?: RequestOptions,
 ) =>
   erpGet(
     config,
@@ -134,11 +158,79 @@ export const fetchProduct = (
 export const fetchDelivery = (
   config: ErpApiConfig,
   cep: string,
-  options?: GetOptions,
+  options?: RequestOptions,
 ) =>
   erpGet(
     config,
     `/storefront/delivery/check?cep=${encodeURIComponent(cep)}`,
     storefrontDeliveryCheckResponseSchema,
+    options,
+  );
+
+// Pedido e pagamento (ADR-0012, ADR-0024). Toda rota com efeito leva a
+// Idempotency-Key: repetir o envio não repete o efeito.
+export const createOrder = (
+  config: ErpApiConfig,
+  order: StorefrontCreateOrderRequest,
+  options?: RequestOptions,
+) =>
+  erpRequest(
+    config,
+    '/storefront/orders',
+    storefrontOrderSchema,
+    { body: order, idempotencyKey: order.externalReference },
+    options,
+  );
+
+export const fetchOrder = (
+  config: ErpApiConfig,
+  number: number,
+  options?: RequestOptions,
+) =>
+  erpGet(
+    config,
+    `/storefront/orders/${number}`,
+    storefrontOrderSchema,
+    options,
+  );
+
+export const cancelOrder = (
+  config: ErpApiConfig,
+  number: number,
+  options?: RequestOptions,
+) =>
+  erpRequest(
+    config,
+    `/storefront/orders/${number}/cancel`,
+    storefrontOrderSchema,
+    { body: {}, idempotencyKey: `cancelar-${number}` },
+    options,
+  );
+
+export const startPayment = (
+  config: ErpApiConfig,
+  number: number,
+  returnUrl: string,
+  options?: RequestOptions,
+) =>
+  erpRequest(
+    config,
+    `/storefront/orders/${number}/payment`,
+    storefrontPaymentChargeSchema,
+    { body: { returnUrl }, idempotencyKey: randomUUID() },
+    options,
+  );
+
+export const checkPayment = (
+  config: ErpApiConfig,
+  number: number,
+  refs: StorefrontCheckPaymentRequest,
+  options?: RequestOptions,
+) =>
+  erpRequest(
+    config,
+    `/storefront/orders/${number}/payment/check`,
+    storefrontPaymentStatusSchema,
+    { body: refs, idempotencyKey: randomUUID() },
     options,
   );

@@ -4,6 +4,7 @@ import Form from 'next/form';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { BagButton, BagPanel } from './bag-panel';
 import { Icon } from './icon';
 import { Modal } from './modal';
 import { NAV } from './nav';
@@ -16,7 +17,13 @@ const EXAMPLES = [
   'Para encontros à noite',
 ];
 
-export function SiteHeader({ helpLink }: { helpLink: string | null }) {
+export function SiteHeader({
+  helpLink,
+  shop,
+}: {
+  helpLink: string | null;
+  shop: boolean;
+}) {
   const pathname = usePathname();
   const [panel, setPanel] = useState<'menu' | 'busca' | null>(null);
   const [scrolled, setScrolled] = useState(false);
@@ -75,7 +82,7 @@ export function SiteHeader({ helpLink }: { helpLink: string | null }) {
           </button>
           {helpLink && (
             <a
-              className="ib"
+              className={shop ? 'ib dsk-i' : 'ib'}
               href={helpLink}
               target="_blank"
               rel="noopener noreferrer"
@@ -84,6 +91,7 @@ export function SiteHeader({ helpLink }: { helpLink: string | null }) {
               <Icon name="chat" size={21} />
             </a>
           )}
+          {shop && <BagButton />}
         </div>
       </div>
 
@@ -143,6 +151,7 @@ export function SiteHeader({ helpLink }: { helpLink: string | null }) {
           ))}
         </div>
       </Modal>
+      {shop && <BagPanel />}
     </header>
   );
 }
