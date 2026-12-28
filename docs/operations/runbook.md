@@ -363,6 +363,8 @@ avisa início e fim de promoções e envia os eventos ao site.
    eventos ficam na fila.
 2. **Conferir:** depois do deploy, **Vercel → erp-mafa-api → Settings → Cron Jobs** lista
    `/api/v1/jobs/dispatch`. O log da função mostra uma chamada por hora, com resposta 200.
+   Os eventos não esperam o job: saem logo depois da mudança (ADR-0027), também na homologação.
+   O job cobre o que falhou, as promoções agendadas e os pedidos vencidos.
 3. **Webhook (D21):** em **Configurações → Integrações**, use "Configurar webhook" na
    credencial do site, com o endereço `https://` que o site expõe. O segredo `whsec_…`
    aparece **uma única vez**. Guarde-o na variável do projeto do site, nunca em chat. Trocar
@@ -370,8 +372,9 @@ avisa início e fim de promoções e envia os eventos ao site.
 4. **Eventos falhos:** a mesma aba lista os eventos por estado. O falho (10 tentativas em
    cerca de 24 horas) mostra o último erro e o botão "Reenviar". Cada falho gera uma linha
    de erro no log da API (`EventDispatcherService`).
-5. **Homologação:** o Vercel Cron não roda em Preview. Para testar lá, chame a rota à mão
-   com um `CRON_SECRET` próprio de Preview, se houver.
+5. **Homologação:** o Vercel Cron não roda em Preview, mas os eventos saem mesmo assim, logo
+   depois de cada mudança. Para testar a limpeza do job lá, chame a rota à mão com um
+   `CRON_SECRET` próprio de Preview, se houver.
 
 ## 3.2.2 Pagamento online pela InfinitePay (ADR-0024)
 
@@ -526,8 +529,8 @@ o próprio *Protection Bypass for Automation*, que o Vercel também aceita no en
    `https://<domínio fixo da branch homologacao>/api/webhooks/erp?x-vercel-protection-bypass=<segredo>`.
 3. Guarde o `whsec_…` em `ERP_WEBHOOK_SECRET`, ambiente **Preview** (branch `homologacao`), e
    refaça o deploy.
-4. O Vercel Cron não roda em prévia. Para enviar a fila, chame `GET /api/v1/jobs/dispatch` da
-   API de homologação à mão, com o `CRON_SECRET` de Preview (seção 3.2.1, item 5).
+4. Para conferir, mude o preço de um produto publicado no ERP de homologação. Em segundos, o
+   evento aparece como enviado em **Configurações → Integrações**, e o site mostra o preço novo.
 
 O endereço com o segredo fica visível na tela Integrações e na auditoria do ERP de
 homologação. Ele só abre a prévia do site, mas **nunca** use esse formato em produção, que não
@@ -560,8 +563,7 @@ quando ele for recriado (`docker compose up -d`).
 
 Com `CHECKOUT_ENABLED` vazio o site é só vitrine: não há sacola, e o produto mostra "A compra
 pelo site abre em breve". Em produção ela fica fechada até o piloto (D32 e textos jurídicos).
-Antes de abrir em produção, o ERP também precisa enviar os eventos ao site logo após a mudança:
-com o job de hora em hora, o e-mail de pagamento atrasaria até uma hora (ADR-0026, item 2).
+O ERP avisa o site logo depois de cada mudança (ADR-0027), e isso depende do webhook da seção 2.1.
 
 **Abrir na homologação**, no Vercel, projeto `mafa-storefront`:
 1. A credencial em `STOREFRONT_API_CREDENTIAL` precisa dos escopos de pedido (seção 3.2 do ERP).
