@@ -106,7 +106,16 @@ export const getProduct = cache(
   },
 );
 
-// Consulta de prazo na vitrine. No checkout (PR-D), o CEP é conferido sem
+/** Catálogo direto do ERP, para sacola e checkout (ADR-0025, item 25). */
+export async function getFreshCatalog(): Promise<StorefrontProductSummary[]> {
+  const { items } = await fetchCatalog(config());
+  return items.map((item) => ({ ...item, image: presentImage(item.image) }));
+}
+
+/** CEP conferido sem cache, para o checkout. */
+export const getFreshDelivery = (cep: string) => fetchDelivery(config(), cep);
+
+// Consulta de prazo na vitrine. No checkout, o CEP é conferido sem
 // cache. Só o resultado do CEP é guardado, sem ligação com o visitante.
 export const getDelivery = unstable_cache(
   (cep: string) => fetchDelivery(config(), cep),

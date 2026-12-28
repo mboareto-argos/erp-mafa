@@ -8,6 +8,10 @@ const PATHS = {
   chat: 'M4 5h16v11H10l-5 4v-4H4V5Z',
   filter: 'M3 6h18M6 12h12M10 18h4',
   pin: 'M12 21s7-6.200 7-11.500A7 7 0 0 0 5 9.500C5 14.800 12 21 12 21Zm0-9a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5Z',
+  bag: 'M5 8h14l1 13H4L5 8Zm4 0V6a3 3 0 0 1 6 0v2',
+  plus: 'M12 5v14M5 12h14',
+  minus: 'M5 12h14',
+  back: 'M20 12H4M10 6l-6 6 6 6',
 } as const;
 
 export function Icon({

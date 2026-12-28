@@ -1,6 +1,5 @@
 // Banco PRÓPRIO do site (ADR-0015, decisão 3): nunca o banco do ERP.
-// Pedidos, conta do consumidor (ADR-0017, ADR-0025) e limites contra abuso
-// chegam nos PRs D e F da Fase 5.
+// Conta do consumidor (ADR-0017, ADR-0025) chega no PR-F da Fase 5.
 // Gerador "prisma-client" com saída própria:
 // - com pnpm, o @prisma/client é o mesmo pacote da API, e o gerador padrão
 //   sobrescreveria o cliente gerado do ERP;
@@ -42,4 +41,89 @@ model WebhookInbox {
 
   @@index([completedAt])
   @@map("webhook_inbox")
+}
+
+enum OrderStatus {
+  creating
+  awaiting_payment
+  paid
+  payment_failed
+  preparing
+  shipped
+  delivered
+  cancelled
+
+  @@map("order_status")
+}
+
+// Pedido feito no site (ADR-0025, itens 16 a 18). O id é a referência externa
+// no ERP. Nunca guarda nome, WhatsApp, endereço, CPF nem mensagem do cartão.
+model Order {
+  id            String      @id @db.Uuid
+  // Número no ERP; nulo enquanto o ERP não respondeu.
+  number        Int?
+  // Apagado quando o link de acompanhamento vence.
+  email         String?
+  status        OrderStatus @default(creating)
+  items         Json
+  total         Decimal     @db.Decimal(14, 2)
+  // Revogar o link aumenta a versão. O banco guarda só o hash do token.
+  linkVersion   Int         @default(1) @map("link_version")
+  linkTokenHash String      @unique @map("link_token_hash")
+  createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt     DateTime?   @map("expires_at") @db.Timestamptz(3)
+  paidAt        DateTime?   @map("paid_at") @db.Timestamptz(3)
+  shippedAt     DateTime?   @map("shipped_at") @db.Timestamptz(3)
+  deliveredAt   DateTime?   @map("delivered_at") @db.Timestamptz(3)
+  cancelledAt   DateTime?   @map("cancelled_at") @db.Timestamptz(3)
+  // Última consulta ao ERP que valeu: uma consulta mais antiga não a desfaz.
+  syncedAt      DateTime?   @map("synced_at") @db.Timestamptz(3)
+  // Última volta da página de pagamento.
+  returnedAt    DateTime?   @map("returned_at") @db.Timestamptz(3)
+  // O ERP recebeu um pagamento que a loja precisa conferir.
+  underReview   Boolean     @default(false) @map("under_review")
+
+  returns PaymentReturn[]
+  emails  OrderEmail[]
+
+  @@index([email, status])
+  @@map("orders")
+}
+
+// Volta do pagamento (ADR-0025, itens 13 e 14): identificador de uso único.
+model PaymentReturn {
+  tokenHash String    @id @map("token_hash")
+  orderId   String    @map("order_id") @db.Uuid
+  sequence  Int
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+  order     Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@unique([orderId, sequence])
+  @@map("payment_returns")
+}
+
+// Um e-mail por pedido e estado (ADR-0025, item 3). Não guarda o endereço.
+model OrderEmail {
+  orderId   String    @map("order_id") @db.Uuid
+  kind      String
+  firstTry  DateTime  @default(now()) @map("first_try_at") @db.Timestamptz(3)
+  claimedAt DateTime  @default(now()) @map("claimed_at") @db.Timestamptz(3)
+  attempts  Int       @default(1)
+  sentAt    DateTime? @map("sent_at") @db.Timestamptz(3)
+  order     Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@id([orderId, kind])
+  @@map("order_emails")
+}
+
+// Limites contra abuso (ADR-0025, itens 22 e 23). A chave é um HMAC: o IP não
+// fica legível e a linha some depois da janela.
+model RateLimit {
+  key       String   @id
+  count     Int      @default(1)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+
+  @@index([expiresAt])
+  @@map("rate_limits")
 }

@@ -979,7 +979,8 @@ depois do F. G entra por último e pode ficar para depois do piloto sem atrasar 
 | ~~Aprovar este plano e as decisões D32 a D45~~ | Aprovado em 23/12/2026 |
 | Fotos dos produtos e aprovação das fichas olfativas (sem ficha aprovada, a descoberta não tem o que mostrar) | Homologação: PR-C e PR-E. Produção: lançamento |
 | Casar os SKUs do protótipo com os da MAFA, para a carga em produção | Lançamento |
-| Criar a conta no Resend e cadastrar no DNS do domínio os registros que ele indicar | PR-D |
+| Criar a conta no Resend e cadastrar no DNS do domínio os registros que ele indicar (runbook, 2.4). Sem isso o site vende sem e-mail | Homologação do PR-D |
+| Abrir a compra na homologação: `SITE_SECRET`, `CHECKOUT_ENABLED` e credencial com escopos de pedido (runbook, 2.3) | Homologação do PR-D |
 | ~~Confirmar que a equipe embala presente com cartão (D41)~~ | Aprovado em 23/12/2026 |
 | Número de WhatsApp e texto de atendimento da página de ajuda (o PR-C deixou textos provisórios e esconde o botão sem o número) | Homologação do PR-C; textos finais no lançamento |
 | Privacidade, retenção, trocas e arrependimento, com validação jurídica | Lançamento |
