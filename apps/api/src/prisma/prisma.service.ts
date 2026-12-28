@@ -1,4 +1,9 @@
-import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  OnModuleDestroy,
+  OnModuleInit,
+} from '@nestjs/common';
 import { Prisma, PrismaClient } from '@prisma/client';
 import { AsyncLocalStorage } from 'node:async_hooks';
 
@@ -11,6 +16,8 @@ export class PrismaService
 {
   private static readonly tenantTransaction =
     new AsyncLocalStorage<TransactionClient>();
+
+  private readonly logger = new Logger(PrismaService.name);
 
   constructor() {
     super();
@@ -54,7 +61,15 @@ export class PrismaService
     }, options);
   }
   async onModuleInit() {
-    await this.$connect();
+    try {
+      await this.$connect();
+    } catch (error) {
+      // Banco fora na inicialização não derruba a API (ADR-0026): o Prisma
+      // reconecta na próxima consulta, e até lá as rotas respondem 503.
+      this.logger.error(
+        `Banco indisponível na inicialização (${error instanceof Error ? error.name : 'erro desconhecido'}).`,
+      );
+    }
   }
 
   async onModuleDestroy() {

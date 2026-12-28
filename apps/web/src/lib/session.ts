@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { cookies, headers } from 'next/headers';
+import { fallbackErrorMessage, UNAVAILABLE_MESSAGE } from './api-error';
 
 export const ACCESS_TOKEN_COOKIE = 'erp_mafa_access';
 export const REFRESH_TOKEN_COOKIE = 'erp_mafa_refresh';
@@ -54,6 +55,9 @@ export async function backendRequest(path: string, init?: RequestInit) {
       ...init?.headers,
     },
     cache: 'no-store',
+  }).catch(() => {
+    // Sem resposta da API (rede ou serviço parado).
+    throw new ApiRequestError(503, UNAVAILABLE_MESSAGE);
   });
 
   if (!response.ok) {
@@ -64,7 +68,7 @@ export async function backendRequest(path: string, init?: RequestInit) {
       response.status,
       payload.error?.message ??
         payload.message ??
-        'Não foi possível concluir esta ação.',
+        fallbackErrorMessage(response.status),
     );
   }
 

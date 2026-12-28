@@ -14,7 +14,7 @@ import { signWebhook } from './webhook-signature';
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 
-// ADR-0023: limites de uma execução do job (Vercel Cron a cada minuto).
+// ADR-0023: limites de uma execução do job (Vercel Cron, de hora em hora: ADR-0026).
 export const DISPATCH_LIMITS = {
   batchSize: 20,
   maxEventsPerRun: 100,
