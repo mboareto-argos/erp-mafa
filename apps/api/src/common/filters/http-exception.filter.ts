@@ -6,6 +6,7 @@ import {
   HttpStatus,
 } from '@nestjs/common';
 import type { Response } from 'express';
+import { isDatabaseUnavailable } from '../errors/database-unavailable';
 import { AppError } from '../errors/app-error';
 import { describeError, writeLog } from '../observability/log';
 
@@ -46,6 +47,17 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
     // Detalhe técnico só no log, com o id de correlação da requisição.
     writeLog('error', 'unhandled_exception', describeError(exception));
+    if (isDatabaseUnavailable(exception)) {
+      response.setHeader('Retry-After', '60');
+      response.status(HttpStatus.SERVICE_UNAVAILABLE).json({
+        error: {
+          code: 'SERVICE_UNAVAILABLE',
+          message:
+            'O sistema está fora do ar no momento. Tente de novo em alguns minutos.',
+        },
+      });
+      return;
+    }
     response.status(HttpStatus.INTERNAL_SERVER_ERROR).json({
       error: {
         code: 'INTERNAL_ERROR',

@@ -58,8 +58,23 @@ jobs:
           url="$(printf '%s' "$DIRECT_URL" | sed -E 's/([?&])schema=[^&]*(&|$)/\1/; s/[?&]$//')"
           psql "$url" -q -v ON_ERROR_STOP=1 -v ambiente=homologacao -f scripts/release/check-database.sql
 
+      # Sem migration pendente não há o que proteger: o backup é dispensado
+      # (ADR-0026). Na dúvida (erro na consulta), faz o backup.
+      - name: Ver se há migration pendente
+        id: pending
+        env:
+          DATABASE_URL: ${{ secrets.DIRECT_URL }}
+          DIRECT_URL: ${{ secrets.DIRECT_URL }}
+        run: |
+          if pnpm --filter @erp-mafa/api exec prisma migrate status; then
+            echo "create=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "create=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Backup no Neon
         env:
+          CREATE: ${{ steps.pending.outputs.create }}
           NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
           NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
           NEON_BRANCH: ${{ vars.NEON_BRANCH }}
@@ -153,8 +168,23 @@ jobs:
           url="$(printf '%s' "$DIRECT_URL" | sed -E 's/([?&])schema=[^&]*(&|$)/\1/; s/[?&]$//')"
           psql "$url" -q -v ON_ERROR_STOP=1 -v ambiente=producao -f scripts/release/check-database.sql
 
+      # Sem migration pendente não há o que proteger: o backup é dispensado
+      # (ADR-0026). Na dúvida (erro na consulta), faz o backup.
+      - name: Ver se há migration pendente
+        id: pending
+        env:
+          DATABASE_URL: ${{ secrets.DIRECT_URL }}
+          DIRECT_URL: ${{ secrets.DIRECT_URL }}
+        run: |
+          if pnpm --filter @erp-mafa/api exec prisma migrate status; then
+            echo "create=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "create=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Backup no Neon
         env:
+          CREATE: ${{ steps.pending.outputs.create }}
           NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
           NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
           NEON_BRANCH: ${{ vars.NEON_BRANCH }}
