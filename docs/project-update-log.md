@@ -44,6 +44,20 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
 
 ## Estado inicial — 2026-08-05
 
+### Bloco 37 — Incidente: limite do banco no Neon
+
+- **Período:** 2026-12-28 a 2026-12-28
+- **Status:** em andamento
+- **Objetivo:** voltar o login em produção e impedir que o consumo do banco pare o ERP de novo.
+- **Modificado:** `apps/api/vercel.json` (job de hora em hora), `PrismaService` e filtro de erros
+  (banco fora responde 503), mensagem no web, `release.yml` e `neon-backup.sh` (backup só com
+  migration pendente, 1 por ambiente), ADR-0026 e runbook.
+- **Motivo:** o banco do ERP atingiu o limite de uso do Neon. O job de cada minuto não deixava o
+  banco dormir, e a API caía ao iniciar sem ele.
+- **Validação:** ver o PR.
+- **Pendências / retomada:** o proprietário libera o banco (plano pago ou virada do mês); antes
+  de ligar a compra em produção, enviar os eventos ao site logo após a mudança (ADR-0026, item 2).
+
 ### Bloco 36 — Fase 5: plano da integração do site
 
 - **Período:** 2026-12-22 a 2026-12-24 (em andamento)

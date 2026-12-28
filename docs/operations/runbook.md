@@ -352,7 +352,7 @@ O limite por credencial é `RATE_LIMIT_CHANNEL_PER_CREDENTIAL` (padrão 600 por 
 
 ## 3.2.1 Job agendado e webhooks (ADR-0013; ADR-0023; D21, D22)
 
-O Vercel Cron chama `GET /api/v1/jobs/dispatch` a cada minuto (`apps/api/vercel.json`), só nos
+O Vercel Cron chama `GET /api/v1/jobs/dispatch` de hora em hora (`apps/api/vercel.json`; ADR-0026), só nos
 deploys de **produção**. O job cancela pedidos não pagos vencidos, libera reservas vencidas,
 avisa início e fim de promoções e envia os eventos ao site.
 
@@ -362,7 +362,7 @@ avisa início e fim de promoções e envia os eventos ao site.
    rota responde 503 e nada é enviado. A expiração continua funcionando nas leituras, e os
    eventos ficam na fila.
 2. **Conferir:** depois do deploy, **Vercel → erp-mafa-api → Settings → Cron Jobs** lista
-   `/api/v1/jobs/dispatch`. O log da função mostra uma chamada por minuto, com resposta 200.
+   `/api/v1/jobs/dispatch`. O log da função mostra uma chamada por hora, com resposta 200.
 3. **Webhook (D21):** em **Configurações → Integrações**, use "Configurar webhook" na
    credencial do site, com o endereço `https://` que o site expõe. O segredo `whsec_…`
    aparece **uma única vez**. Guarde-o na variável do projeto do site, nunca em chat. Trocar
