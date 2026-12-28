@@ -560,6 +560,8 @@ quando ele for recriado (`docker compose up -d`).
 
 Com `CHECKOUT_ENABLED` vazio o site é só vitrine: não há sacola, e o produto mostra "A compra
 pelo site abre em breve". Em produção ela fica fechada até o piloto (D32 e textos jurídicos).
+Antes de abrir em produção, o ERP também precisa enviar os eventos ao site logo após a mudança:
+com o job de hora em hora, o e-mail de pagamento atrasaria até uma hora (ADR-0026, item 2).
 
 **Abrir na homologação**, no Vercel, projeto `mafa-storefront`:
 1. A credencial em `STOREFRONT_API_CREDENTIAL` precisa dos escopos de pedido (seção 3.2 do ERP).
