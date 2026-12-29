@@ -53,7 +53,19 @@ proprietário só revisa o PR, testa a homologação e aprova a produção.
    job *Produção* faz o mesmo no banco de produção e só então avança a branch `producao`,
    que o Vercel publica.
 4. Se algum passo falhar, a execução fica vermelha e o código não avança. O backup do Neon
-   (`backup-<ambiente>-<data>-<commit>`) fica disponível para voltar atrás.
+   (`backup-<ambiente>-<data>-<commit>`), feito quando há migration pendente, fica disponível
+   para voltar atrás.
+
+**Banco do site não respondeu.** O banco do site dorme sem uso. O passo *Migrations do site*
+espera ele acordar por até dois minutos (`scripts/release/wait-database.sh`). Se mesmo assim
+falhar, nada foi publicado naquele ambiente:
+
+1. Abra `/api/diagnostico` do site do ambiente e veja se `banco` está `ok`. Se não estiver,
+   confira no painel do Neon se o projeto do site está ativo e dentro do limite.
+2. Em **Actions → Release → a execução**, clique em **Re-run jobs → Re-run failed jobs**. Em
+   produção, o job pede a aprovação de novo.
+3. Se o erro falar em usuário, senha ou URL malformada, o problema é o secret
+   `STOREFRONT_DIRECT_URL` do environment no GitHub; repetir não resolve.
 
 Para rodar de novo sem merge novo: **Actions → Release → Run workflow** (branch `main`).
 
