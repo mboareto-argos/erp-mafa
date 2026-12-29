@@ -106,6 +106,7 @@ jobs:
             exit 0
           fi
           pnpm install --frozen-lockfile --filter @erp-mafa/storefront...
+          DATABASE_URL="$STOREFRONT_DIRECT_URL" scripts/release/wait-database.sh
           pnpm --filter @erp-mafa/storefront exec prisma migrate deploy
 
       # Merge (nunca force push): a branch homologacao guarda o histórico do
@@ -216,6 +217,7 @@ jobs:
             exit 0
           fi
           pnpm install --frozen-lockfile --filter @erp-mafa/storefront...
+          DATABASE_URL="$STOREFRONT_DIRECT_URL" scripts/release/wait-database.sh
           pnpm --filter @erp-mafa/storefront exec prisma migrate deploy
 
       # Só avança (fast-forward): se a producao tiver algo que a main não tem,

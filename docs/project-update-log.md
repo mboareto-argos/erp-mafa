@@ -44,10 +44,23 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
 
 ## Estado inicial — 2026-08-05
 
+### Bloco 39 — Release espera o banco do site acordar
+
+- **Período:** 2026-12-29 a 2026-12-29
+- **Status:** em revisão
+- **Objetivo:** o deploy não falhar porque o banco do site no Neon estava dormindo.
+- **Modificado:** `scripts/release/wait-database.sh` (novo), `release.yml` (homologação e
+  produção) e runbook. Sem migration e sem mudança nos apps.
+- **Motivo:** a primeira tentativa de produção do PR 58 parou em "Migrations do site" (P1001
+  após 5 s). Nada foi publicado, e a segunda tentativa passou.
+- **Validação:** script testado com banco descartável: no ar, religado durante a espera, fora do
+  ar, sem resposta, senha errada, URL malformada e parâmetros do Prisma. Ver o PR.
+- **Pendências / retomada:** conferir o passo no próximo release.
+
 ### Bloco 38 — Envio imediato dos eventos ao site
 
 - **Período:** 2026-12-28 a 2026-12-28
-- **Status:** em revisão
+- **Status:** em produção (PR 58, 2026-12-29); falta conferir o envio real na homologação
 - **Objetivo:** o site receber as mudanças do ERP em segundos, sem depender do job de hora em hora.
 - **Modificado:** `PrismaService` (aviso depois do commit), interceptor de transação,
   `ImmediateDispatchService`, `OutboxService`, despachante, dependência `@vercel/functions`,
