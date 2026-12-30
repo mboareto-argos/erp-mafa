@@ -44,10 +44,21 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
 
 ## Estado inicial — 2026-08-05
 
-### Bloco 39 — Release espera o banco do site acordar
+### Bloco 40 — Cabeçalho da página inicial do site
 
 - **Período:** 2026-12-29 a 2026-12-29
 - **Status:** em revisão
+- **Objetivo:** o título não ficar embaixo do cabeçalho na página inicial.
+- **Modificado:** `apps/storefront/src/app/globals.css`. Sem migration.
+- **Motivo:** sem perfume com foto e ficha publicada, a página usa a versão simples do destaque,
+  e nela o título começava no topo da tela, embaixo do menu.
+- **Validação:** medição e imagem no navegador, em 1468 px e 375 px. Ver o PR.
+- **Pendências / retomada:** nenhuma.
+
+### Bloco 39 — Release espera o banco do site acordar
+
+- **Período:** 2026-12-29 a 2026-12-29
+- **Status:** concluído (PR 59 em produção)
 - **Objetivo:** o deploy não falhar porque o banco do site no Neon estava dormindo.
 - **Modificado:** `scripts/release/wait-database.sh` (novo), `release.yml` (homologação e
   produção) e runbook. Sem migration e sem mudança nos apps.
@@ -55,7 +66,7 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
   após 5 s). Nada foi publicado, e a segunda tentativa passou.
 - **Validação:** script testado com banco descartável: no ar, religado durante a espera, fora do
   ar, sem resposta, senha errada, URL malformada e parâmetros do Prisma. Ver o PR.
-- **Pendências / retomada:** conferir o passo no próximo release.
+- **Pendências / retomada:** nenhuma; o passo rodou na homologação e na produção.
 
 ### Bloco 38 — Envio imediato dos eventos ao site
 

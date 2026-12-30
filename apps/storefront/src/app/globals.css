@@ -2487,9 +2487,16 @@ body:not(:has(main .stage)) .hdr.dark .logo b {
 svg.stage-b {
   width: 46%;
 }
-.plain .hero-t {
-  position: relative;
-  top: auto;
+/* início sem perfume em destaque: no computador o texto fica na mesma altura
+   da versão completa, livre do cabeçalho */
+@media (max-width: 959px) {
+  .hero-s.plain {
+    padding-bottom: 64px;
+  }
+  .plain .hero-t {
+    position: relative;
+    top: auto;
+  }
 }
 @media (max-width: 759px) {
   .ing {
