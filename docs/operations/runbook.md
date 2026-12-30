@@ -586,6 +586,10 @@ O ERP avisa o site logo depois de cada mudança (ADR-0027), e isso depende do we
 4. **Deployments →** último deploy da branch `homologacao` **→ menu ⋯ → Redeploy**.
 5. Confira: a sacola aparece no topo do site e o produto mostra **Adicionar à sacola**.
 
+`CHECKOUT_ENABLED`, `STORE_WHATSAPP` e `SITE_URL` são lidas também no build, porque há páginas
+geradas nele. Precisam estar em `apps/storefront/turbo.json`: o Turborepo esconde do build o que
+não está declarado. Se a sacola aparece no início mas `/sacola` dá 404, a causa é essa.
+
 O cliente paga na página da InfinitePay configurada no ERP daquele ambiente. O provedor não tem
 ambiente de testes (ADR-0024): um pagamento feito na homologação é dinheiro de verdade.
 
