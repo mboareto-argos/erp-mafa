@@ -40,6 +40,8 @@ export type CreateChargeInput = {
   maxInstallments: number;
   expiresAt: Date | null;
   description: string;
+  /** Só o contato, para a página já vir preenchida. Nunca endereço ou CPF. */
+  payer: { name: string; email: string; phone: string };
 };
 
 export type CreatedCharge = {

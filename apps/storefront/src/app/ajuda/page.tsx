@@ -71,6 +71,7 @@ const TOPICS = [
     text: [
       'O CEP que você consulta serve só para calcular o prazo e não é ligado a você.',
       'Na compra, o seu nome, contato e endereço são usados para preparar e entregar o pedido. O link de acompanhamento não mostra esses dados.',
+      'Para o pagamento, enviamos à InfinitePay o seu nome, e-mail e telefone, e a página dela já vem preenchida. O seu endereço e o seu CPF não são enviados.',
       'A política de privacidade completa será publicada aqui antes da abertura das vendas pelo site.',
     ],
   },
