@@ -305,11 +305,21 @@ export class ExternalPaymentsService {
           expiresAt: order.expiresAt,
         },
       });
-      return { reuse: null, payment, account, orderNumber: order.number };
+      return {
+        reuse: null,
+        payment,
+        account,
+        orderNumber: order.number,
+        payer: {
+          name: order.customerName,
+          email: order.customerEmail,
+          phone: order.customerWhatsapp,
+        },
+      };
     });
     if (prepared.reuse) return this.toCharge(prepared.reuse);
 
-    const { payment, account, orderNumber } = prepared;
+    const { payment, account, orderNumber, payer } = prepared;
     const provider = this.provider(account.provider);
     try {
       const created = await provider.createCharge({
@@ -325,6 +335,7 @@ export class ExternalPaymentsService {
         ),
         expiresAt: payment.expiresAt,
         description: `Pedido ${orderNumber}`,
+        payer,
       });
       const saved = await this.prisma.withTenant(companyId, () =>
         this.prisma.externalPayment.update({

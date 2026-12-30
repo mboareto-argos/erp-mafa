@@ -44,22 +44,35 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
 
 ## Estado inicial — 2026-08-05
 
+### Bloco 42 — Contato do cliente na página da InfinitePay
+
+- **Período:** 2026-12-30 a 2026-12-30
+- **Status:** em revisão
+- **Objetivo:** o cliente não digitar de novo, no pagamento, o que já preencheu no site.
+- **Modificado:** adaptador da InfinitePay (`customer` e `require_delivery_address: false`), porta
+  do provedor, texto de privacidade da Ajuda e ADR-0028. Sem migration.
+- **Motivo:** pedido do proprietário depois da compra de teste na homologação.
+- **Validação:** testes de integração com servidor local, inclusive com os dados recusados. Ver o PR.
+- **Pendências / retomada:** conferir na homologação, com um pedido novo, se a página vem
+  preenchida e não pede o endereço.
+
 ### Bloco 41 — Variáveis do site no build
 
 - **Período:** 2026-12-29 a 2026-12-29
-- **Status:** em revisão
+- **Status:** concluído (PR 61 em produção)
 - **Objetivo:** a compra abrir na homologação quando `CHECKOUT_ENABLED=true`.
 - **Modificado:** `apps/storefront/turbo.json` (novo), teste `build-env.test.ts` e runbook. Sem
   migration.
 - **Motivo:** o Turborepo escondia do build as variáveis não declaradas. `/sacola` e `/checkout`
   são geradas no build e saíam 404 mesmo com a variável no Vercel.
 - **Validação:** build pelo Turborepo antes e depois, com a compra aberta e fechada. Ver o PR.
-- **Pendências / retomada:** conferir na homologação e fazer a compra de teste.
+- **Pendências / retomada:** nenhuma; o proprietário abriu a sacola e o checkout
+  na homologação e pagou um pedido (2026-12-30).
 
 ### Bloco 40 — Cabeçalho da página inicial do site
 
 - **Período:** 2026-12-29 a 2026-12-29
-- **Status:** em revisão
+- **Status:** concluído (PR 60 em produção)
 - **Objetivo:** o título não ficar embaixo do cabeçalho na página inicial.
 - **Modificado:** `apps/storefront/src/app/globals.css`. Sem migration.
 - **Motivo:** sem perfume com foto e ficha publicada, a página usa a versão simples do destaque,
