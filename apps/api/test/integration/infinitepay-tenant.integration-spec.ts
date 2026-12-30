@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-return -- respostas HTTP de supertest/Nest não são tipadas neste nível de teste de integração */
-import { INestApplication } from '@nestjs/common';
+import { INestApplication, Logger } from '@nestjs/common';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import request from 'supertest';
@@ -41,6 +41,8 @@ describe('InfinitePay: cobrança, avisos e liquidação (integração, multiempr
   let server: Server;
   let received: Received[] = [];
   let linkReply: { status: number; body: unknown };
+  /** Resposta só para link com os dados do cliente. */
+  let contactReply: { status: number; body: unknown } | null = null;
   let checkReply: { status: number; body: unknown };
   const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
   const http = () => request(app.getHttpServer());
@@ -56,12 +58,16 @@ describe('InfinitePay: cobrança, avisos e liquidação (integração, multiempr
       let raw = '';
       req.on('data', (chunk: Buffer) => (raw += chunk.toString()));
       req.on('end', () => {
+        const body = JSON.parse(raw);
         received.push({
           path: req.url!,
           key: req.headers['x-api-key'] as string | undefined,
-          body: JSON.parse(raw),
+          body,
         });
-        const reply = req.url === '/links' ? linkReply : checkReply;
+        const reply =
+          req.url !== '/links'
+            ? checkReply
+            : ((body.customer && contactReply) ?? linkReply);
         res.writeHead(reply.status, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify(reply.body));
       });
@@ -73,6 +79,7 @@ describe('InfinitePay: cobrança, avisos e liquidação (integração, multiempr
 
   beforeEach(() => {
     received = [];
+    contactReply = null;
     linkReply = {
       status: 200,
       body: { url: 'https://checkout.example.test/mafa/abc' },
@@ -306,7 +313,11 @@ describe('InfinitePay: cobrança, avisos e liquidação (integração, multiempr
       items: [{ quantity: 1, price: 20000 }],
       redirect_url: 'https://site.example.test/pedido',
       webhook: { events: ['paid', 'settled', 'refunded'] },
-      options: { assured_installments: 6, single_payment: true },
+      options: {
+        assured_installments: 6,
+        single_payment: true,
+        require_delivery_address: false,
+      },
     });
     expect(link.body.order_nsu).toBe(
       `${placed.number}-${charge.id.slice(0, 8)}`,
@@ -321,8 +332,57 @@ describe('InfinitePay: cobrança, avisos e liquidação (integração, multiempr
         `^https://erp.example.test/api/v1/payment-notifications/infinitepay/${owner.company.id}/[\\w-]{43}$`,
       ),
     );
-    // Nenhum dado do cliente vai para o provedor.
-    expect(JSON.stringify(link.body)).not.toContain('ana.souza');
+    // Só o contato vai para o provedor: nem endereço nem CPF (ADR-0028).
+    expect(link.body.customer).toEqual({
+      name: 'Ana Souza',
+      email: 'ana.souza@example.com',
+      phone_number: '+5511988887777',
+    });
+    expect(link.body).not.toHaveProperty('address');
+    expect(JSON.stringify(link.body)).not.toMatch(/Figueiras|09010/);
+  });
+
+  it('dados do cliente recusados: o link sai sem eles, e nada pessoal vai para o log', async () => {
+    const owner = await registerCompany(app);
+    const ctx = await setup(owner);
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    const error = jest.spyOn(Logger.prototype, 'error').mockImplementation();
+    try {
+      for (const status of [400, 422]) {
+        received = [];
+        contactReply = {
+          status,
+          body: { error: 'invalid_customer', message: 'ana.souza@example.com' },
+        };
+        const { charge } = await charged(owner, ctx);
+        expect(charge.checkoutUrl).toBe(
+          'https://checkout.example.test/mafa/abc',
+        );
+        const links = received.filter((r) => r.path === '/links');
+        expect(links).toHaveLength(2);
+        expect(links[1].body).not.toHaveProperty('customer');
+        expect(links[1].body.order_nsu).toBe(links[0].body.order_nsu);
+      }
+      expect(warn).toHaveBeenCalledTimes(2);
+
+      // Erro que não é dos dados enviados: sem segunda tentativa.
+      received = [];
+      contactReply = { status: 500, body: { message: 'Ana Souza' } };
+      const placed = await newOrder(owner, ctx.key, ctx.variantId);
+      await expect(
+        payments.startCharge(owner.company.id, placed.id),
+      ).rejects.toMatchObject({ code: 'PAYMENT_PROVIDER_UNAVAILABLE' });
+      expect(received).toHaveLength(1);
+      const text = JSON.stringify([
+        warn.mock.calls,
+        error.mock.calls,
+        (await one(owner, placed.id)).lastError,
+      ]);
+      expect(text).not.toMatch(/ana.souza|Ana Souza|98888/i);
+    } finally {
+      warn.mockRestore();
+      error.mockRestore();
+    }
   });
 
   it('Pix: confirma só pela consulta, liquida na hora e ignora o aviso repetido', async () => {

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { Prisma, type ExternalPaymentMethod } from '@prisma/client';
 import { z } from 'zod';
 import type {
@@ -42,6 +42,7 @@ const notificationSchema = z.object({
 @Injectable()
 export class InfinitePayProvider implements PaymentProvider {
   readonly id = 'infinitepay' as const;
+  private readonly logger = new Logger(InfinitePayProvider.name);
   /** Trocado só pelos testes, por um servidor local. */
   baseUrl = 'https://api.checkout.infinitepay.io';
 
@@ -62,7 +63,7 @@ export class InfinitePayProvider implements PaymentProvider {
     // Número do pedido mais um trecho da cobrança: um pedido pode ter mais de
     // um link, e o aviso precisa dizer qual deles foi pago.
     const orderNsu = `${input.orderNumber}-${input.paymentId.slice(0, 8)}`;
-    const body = await this.post('/links', input.credentials, {
+    const charge = {
       items: [
         {
           quantity: 1,
@@ -78,11 +79,14 @@ export class InfinitePayProvider implements PaymentProvider {
       options: {
         assured_installments: input.maxInstallments,
         single_payment: true,
+        // Quem entrega é a loja, e o pedido já tem o endereço (ADR-0028).
+        require_delivery_address: false,
         ...(input.expiresAt
           ? { valid_until: toBrasilia(input.expiresAt) }
           : {}),
       },
-    });
+    };
+    const body = await this.createLink(input, charge);
     const checkoutUrl = LINK_FIELDS.map((field) => body[field]).find(isHttps);
     if (!checkoutUrl)
       throw new Error(
@@ -94,6 +98,31 @@ export class InfinitePayProvider implements PaymentProvider {
       // Guardado na cobrança: a configuração pode mudar antes do pagamento.
       providerData: { assuredInstallments: String(input.maxInstallments) },
     };
+  }
+
+  // O contato só poupa digitação: se a InfinitePay recusar os dados, o link
+  // sai sem eles. Outros erros não são tentados de novo.
+  private async createLink(
+    input: CreateChargeInput,
+    charge: Record<string, unknown>,
+  ) {
+    try {
+      return await this.post('/links', input.credentials, {
+        ...charge,
+        customer: {
+          name: input.payer.name,
+          email: input.payer.email,
+          phone_number: toE164(input.payer.phone),
+        },
+      });
+    } catch (error) {
+      if (!(error instanceof InvalidDataError)) throw error;
+      const body = await this.post('/links', input.credentials, charge);
+      this.logger.warn(
+        `Cobrança ${input.paymentId}: link criado sem o contato do cliente. ${error.message}`,
+      );
+      return body;
+    }
   }
 
   async getTransaction(ref: ChargeRef): Promise<ProviderTransaction> {
@@ -176,14 +205,19 @@ export class InfinitePayProvider implements PaymentProvider {
       );
     }
     const body = parseObject(text);
-    if (!response.ok)
-      throw new Error(
-        `A InfinitePay respondeu ${response.status}${errorCode(body)}.${errorHint(response.status, body)}`,
-      );
+    if (!response.ok) {
+      const message = `A InfinitePay respondeu ${response.status}${errorCode(body)}.${errorHint(response.status, body)}`;
+      throw response.status === 400 || response.status === 422
+        ? new InvalidDataError(message)
+        : new Error(message);
+    }
     if (!body) throw new Error('Resposta da InfinitePay não é um JSON válido.');
     return body;
   }
 }
+
+/** A InfinitePay recusou o conteúdo enviado (400 ou 422). */
+class InvalidDataError extends Error {}
 
 const PENDING: ProviderTransaction = {
   status: 'pending',
@@ -204,6 +238,11 @@ const fromCents = (value: number) => new Prisma.Decimal(value).div(100);
 // Mesmo formato do exemplo da documentação (o Brasil não tem horário de verão).
 const toBrasilia = (date: Date) =>
   `${new Date(date.getTime() - 3 * 3_600_000).toISOString().slice(0, 19)}-03:00`;
+
+// O pedido guarda o WhatsApp só com dígitos (10 a 13), com ou sem o 55. O
+// exemplo da documentação é "+5511999887766".
+const toE164 = (digits: string) =>
+  `+${digits.length > 11 ? digits : `55${digits}`}`;
 
 const isHttps = (value: unknown): value is string =>
   typeof value === 'string' &&
