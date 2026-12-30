@@ -44,6 +44,18 @@ arquiteturais permanentes, criar um ADR novo em vez de alterar ADRs existentes.
 
 ## Estado inicial — 2026-08-05
 
+### Bloco 41 — Variáveis do site no build
+
+- **Período:** 2026-12-29 a 2026-12-29
+- **Status:** em revisão
+- **Objetivo:** a compra abrir na homologação quando `CHECKOUT_ENABLED=true`.
+- **Modificado:** `apps/storefront/turbo.json` (novo), teste `build-env.test.ts` e runbook. Sem
+  migration.
+- **Motivo:** o Turborepo escondia do build as variáveis não declaradas. `/sacola` e `/checkout`
+  são geradas no build e saíam 404 mesmo com a variável no Vercel.
+- **Validação:** build pelo Turborepo antes e depois, com a compra aberta e fechada. Ver o PR.
+- **Pendências / retomada:** conferir na homologação e fazer a compra de teste.
+
 ### Bloco 40 — Cabeçalho da página inicial do site
 
 - **Período:** 2026-12-29 a 2026-12-29
