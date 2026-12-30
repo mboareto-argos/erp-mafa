@@ -1,0 +1,17 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "env": [
+        "CHECKOUT_ENABLED",
+        "SITE_URL",
+        "STORE_WHATSAPP",
+        "VERCEL_BRANCH_URL",
+        "VERCEL_ENV",
+        "VERCEL_PROJECT_PRODUCTION_URL",
+        "VERCEL_URL"
+      ]
+    }
+  }
+}
